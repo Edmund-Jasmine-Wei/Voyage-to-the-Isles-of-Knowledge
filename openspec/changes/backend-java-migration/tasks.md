@@ -2,9 +2,9 @@
 
 ## 0. 基线与脚手架
 
-- [ ] 0.1 在 `C:\Users\Yuyin\zhiyu` 执行 `git init`，把当前 Python 全绿状态整体提交为基线；验证：`git log` 有基线提交、`git status` 干净（node_modules、`__pycache__`、`data/`、`target/`、`.idea` 已进 `.gitignore`）。
-- [ ] 0.2 新建 `java/pom.xml`（Spring Boot 3.3.x / Java 21，依赖 starter-web、sqlite-jdbc、pdfbox 3.x、poi-ooxml 5.x）与 `ZhiyuApplication`：绑定 `127.0.0.1:8765`（`PORT` 覆盖）、`--open` 打开浏览器；验证：`mvn -q -f java/pom.xml package` 出 fat-jar，`java -jar` 后 `GET /` 返回 `public/index.html`、`GET /api/status` 返回 `{ai:false, model:"deepseek-flash", provider:"api.deepseek.com"}`。
-- [ ] 0.3 实现 `LoopbackGuardFilter` + CSP/no-store 响应头 + 全局错误处理（统一 `{"error": 中文}` 与状态码）；验证：JUnit 断言 Host 伪装 403、跨站 Origin/Sec-Fetch 404/403、未知路径 404 JSON 而非 HTML、路径穿越被拒。
+- [x] 0.1 在 `C:\Users\Yuyin\zhiyu` 执行 `git init`，把当前 Python 全绿状态整体提交为基线；验证：`git log` 有基线提交、`git status` 干净（node_modules、`__pycache__`、`data/`、`target/`、`.idea` 已进 `.gitignore`）。
+- [x] 0.2 新建 `java/pom.xml`（Spring Boot 3.3.x / Java 21，依赖 starter-web、sqlite-jdbc、pdfbox 3.x、poi-ooxml 5.x）与 `ZhiyuApplication`：绑定 `127.0.0.1:8765`（`PORT` 覆盖）、`--open` 打开浏览器；验证：`mvn -q -f java/pom.xml package` 出 fat-jar，`java -jar` 后 `GET /` 返回 `public/index.html`、`GET /api/status` 返回 `{ai:false, model:"deepseek-flash", provider:"api.deepseek.com"}`。
+- [x] 0.3 实现 `LoopbackGuardFilter` + CSP/no-store 响应头 + 全局错误处理（统一 `{"error": 中文}` 与状态码）；验证：JUnit 断言 Host 伪装 403、跨站 Origin/Sec-Fetch 404/403、未知路径 404 JSON 而非 HTML、路径穿越被拒。
 
 ## 1. 存储层（对齐 store.py）
 

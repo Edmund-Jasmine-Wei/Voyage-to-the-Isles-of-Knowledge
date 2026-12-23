@@ -1,0 +1,25 @@
+# Python → Java 对等映射
+
+迁移期记录：每个 Python 测试域在 Java 侧的对应位置，以及经确认的行为偏差。
+删除 Python 后端（任务 5.4）前，本文件是唯一的行为对照总账。
+
+## 测试映射（进行中）
+
+| Python | Java | 状态 |
+|---|---|---|
+| tests/test_server.py Routes.test_root_and_traversal | RoutesTest.traversalRejected | 部分（见偏差 1） |
+| tests/test_server.py Routes.test_origin_and_host | RoutesTest.originAndHost | ✓ |
+| tests/test_server.py Routes.test_offline_status... | RoutesTest.offlineStatusAndUnknownApi | ✓ |
+| tests/test_server.py Materials（解析类） | （任务 2.x 移植中） | 待 |
+| tests/test_store.py | （任务 1.x 移植中） | 待 |
+| tests/test_generator.py | （任务 3.x 移植中） | 待 |
+| tests/test_server.py Launch（批处理/启动） | （任务 5.2 以 BatchFilesTest + ConfigureCli 测试替代） | 待 |
+| tests/engine.test.js / frontend.test.js | 保持 Node 运行，不迁移 | ✓ |
+
+## 行为偏差（经批准保留）
+
+1. **编码/点段穿越路径在 HTTP 连接器层拒绝（400，Tomcat 默认页）**
+   - Python：`/../server.py`、`/%2e%2e/...`、`/..%5C...`、`/%2f...` 进应用层，统一 404 + `{"error": ...}` JSON。
+   - Java：Tomcat 10.1 在连接器解析阶段直接回 400，**早于且严于**应用层校验；不泄漏任何文件内容，不进入路由。
+   - 前端永远不会请求这类路径；应用层自身的规则（`.` 段、`:`、`\`、控制字符 → 404 路径无效。）仍然逐字保留，`/index.html:secret` 实测 404 JSON。
+   - 判定：保留。安全语义等价（拒绝），状态码仅影响构造的非法请求。
