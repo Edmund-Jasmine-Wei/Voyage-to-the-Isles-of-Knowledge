@@ -160,7 +160,7 @@ public class Store {
         });
     }
 
-    public String setName(String value) {
+    public String setName(Object value) {
         String name = Check.text(value, 128, "请填写称呼。");
         tx(conn -> {
             try (PreparedStatement ps = conn.prepareStatement(

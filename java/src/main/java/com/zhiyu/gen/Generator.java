@@ -25,9 +25,9 @@ public class Generator {
     }
 
     private final Store store;
-    private final Provider provider;
-    private final String model;
-    private final boolean enabled;
+    private volatile Provider provider;
+    private volatile String model;
+    private volatile boolean enabled;
     private final Map<String, Thread> threads = new ConcurrentHashMap<>();
 
     public Generator(Store store, Provider provider) {
@@ -52,6 +52,19 @@ public class Generator {
             Object text = ai.complete(request).get("text");
             return text == null ? "" : text.toString();
         };
+    }
+
+    /** Test seam, mirroring python suites that replace service.generator.provider. */
+    public void setProvider(Provider provider) {
+        this.provider = provider;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
+    public void setModel(String model) {
+        this.model = model == null || model.isBlank() ? "custom" : model.trim();
     }
 
     // ------------------------------------------------------------- model call
