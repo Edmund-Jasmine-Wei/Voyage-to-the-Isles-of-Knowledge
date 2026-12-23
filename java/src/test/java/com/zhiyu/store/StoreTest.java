@@ -1,0 +1,438 @@
+package com.zhiyu.store;
+
+import com.zhiyu.Problem;
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Port of tests/test_store.py (Schema, Crud, Migration, GenerationStorage). */
+class StoreTest {
+
+    private static Map<String, Object> m(Object... kv) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) {
+            out.put((String) kv[i], kv[i + 1]);
+        }
+        return out;
+    }
+
+    private static List<Object> list(Object... values) {
+        List<Object> out = new ArrayList<>();
+        for (Object v : values) {
+            out.add(v);
+        }
+        return out;
+    }
+
+    private static Store makeStore() throws Exception {
+        Path dir = Files.createTempDirectory("zhiyu-store");
+        return new Store(dir.resolve("zhiyu.db3"));
+    }
+
+    private static long num(Object value) {
+        return ((Number) value).longValue();
+    }
+
+    private static long countRows(Store store, String table) throws Exception {
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + store.getPath());
+             Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + table)) {
+            rs.next();
+            return rs.getLong(1);
+        }
+    }
+
+    private static Map<String, Object> v1Workspace() {
+        String pageText = "机会成本是被放弃的最佳替代方案的价值。\n沉没成本是已经产生且无法收回的成本。";
+        return m("version", 1, "name", "同学", "courses", list(
+                m("id", "c1", "name", "经济学基础", "cover", 1, "exam", "2026-12-30", "goal", 80,
+                        "minutes", 30, "updated", 1700000000000L,
+                        "sources", list(m("id", "s1", "name", "笔记.md", "type", "notes",
+                                "pages", list(m("label", "第 1–2 行", "text", pageText)))),
+                        "points", list(
+                                m("id", "p1", "title", "机会成本", "section", "第一章", "reason", "重点标注",
+                                        "body", "机会成本是被放弃的最佳替代方案的价值。",
+                                        "question", "什么是机会成本？",
+                                        "answer", "机会成本是被放弃的最佳替代方案的价值。",
+                                        "blank", "机会成本是____的最佳替代方案的价值。", "key", "被放弃",
+                                        "choices", list(),
+                                        "quote", "机会成本是被放弃的最佳替代方案的价值。",
+                                        "sourceId", "s1", "page", 0, "priority", 3,
+                                        "track", m("tries", 2, "correct", 1, "miss", 1, "streak", 1,
+                                                "ok", true, "day", "2026-12-20", "next", "2026-12-21",
+                                                "last", "被保留", "mode", "blank")),
+                                m("id", "p2", "title", "沉没成本", "section", "第一章", "reason", "正文摘录",
+                                        "body", "沉没成本是已经产生且无法收回的成本。",
+                                        "question", "什么是沉没成本？",
+                                        "answer", "沉没成本是已经产生且无法收回的成本。",
+                                        "blank", "沉没成本是已经产生且无法____的成本。", "key", "收回",
+                                        "choices", list("收回", "增加", "减少"),
+                                        "quote", "沉没成本是已经产生且无法收回的成本。",
+                                        "sourceId", "s1", "page", 0, "priority", 2)),
+                        "history", list(
+                                m("point", "p1", "day", "2026-12-19", "ok", false),
+                                m("point", "p1", "day", "2026-12-20", "ok", true),
+                                m("point", "p2", "day", "2026-12-20", "ok", false)))));
+    }
+
+    private static final String LOCAL_BODY = "边际成本是增加一单位产量所增加的总成本。";
+
+    private static Map<String, Object> localCard() {
+        return m("title", "边际成本", "section", "第一章", "reason", "重点标注", "body", LOCAL_BODY,
+                "question", "什么是边际成本？", "answer", LOCAL_BODY,
+                "blank", "边际成本是增加一单位产量所增加的____。", "key", "总成本",
+                "choices", list("总成本", "平均成本"), "quote", LOCAL_BODY,
+                "sourceId", "s9", "page", 0, "priority", 3);
+    }
+
+    // ----------------------------------------------------------------- Schema
+
+    @Test
+    void tablesIndexesAndIdempotentInit() throws Exception {
+        Path dir = Files.createTempDirectory("zhiyu-schema");
+        Path db = dir.resolve("zhiyu.db3");
+        new Store(db);
+        new Store(db); // repeated initialization is idempotent
+        java.util.Set<String> tables = new java.util.HashSet<>();
+        java.util.Set<String> indexes = new java.util.HashSet<>();
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + db);
+             Statement st = conn.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT name, type FROM sqlite_master")) {
+                while (rs.next()) {
+                    if ("table".equals(rs.getString(2))) {
+                        tables.add(rs.getString(1));
+                    } else if ("index".equals(rs.getString(2))) {
+                        indexes.add(rs.getString(1));
+                    }
+                }
+            }
+            try (ResultSet rs = st.executeQuery("PRAGMA journal_mode")) {
+                rs.next();
+                assertEquals("wal", rs.getString(1).toLowerCase());
+            }
+        }
+        for (String name : new String[]{"courses", "sources", "points", "point_relations", "questions",
+                "flashcards", "citations", "generation_jobs", "generation_steps", "cache_entries",
+                "attempts", "point_progress", "generation_versions", "meta"}) {
+            assertTrue(tables.contains(name), name);
+        }
+        for (String name : new String[]{"idx_sources_course", "idx_points_course", "idx_questions_point",
+                "idx_flashcards_point", "idx_citations_entity", "idx_steps_job", "idx_jobs_course"}) {
+            assertTrue(indexes.contains(name), name);
+        }
+    }
+
+    @Test
+    void dataDirPropertyIsUsed() {
+        String old = System.getProperty("ZHIYU_DATA_DIR");
+        Path dir = null;
+        try {
+            dir = Files.createTempDirectory("zhiyu-datadir");
+            System.setProperty("ZHIYU_DATA_DIR", dir.toString());
+            Store s = new Store();
+            assertEquals(dir.resolve("zhiyu.db3"), s.getPath());
+            s.setName("测试");
+            assertTrue(Files.exists(s.getPath()));
+        } catch (Exception e) {
+            fail(e.toString());
+        } finally {
+            if (old == null) {
+                System.clearProperty("ZHIYU_DATA_DIR");
+            } else {
+                System.setProperty("ZHIYU_DATA_DIR", old);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------- Crud
+
+    @Test
+    void courseWhitelistAndUpdates() throws Exception {
+        Store s = makeStore();
+        Map<String, Object> course = s.createCourse(m("name", "航海英语", "cover", 1, "exam", "2026-12-30",
+                "goal", 90, "minutes", 45, "evil", "drop me", "id", "c1"));
+        assertEquals("c1", course.get("id"));
+        assertFalse(course.containsKey("evil"));
+        assertEquals("航海英语", course.get("name"));
+        assertEquals(90, num(course.get("goal")));
+        assertEquals(45, num(course.get("minutes")));
+        Map<String, Object> updated = s.updateCourse("c1", m("name", "航海英语 A", "goal", 60, "unknown", 1));
+        assertEquals("航海英语 A", updated.get("name"));
+        assertEquals(60, num(updated.get("goal")));
+        assertFalse(updated.containsKey("unknown"));
+        assertThrows(Problem.class, () -> s.updateCourse("c1", m("goal", 75)));
+        assertThrows(Problem.class, () -> s.createCourse(m("name", "  ")));
+        assertThrows(Problem.class, () -> s.updateCourse("missing", m("name", "x")));
+        assertTrue(s.isInitialized());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sourcesPointsAndCascadeDelete() throws Exception {
+        Store s = makeStore();
+        s.createCourse(m("name", "经济学", "id", "c1"));
+        Map<String, Object> source = m("id", "s9", "name", "笔记.md", "type", "notes",
+                "pages", list(m("label", "第 1 行", "text", LOCAL_BODY + "\n补充。")));
+        Map<String, Object> card = new LinkedHashMap<>(localCard());
+        card.put("evil", "ignored");
+        Map<String, Object> result = s.addSource("c1", m("source",
+                new LinkedHashMap<>(source) {{ put("extra", true); }}, "cards", list(card), "junk", 1));
+        assertEquals(1, num(result.get("added")));
+        assertEquals(1, ((List<Object>) result.get("pointIds")).size());
+        Map<String, Object> course = s.courseWorkspace("c1");
+        List<Map<String, Object>> sources = (List<Map<String, Object>>) course.get("sources");
+        assertEquals(1, sources.size());
+        assertFalse(sources.get(0).containsKey("extra"));
+        List<Map<String, Object>> points = (List<Map<String, Object>>) course.get("points");
+        Map<String, Object> point = points.get(0);
+        assertEquals("local", point.get("origin"));
+        assertEquals("边际成本", point.get("title"));
+        assertFalse(point.containsKey("evil"));
+        assertEquals("什么是边际成本？", ((Map<String, Object>) ((List<Object>) point.get("flashcards")).get(0)).get("front"));
+        Map<String, Object> q0 = (Map<String, Object>) ((List<Object>) point.get("questions")).get(0);
+        assertEquals("single", q0.get("type"));
+        assertEquals("总成本", q0.get("answer"));
+        assertEquals(list("总成本", "平均成本"), point.get("choices"));
+        // duplicate bodies are skipped
+        Map<String, Object> source10 = new LinkedHashMap<>(source);
+        source10.put("id", "s10");
+        Map<String, Object> card10 = new LinkedHashMap<>(localCard());
+        card10.put("sourceId", "s10");
+        Map<String, Object> again = s.addSource("c1", m("source", source10, "cards", list(card10)));
+        assertEquals(0, num(again.get("added")));
+        // invalid card rejected (both wrong quote and unknown source id)
+        Map<String, Object> source11 = new LinkedHashMap<>(source);
+        source11.put("id", "s11");
+        Map<String, Object> bad = new LinkedHashMap<>(localCard());
+        bad.put("quote", "不在原文里的话");
+        bad.put("sourceId", "s11");
+        assertThrows(Problem.class, () -> s.addSource("c1", m("source", source11, "cards", list(bad))));
+        // update point edits flashcard + question
+        Map<String, Object> edited = s.updatePoint((String) point.get("id"),
+                m("title", "边际成本（改）", "body", "新讲解", "question", "新问题", "answer", "新答案",
+                        "blank", "新____", "key", "答案", "choices", list(), "ignored", 1));
+        assertEquals("边际成本（改）", edited.get("title"));
+        assertEquals("新问题", ((Map<String, Object>) ((List<Object>) edited.get("flashcards")).get(0)).get("front"));
+        assertEquals("fill", ((Map<String, Object>) ((List<Object>) edited.get("questions")).get(0)).get("type"));
+        // review records progress and history
+        Map<String, Object> review = s.recordReview("c1", m("pointId", point.get("id"), "ok", false,
+                "answer", "错误回答", "mode", "mix", "day", "2026-12-20"));
+        Map<String, Object> track = (Map<String, Object>) review.get("track");
+        assertEquals(1, num(track.get("tries")));
+        assertEquals("2026-12-20", track.get("next"));
+        review = s.recordReview("c1", m("pointId", point.get("id"), "ok", true,
+                "answer", "", "mode", "mix", "day", "2026-12-21"));
+        track = (Map<String, Object>) review.get("track");
+        assertEquals(1, num(track.get("streak")));
+        assertEquals("2026-12-22", track.get("next"));
+        course = s.courseWorkspace("c1");
+        assertEquals(2, ((List<Object>) course.get("history")).size());
+        assertEquals(2, num(((Map<String, Object>) ((List<Map<String, Object>>) course.get("points"))
+                .get(0).get("track")).get("tries")));
+        // invalid mode rejected
+        assertThrows(Problem.class, () -> s.recordReview("c1", m("pointId", point.get("id"), "ok", true,
+                "mode", "nope")));
+        // job rows then cascade delete
+        Map<String, Object> job = s.createJob("c1", "test-model");
+        s.addStep((String) job.get("id"), "outline", "outline", null, "");
+        s.deleteCourse("c1");
+        assertFalse(s.courseExists("c1"));
+        for (String table : new String[]{"sources", "points", "questions", "flashcards", "citations",
+                "attempts", "point_progress", "generation_jobs", "generation_steps", "point_relations"}) {
+            assertEquals(0, countRows(s, table), table);
+        }
+    }
+
+    // -------------------------------------------------------------- Migration
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void v1WorkspaceMigratesToNewTables() throws Exception {
+        Store s = makeStore();
+        Map<String, Object> result = s.migrateV1(v1Workspace());
+        List<Map<String, Object>> courses = (List<Map<String, Object>>) result.get("courses");
+        assertEquals(1, courses.size());
+        Map<String, Object> course = courses.get(0);
+        assertEquals("经济学基础", course.get("name"));
+        assertEquals(1, ((List<Object>) course.get("sources")).size());
+        List<Map<String, Object>> points = (List<Map<String, Object>>) course.get("points");
+        assertEquals(2, points.size());
+        assertEquals(3, ((List<Object>) course.get("history")).size());
+        Map<String, Object> p1 = points.get(0);
+        Map<String, Object> p2 = points.get(1);
+        assertEquals("local", p1.get("origin"));
+        assertEquals("机会成本", p1.get("title"));
+        assertEquals("什么是机会成本？", p1.get("question"));
+        assertEquals("机会成本是被放弃的最佳替代方案的价值。", p1.get("answer"));
+        assertEquals("机会成本是____的最佳替代方案的价值。", p1.get("blank"));
+        assertEquals("被放弃", p1.get("key"));
+        assertEquals(list(), p1.get("choices"));
+        Map<String, Object> p1Track = (Map<String, Object>) p1.get("track");
+        assertEquals(2, num(p1Track.get("tries")));
+        assertEquals(true, p1Track.get("ok"));
+        assertEquals("被保留", p1Track.get("last"));
+        assertEquals("blank", p1Track.get("mode"));
+        assertEquals("fill", ((Map<String, Object>) ((List<Object>) p1.get("questions")).get(0)).get("type"));
+        assertEquals(p1.get("answer"),
+                ((Map<String, Object>) ((List<Object>) p1.get("flashcards")).get(0)).get("back"));
+        assertEquals("single", ((Map<String, Object>) ((List<Object>) p2.get("questions")).get(0)).get("type"));
+        assertEquals(list("收回", "增加", "减少"), p2.get("choices"));
+        assertFalse(p2.containsKey("track"));
+        assertEquals(3, countRows(s, "attempts"));
+        assertEquals(6, countRows(s, "citations"));
+        assertEquals(2, countRows(s, "flashcards"));
+        assertEquals(2, countRows(s, "questions"));
+        assertThrows(Problem.class, () -> s.migrateV1(v1Workspace()));
+    }
+
+    @Test
+    void v1ValidationRejectsBadFiles() {
+        List<Map<String, Object>> badCases = new ArrayList<>();
+        Map<String, Object> bad = v1Workspace();
+        bad.put("version", 2);
+        badCases.add(bad);
+        bad = v1Workspace();
+        ((Map<String, Object>) firstPoint(bad)).put("sourceId", "missing");
+        badCases.add(bad);
+        bad = v1Workspace();
+        ((List<Map<String, Object>>) firstCourse(bad).get("points")).get(1).put("choices", list("收回", "收回"));
+        badCases.add(bad);
+        bad = v1Workspace();
+        ((List<Map<String, Object>>) firstCourse(bad).get("history"))
+                .add(m("point", "nope", "day", "2026-12-20", "ok", true));
+        badCases.add(bad);
+        bad = v1Workspace();
+        ((Map<String, Object>) firstPoint(bad).get("track")).put("correct", 5);
+        badCases.add(bad);
+        bad = v1Workspace();
+        firstPoint(bad).put("page", 9);
+        badCases.add(bad);
+        for (Map<String, Object> caseData : badCases) {
+            assertThrows(Problem.class, () -> Store.validateWorkspaceV1(caseData));
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> firstCourse(Map<String, Object> ws) {
+        return ((List<Map<String, Object>>) ws.get("courses")).get(0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> firstPoint(Map<String, Object> ws) {
+        return ((List<Map<String, Object>>) firstCourse(ws).get("points")).get(0);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void v2ExportAndReimportIsEquivalent() throws Exception {
+        Store s = makeStore();
+        s.migrateV1(v1Workspace());
+        s.recordReview("c1", m("pointId", "p1", "ok", true, "answer", "", "mode", "flash",
+                "day", "2026-12-22"));
+        Map<String, Object> exported = s.exportBackup();
+        assertEquals("zhiyu-backup", exported.get("kind"));
+        assertEquals(2, num(exported.get("version")));
+        Map<String, Object> data = (Map<String, Object>) exported.get("data");
+        assertEquals(2, num(data.get("version")));
+        assertEquals(1, ((List<Object>) data.get("courses")).size());
+
+        Store other = makeStore();
+        other.importBackup((Map<String, Object>) Json.parse(Json.dumps(exported)));
+        assertEquals(exported, other.exportBackup());
+        Map<String, Object> ws = other.workspace();
+        List<Map<String, Object>> points = (List<Map<String, Object>>)
+                ((List<Map<String, Object>>) ws.get("courses")).get(0).get("points");
+        assertEquals(3, num(((Map<String, Object>) points.get(0).get("track")).get("tries")));
+        List<Map<String, Object>> history = (List<Map<String, Object>>)
+                ((List<Map<String, Object>>) ws.get("courses")).get(0).get("history");
+        assertEquals("2026-12-22", history.get(history.size() - 1).get("day"));
+
+        Store third = makeStore();
+        third.importBackup(m("kind", "zhiyu-backup", "version", 1, "data", v1Workspace()));
+        List<Map<String, Object>> thirdPoints = (List<Map<String, Object>>)
+                ((List<Map<String, Object>>) third.workspace().get("courses")).get(0).get("points");
+        assertEquals(2, thirdPoints.size());
+
+        // v1 course package creates a new course
+        Map<String, Object> card = new LinkedHashMap<>(localCard());
+        card.put("sourceId", "x");
+        Map<String, Object> packageData = m("kind", "zhiyu-course", "version", 1,
+                "data", m("name", "共享课", "cover", 2, "points", list(card)));
+        int before = ((List<Object>) third.workspace().get("courses")).size();
+        Map<String, Object> ws2 = third.importBackup((Map<String, Object>) Json.parse(Json.dumps(packageData)));
+        List<Map<String, Object>> courses2 = (List<Map<String, Object>>) ws2.get("courses");
+        assertEquals(before + 1, courses2.size());
+        Map<String, Object> shared = courses2.get(0);
+        assertEquals("共享课", shared.get("name"));
+        assertEquals(1, ((List<Object>) shared.get("points")).size());
+        List<Map<String, Object>> sharedSources = (List<Map<String, Object>>) shared.get("sources");
+        assertEquals("共享课程摘录", sharedSources.get(0).get("name"));
+        assertEquals(LOCAL_BODY, ((Map<String, Object>) ((List<Object>) sharedSources.get(0).get("pages"))
+                .get(0)).get("text"));
+        // corrupted files rejected
+        assertThrows(Problem.class, () -> third.importBackup(
+                m("kind", "zhiyu-backup", "version", 2, "data", m("version", 2))));
+        assertThrows(Problem.class, () -> third.importBackup(
+                m("kind", "zhiyu-course", "version", 1, "data", m("name", "x", "points", list()))));
+        assertThrows(Problem.class, () -> third.importBackup(
+                m("kind", "other", "version", 1, "data", m())));
+    }
+
+    // ------------------------------------------------------ GenerationStorage
+
+    private static Map<String, Object> aiPayloadPoint(String title, String key) {
+        return m("key", key, "section", "第一章", "title", title, "body", "概述", "explanation", "讲解",
+                "examples", list("例子"), "misconceptions", list("误区"), "importance", 4, "priority", 3,
+                "reason", "重点资料", "sourceId", "s1", "page", 0, "quote", "原文",
+                "prerequisites", list("p0"), "questions", list(m(
+                        "type", "single", "stem", "题干？", "options", list("甲", "乙"), "answer", "甲",
+                        "keyPoints", list(), "explanation", "解析", "difficulty", 2, "sourceId", "s1",
+                        "page", 0, "quote", "原文")),
+                "flashcards", list(m("front", "正面", "back", "背面", "sourceId", "s1", "page", 0,
+                        "quote", "原文")));
+    }
+
+    private static Map<String, Object> basePoint() {
+        return m("key", "p0", "section", "第一章", "title", "基础", "body", "基础", "explanation", "",
+                "examples", list(), "misconceptions", list(), "importance", 3, "priority", 2,
+                "reason", "", "sourceId", "s1", "page", 0, "quote", "原文", "prerequisites", list(),
+                "questions", list(), "flashcards", list());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void cacheAndAiReplacementWithVersion() throws Exception {
+        Store s = makeStore();
+        s.createCourse(m("name", "经济学", "id", "c1"));
+        s.cachePut("k1", "m", "1", "h", m("ok", true));
+        assertEquals(m("ok", true), s.cacheGet("k1"));
+        assertNull(s.cacheGet("missing"));
+
+        s.replaceAiPoints("c1", java.util.Arrays.asList(aiPayloadPoint("甲概念", "p1"), basePoint()), "m1");
+        List<Map<String, Object>> points = (List<Map<String, Object>>) s.courseWorkspace("c1").get("points");
+        assertEquals(List.of("甲概念", "基础"), points.stream().map(p -> p.get("title")).toList());
+        Map<String, Object> first = points.get(0);
+        assertEquals("ai", first.get("origin"));
+        assertEquals(list(points.get(1).get("id")), first.get("prerequisites"));
+        assertFalse(s.hasAiVersion("c1"));
+        s.replaceAiPoints("c1", java.util.Arrays.asList(aiPayloadPoint("乙概念", "p2"), basePoint()), "m2");
+        assertTrue(s.hasAiVersion("c1"));
+        points = (List<Map<String, Object>>) s.courseWorkspace("c1").get("points");
+        assertEquals(List.of("乙概念", "基础"), points.stream().map(p -> p.get("title")).toList());
+        Map<String, Object> restored = s.restoreAiVersion("c1");
+        points = (List<Map<String, Object>>) restored.get("points");
+        assertEquals(List.of("甲概念", "基础"), points.stream().map(p -> p.get("title")).toList());
+        assertEquals(list(points.get(1).get("id")), points.get(0).get("prerequisites"));
+    }
+}

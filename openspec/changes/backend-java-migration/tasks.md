@@ -8,10 +8,10 @@
 
 ## 1. 存储层（对齐 store.py）
 
-- [ ] 1.1 移植 schema.sql（逐字取自 store.py DDL 与索引）与连接管理（每连接 `foreign_keys=ON`、建库 `journal_mode=WAL`、busy_timeout、进程内写锁），数据文件遵循 `ZHIYU_DATA_DIR`；验证：JUnit 用同一目录重复初始化幂等，表/索引齐全，WAL 生效。
-- [ ] 1.2 移植白名单校验与课程/资料/知识点/题目/闪卡/关系/引用的 CRUD 与级联删除；验证：`test_store.py` 的 Schema/Crud 等价测试全部翻译为 JUnit 并转绿（含非法字段丢弃、重复 body 跳过、quote 子串校验）。
-- [ ] 1.3 移植练习记录（`point_progress` 1/3/7/14 间隔 + `attempts`/history）与 `PATCH /points` 同步闪卡/题目逻辑；验证：等价测试断言 track 字段与历史条数。
-- [ ] 1.4 移植 v1 workspace 校验/迁移、v2 备份导出导入、课程包 v1 导入与 AI 版本快照/回退；验证：`test_store.py` Migration/GenerationStorage 等价测试转绿。
+- [x] 1.1 移植 schema.sql（逐字取自 store.py DDL 与索引）与连接管理（每连接 `foreign_keys=ON`、建库 `journal_mode=WAL`、busy_timeout、进程内写锁），数据文件遵循 `ZHIYU_DATA_DIR`；验证：JUnit 用同一目录重复初始化幂等，表/索引齐全，WAL 生效。
+- [x] 1.2 移植白名单校验与课程/资料/知识点/题目/闪卡/关系/引用的 CRUD 与级联删除；验证：`test_store.py` 的 Schema/Crud 等价测试全部翻译为 JUnit 并转绿（含非法字段丢弃、重复 body 跳过、quote 子串校验）。
+- [x] 1.3 移植练习记录（`point_progress` 1/3/7/14 间隔 + `attempts`/history）与 `PATCH /points` 同步闪卡/题目逻辑；验证：等价测试断言 track 字段与历史条数。
+- [x] 1.4 移植 v1 workspace 校验/迁移、v2 备份导出导入、课程包 v1 导入与 AI 版本快照/回退；验证：`test_store.py` Migration/GenerationStorage 等价测试转绿。
 
 ## 2. 解析与模型代理（对齐 server.py）
 
