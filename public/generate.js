@@ -1,0 +1,92 @@
+'use strict';
+// AI generation panel: trigger, poll progress, cancel and rollback.
+let genPoll=null, genJob=null;
+const genStatus={none:'尚未生成',pending:'排队中',running:'生成中',done:'已完成',failed:'生成失败',cancelled:'已取消'};
+function genPanelContent(c,job){
+ if(!job||job.status==='none')return '';
+ const active=job.status==='pending'||job.status==='running';
+ const pct=job.totalSteps?Math.round(100*job.doneSteps/job.totalSteps):0;
+ let status='',cls='note';
+ if(active)status=job.currentLabel||genStatus[job.status]||'正在生成';
+ else if(job.status==='done'){
+  status=job.cached?'已完成：资料与模型未变化，全部复用缓存，没有产生新的模型请求。'
+   :`已完成：${job.chaptersTotal} 个章节的知识点、题库与闪卡已保存。`;
+ }else if(job.status==='failed'){status=job.error||'生成失败，请检查模型配置后重试。';cls='note error'}
+ else if(job.status==='cancelled')status='已取消。已完成的步骤会保留，可重新生成继续。';
+ const meta=[`模型 ${job.model||'未记录'}`,job.modelCalls?`已调用模型 ${job.modelCalls} 次`:'',job.rejectedCount?`${job.rejectedCount} 条未通过校验被丢弃`:''].filter(Boolean).join('　·　');
+ return `<div class="between"><strong class="inline">${ico('ai',18)} AI 生成</strong><span class="chip ${job.status==='failed'?'red':job.status==='done'?'':'gray'}">${genStatus[job.status]||job.status}</span></div>
+ <div class="${cls}">${h(status)}${job.status==='done'&&job.error?'<br>'+h(job.error):''}</div>
+ ${active||job.status==='done'?`<div class="progress-label between"><span>${job.chaptersTotal?`章节 ${job.chaptersDone} / ${job.chaptersTotal}`:'正在阅读资料并建立知识体系'}</span><b>${job.doneSteps} / ${job.totalSteps} 步</b></div>${progress(pct)}`:''}
+ <div class="dim">${h(meta)}</div>
+ <div class="actions">${active?btn('gen-cancel','取消生成','close','white small',`data-c="${c.id}"`):''}
+ ${job.status==='failed'||job.status==='cancelled'?btn('generate','重新生成','ai','primary small',`data-c="${c.id}"`):''}
+ ${job.hasPreviousVersion?btn('gen-rollback','回退到上一版 AI 内容','flip','white small',`data-c="${c.id}"`):''}
+ ${btn('gen-refresh','刷新进度','flip','white small',`data-c="${c.id}"`)}</div>`;
+}
+function renderGenPanel(c){
+ const host=$('#gen-panel');if(!host)return;
+ host.innerHTML=genJob&&genJob.courseId===c.id?`<section class="panel gen-panel">${genPanelContent(c,genJob)}</section>`:'';
+}
+function stopGenPoll(){if(genPoll){clearInterval(genPoll);genPoll=null}}
+function startGenPolling(c){
+ stopGenPoll();
+ genPoll=setInterval(async()=>{
+  if(!$('#gen-panel')||route[1]!==c.id||!current()){stopGenPoll();return}
+  try{
+   const before=genJob&&genJob.courseId===c.id?genJob.status:'';
+   const job=await apiGet(`/api/courses/${c.id}/generation`);
+   if(!$('#gen-panel')||route[1]!==c.id)return;
+   genJob=job;renderGenPanel(c);
+   if(job.status!=='pending'&&job.status!=='running'){
+    stopGenPoll();
+    if(job.status==='done'&&before!==job.status){
+     await refresh();
+     if(route[1]===c.id){render(false);notify('AI 生成完成，已保存新的知识点、题目和闪卡。',4500)}
+    }
+   }
+  }catch{stopGenPoll()}
+ },1500);
+}
+async function checkGeneration(c){
+ if(volatile||!c||!$('#gen-panel'))return;
+ try{
+  const job=await apiGet(`/api/courses/${c.id}/generation`);
+  if(!$('#gen-panel')||route[1]!==c.id)return;
+  genJob=job;renderGenPanel(c);
+  if(job.status==='pending'||job.status==='running')startGenPolling(c);else stopGenPoll();
+ }catch{}
+}
+function modelGuide(){
+ pop('接入模型后使用 AI 生成',`<div class="stack"><p>当前使用本地整理，未接入模型。AI 生成会用你自己的模型（BYOK，费用由你的 key 承担）阅读资料，产出章节、讲解、考点依据、多题型题库与闪卡。未配置模型时不会发出任何模型请求。</p>
+ <ol class="prose"><li>关闭正在运行的知屿服务窗口（Ctrl+C）。</li><li>双击项目目录下的「接入模型.cmd」，按提示选择 DeepSeek、本机 Ollama 或兼容服务并填写密钥。</li><li>启动服务并刷新此页面，再点击「AI 生成」。</li></ol>
+ <p class="note">资料只会发送给你配置的模型服务。没有模型时，本地整理的结果仍可正常学习。</p>
+ <div class="actions">${btn('close','知道了','','primary')}</div></div>`,'compact');
+}
+async function startGeneration(c){
+ if(volatile)return notify('请使用「启动知屿.cmd」打开完整版。');
+ if(!c)return;
+ if(!ai.ai)return modelGuide();
+ try{
+  genJob=await api(`/api/courses/${c.id}/generate`,{});
+  renderGenPanel(c);
+  if(genJob.status==='pending'||genJob.status==='running')startGenPolling(c);
+  else if(genJob.status==='done'){await refresh();render(false)}
+ }catch(e){notify(e.message,6000)}
+}
+async function cancelGeneration(c){
+ if(!genJob||genJob.courseId!==c.id)return;
+ try{
+  genJob=await apiSend('POST',`/api/generation/${genJob.id}/cancel`,{});
+  renderGenPanel(c);stopGenPoll();
+  notify('已请求取消，当前步骤完成后停止。');
+ }catch(e){notify(e.message)}
+}
+async function rollbackGeneration(c){
+ if(!c)return;
+ confirmBox('回退 AI 内容','将用上一版 AI 生成的知识点、题目和闪卡替换当前 AI 内容（本地整理内容不受影响）。确定回退吗？',async()=>{
+  try{
+   await apiSend('POST',`/api/courses/${c.id}/generation/rollback`,{});
+   await refresh();render(false);notify('已回退到上一版 AI 内容。');
+  }catch(e){notify(e.message,5000)}
+ },'确认回退',true);
+}
