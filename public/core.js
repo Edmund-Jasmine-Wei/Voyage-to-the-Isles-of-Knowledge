@@ -61,7 +61,9 @@ async function request(method,url,body,raw=false){
  if(location.protocol==='file:')throw Error('请使用「启动知屿.cmd」打开完整版。');
  const opts={method,headers:{}};
  if(body!==undefined){opts.headers['Content-Type']=raw?'application/octet-stream':'application/json';opts.body=raw?body:JSON.stringify(body)}
- const r=await fetch(url,opts);
+ let r;
+ try{r=await fetch(url,opts)}
+ catch{throw Error('连不上本机服务。请双击「启动知屿.cmd」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。')}
  let json;try{json=await r.json()}catch{throw Error('服务暂不可用。')}
  if(!r.ok)throw Error(json.error||'服务暂不可用。');return json;
 }
