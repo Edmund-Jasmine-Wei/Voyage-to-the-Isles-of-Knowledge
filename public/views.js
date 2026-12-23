@@ -98,7 +98,7 @@ function courseView(c){
  <div class="dim inline">${ico('date',16)}${deadline(c)}　${goals[c.goal]}　每天 ${c.minutes} 分钟</div></div>
  <div class="inline">${btn('generate','AI 生成','ai','white small',`data-c="${c.id}" title="用你配置的模型生成章节、知识点、题库与闪卡"`)}${btn('add','添加资料','plus','soft small')}${btn('share','分享课程','download','white small')}${iconBtn('course-menu','more','课程选项')}</div></div>
  <div class="progress-label between"><span>已掌握 ${t.known} / ${t.n} 个考点</span><b>${t.percent}%</b></div>${progress(t.percent)}</section>
- <div id="gen-panel">${genJob&&genJob.courseId===c.id?`<section class="panel gen-panel">${genPanelContent(c,genJob)}</section>`:''}</div>
+ <div id="gen-panel">${genJob&&genJob.courseId===c.id&&genJob.status!=='none'?`<section class="panel gen-panel">${genPanelContent(c,genJob)}</section>`:''}</div>
  ${t.n?`<div class="modes">${[['mix','edit'],['flash','flash'],['blank','layers'],['mock','clock'],['wrong','wrong']].map(([k,icon])=>btn('study',modes[k]+(k==='wrong'?` (${t.wrong})`:''),icon,k==='mix'?'primary':'white',`data-mode="${k}" ${k==='wrong'&&!t.wrong?'disabled':''}`)).join('')}</div>
  <div class="modes types"><span class="dim">按题型练习</span>${typeButtons.map(([k,label])=>btn('study-type',label,'','white small',`data-type="${k}" data-c="${c.id}"`)).join('')}</div>`:''}
  <section class="panel knowledge"><div class="between"><div class="tabs">${[['points','考点梳理',t.n],['sources','原始资料',c.sources.length]].map(([key,v,n])=>`<button class="${ui.panel===key?'active':''}" data-do="panel" data-key="${key}">${v} (${n})</button>`).join('')}</div>${iconBtn('ai','ai','课程答疑')}</div>

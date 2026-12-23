@@ -25,7 +25,7 @@ function genPanelContent(c,job){
 }
 function renderGenPanel(c){
  const host=$('#gen-panel');if(!host)return;
- host.innerHTML=genJob&&genJob.courseId===c.id?`<section class="panel gen-panel">${genPanelContent(c,genJob)}</section>`:'';
+ host.innerHTML=genJob&&genJob.courseId===c.id&&genJob.status!=='none'?`<section class="panel gen-panel">${genPanelContent(c,genJob)}</section>`:'';
 }
 function stopGenPoll(){if(genPoll){clearInterval(genPoll);genPoll=null}}
 function startGenPolling(c){
