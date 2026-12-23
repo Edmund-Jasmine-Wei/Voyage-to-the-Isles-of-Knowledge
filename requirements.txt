@@ -1,3 +1,0 @@
-# Optional for PDF text extraction. TXT, MD, DOCX, PPTX and AI use the standard library.
-# An existing PyMuPDF installation also works when pypdf is absent.
-pypdf>=7.4.2,<8

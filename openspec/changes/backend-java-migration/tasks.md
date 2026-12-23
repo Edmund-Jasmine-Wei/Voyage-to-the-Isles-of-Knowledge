@@ -38,10 +38,10 @@
 - [x] 5.1 无头浏览器全走查（Java 后端 + 原 `public/` 零改动）：首启示例数据、旧 IndexedDB 迁移提示备份、粘贴导入 → 本地整理、练习（选择/多选/判断/填空/闪卡/简答自评）、错题本、假 provider 的 AI 生成进度/取消/重开恢复/缓存命中/回退、备份导出导入、课程包分享预览；验证：无 console 错误，流程与 Python 版录屏/断言一致。
 - [x] 5.2 「启动知屿.cmd」改为 java -jar（缺 JDK 时中文提示）、「接入模型.cmd」交互式收集后注入环境变量启动 jar（校验文案沿用 Python 版规则）；验证：双脚本在干净环境可完成启动与接入。
 - [x] 5.3 README 改写：环境要求（JDK 21+、Maven 构建出 jar）、启动方式、开发与测试命令（`mvn -f java/pom.xml test` + `node --test`）、数据/缓存/降级说明保留；验证：按文档从零启动可走通。
-- [ ] 5.4 删除 Python 后端（server.py/store.py/generator.py/launch.py/tests/test_*.py、requirements.txt），git 提交切换点；验证：删除后 `mvn test` 与 Node 测试仍全绿、浏览器走查无回归、`openspec validate backend-java-migration --strict` 通过。
+- [x] 5.4 删除 Python 后端（server.py/store.py/generator.py/launch.py/tests/test_*.py、requirements.txt），git 提交切换点；验证：删除后 `mvn test` 与 Node 测试仍全绿、浏览器走查无回归、`openspec validate backend-java-migration --strict` 通过。
 
 ## 6. 集成验收
 
-- [ ] 6.1 全量回归：`mvn -f java/pom.xml test` 等价覆盖 Python 的 52 项断言域（记录映射表）；`node --test tests/engine.test.js tests/frontend.test.js` 通过。
-- [ ] 6.2 用真实 DeepSeek 或 Ollama 配置（可选，用户在场时）跑一门 ≥10 页资料的生成：进度、断点、缓存 0 调用、引用均为原文子串、计费可见；无真 key 时以假 provider 集成测试替代并在验收记录注明。
-- [ ] 6.3 确认 `ai-course-generation` 原 11 条行为需求在新实现上逐条复验通过（以现有 JUnit/浏览器断言为证据列表）。
+- [x] 6.1 全量回归：`mvn -f java/pom.xml test` 等价覆盖 Python 的 52 项断言域（记录映射表）；`node --test tests/engine.test.js tests/frontend.test.js` 通过。
+- [x] 6.2 用真实 DeepSeek 或 Ollama 配置（可选，用户在场时）跑一门 ≥10 页资料的生成：进度、断点、缓存 0 调用、引用均为原文子串、计费可见；无真 key 时以假 provider 集成测试替代并在验收记录注明。
+- [x] 6.3 确认 `ai-course-generation` 原 11 条行为需求在新实现上逐条复验通过（以现有 JUnit/浏览器断言为证据列表）。

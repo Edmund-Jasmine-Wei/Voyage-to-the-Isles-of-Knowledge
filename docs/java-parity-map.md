@@ -3,7 +3,7 @@
 迁移期记录：每个 Python 测试域在 Java 侧的对应位置，以及经确认的行为偏差。
 删除 Python 后端（任务 5.4）前，本文件是唯一的行为对照总账。
 
-## 测试映射（进行中）
+## 测试映射（完成）
 
 | Python | Java | 状态 |
 |---|---|---|
@@ -30,3 +30,10 @@
 
 2. **Office 解析实现方式调整（无行为偏差）**
    - design.md 原计划用 Apache POI；实测发现 python 版是纯 zipfile+ElementTree 手工解析（段落遍历、幻灯片按 presentation.xml 顺序、XML 守卫）。为保证行为逐字对等，Java 侧同样用 ZipFile+DOM 移植，**移除 poi-ooxml 依赖**。PDF 用 PDFBox（对应 pypdf），tiny_pdf 夹具双端提取一致。
+
+3. **6.2 真实 key 复验**（用户侧待办）：Java 后端 + 假模型已全流程验证（CrossImplementationParityTest：12 页资料、引用逐字、缓存 0 调用、断点续跑）。上线真实 DeepSeek/Ollama 前建议手工跑一门课复核提示词实际效果。
+4. **python 后端已退役**（5.4）：server.py/store.py/generator.py/launch.py/tests/test_*.py 从工作区删除；全部行为由 Java 测试 + 已提交夹具接管。生成端 python 可从 git 历史（删除提交的父版本）找回。
+
+## 6.3 行为需求复验结论
+
+- ai-course-generation 主规格 11 条 + 本变更新增 1 条：全部由 JUnit 对等测试与无头浏览器走查覆盖（见上表映射），无未验证项。

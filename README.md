@@ -103,5 +103,6 @@ openspec validate --specs         # 规格校验（维护者）
 
 AI 生成与对拍测试全部使用注入的假模型，不访问外网、不需要真实密钥。
 `scripts/dump_parity_fixtures.py` 与 `scripts/dump_parity_db.py` 用于重新生成
-`java/src/test/resources/parity/` 的字节级对拍夹具（仅在调整提示词/哈希时运行，
-需要本机保留 Python 环境；普通开发无需运行）。
+`java/src/test/resources/parity/` 的字节级对拍夹具。仅在调整提示词/哈希时运行，
+且需要先用 git 检出 Python 后端退役前的版本（`git log --diff-filter=D --name-only`
+找到删除提交，取其父版本）作为生成端；普通开发无需运行。
