@@ -128,7 +128,7 @@ class ConfigureCliTest {
     }
 
     @Test
-    void batchFilesAreAsciiWithCrlfAndJavaLaunchers() throws Exception {
+    void batchFilesAreUtf8CrlfWithChineseGuidanceAndJavaLaunchers() throws Exception {
         for (String name : List.of("启动知屿.cmd", "接入模型.cmd")) {
             Path path = Path.of("..", name);
             if (!Files.exists(path)) {
@@ -139,7 +139,10 @@ class ConfigureCliTest {
             }
             assertTrue(Files.exists(path), "launcher not found: " + name);
             byte[] rawBytes = Files.readAllBytes(path);
-            String raw = new String(rawBytes, StandardCharsets.US_ASCII); // throws if not ascii
+            String raw = new String(rawBytes, StandardCharsets.UTF_8);
+            assertTrue(raw.startsWith("@echo off"), name);
+            assertTrue(raw.contains("chcp 65001"), name);       // Chinese echoes render
+            assertTrue(raw.contains("未找到 Java"), name);        // guidance is in Chinese
             assertTrue(raw.contains("pushd \"%~dp0\""), name);
             assertTrue(raw.contains("java -jar java\\target\\zhiyu.jar"), name);
             assertTrue(raw.contains("--open") != raw.contains("--configure"), name);
