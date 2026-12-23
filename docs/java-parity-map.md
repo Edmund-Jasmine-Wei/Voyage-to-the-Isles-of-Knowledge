@@ -10,7 +10,9 @@
 | tests/test_server.py Routes.test_root_and_traversal | RoutesTest.traversalRejected | 部分（见偏差 1） |
 | tests/test_server.py Routes.test_origin_and_host | RoutesTest.originAndHost | ✓ |
 | tests/test_server.py Routes.test_offline_status... | RoutesTest.offlineStatusAndUnknownApi | ✓ |
-| tests/test_server.py Materials（解析类） | （任务 2.x 移植中） | 待 |
+| tests/test_server.py Materials（解析类） | com.zhiyu.parse.MaterialsTest（5 项全转，含 tiny_pdf 对拍） | ✓ |
+| tests/test_server.py Routes.test_local_ai / test_mock_remote... | AiRoutesTest（本地 http mock，禁重定向、密钥不落响应） | ✓ |
+| tests/test_server.py Routes.test_parse_route | AiRoutesTest.parseRouteOverHttp | ✓ |
 | tests/test_store.py | （任务 1.x 移植中） | 待 |
 | tests/test_generator.py | （任务 3.x 移植中） | 待 |
 | tests/test_server.py Launch（批处理/启动） | （任务 5.2 以 BatchFilesTest + ConfigureCli 测试替代） | 待 |
@@ -23,3 +25,6 @@
    - Java：Tomcat 10.1 在连接器解析阶段直接回 400，**早于且严于**应用层校验；不泄漏任何文件内容，不进入路由。
    - 前端永远不会请求这类路径；应用层自身的规则（`.` 段、`:`、`\`、控制字符 → 404 路径无效。）仍然逐字保留，`/index.html:secret` 实测 404 JSON。
    - 判定：保留。安全语义等价（拒绝），状态码仅影响构造的非法请求。
+
+2. **Office 解析实现方式调整（无行为偏差）**
+   - design.md 原计划用 Apache POI；实测发现 python 版是纯 zipfile+ElementTree 手工解析（段落遍历、幻灯片按 presentation.xml 顺序、XML 守卫）。为保证行为逐字对等，Java 侧同样用 ZipFile+DOM 移植，**移除 poi-ooxml 依赖**。PDF 用 PDFBox（对应 pypdf），tiny_pdf 夹具双端提取一致。

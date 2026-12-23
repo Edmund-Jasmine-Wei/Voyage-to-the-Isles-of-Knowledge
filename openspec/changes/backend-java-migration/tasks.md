@@ -15,9 +15,9 @@
 
 ## 2. 解析与模型代理（对齐 server.py）
 
-- [ ] 2.1 移植 TXT/MD 解析：UTF-16 BOM/UTF-8-sig/GB18030 解码链、「第 N–M 行」分组（2400 阈值）、上限（30 MiB/2000 页/100 万字）、空白页跳过与警告汇总；验证：等价测试覆盖编码样例与超限报错。
-- [ ] 2.2 移植 DOCX/PPTX（POI）与 PDF（PDFBox）解析：段落/幻灯片顺序（presentation.xml）、标签格式、加密/损坏/扫描件中文报错；验证：等价测试用内存构造的 docx/pptx 样例 + 两页小 PDF 断言页序与警告。
-- [ ] 2.3 移植 `AIConfig` 校验（HTTPS 强制/本机 HTTP、URL 形态检查）、`/api/ai` 代理（禁重定向、150s 超时、4 MiB 上限、`choices[0].message.content` 提取、finish_reason=length 报错、deepseek 附加参数、401/402/403/404/429 固定文案）；验证：JUnit 用本地假 HTTP 服务断言不跟随 302、日志与响应无密钥、错误映射逐条一致。
+- [x] 2.1 移植 TXT/MD 解析：UTF-16 BOM/UTF-8-sig/GB18030 解码链、「第 N–M 行」分组（2400 阈值）、上限（30 MiB/2000 页/100 万字）、空白页跳过与警告汇总；验证：等价测试覆盖编码样例与超限报错。
+- [x] 2.2 移植 DOCX/PPTX（POI）与 PDF（PDFBox）解析：段落/幻灯片顺序（presentation.xml）、标签格式、加密/损坏/扫描件中文报错；验证：等价测试用内存构造的 docx/pptx 样例 + 两页小 PDF 断言页序与警告。
+- [x] 2.3 移植 `AIConfig` 校验（HTTPS 强制/本机 HTTP、URL 形态检查）、`/api/ai` 代理（禁重定向、150s 超时、4 MiB 上限、`choices[0].message.content` 提取、finish_reason=length 报错、deepseek 附加参数、401/402/403/404/429 固定文案）；验证：JUnit 用本地假 HTTP 服务断言不跟随 302、日志与响应无密钥、错误映射逐条一致。
 
 ## 3. 生成流水线（对齐 generator.py）
 
