@@ -4,22 +4,25 @@
 
 资料默认只保存在本机，无广告、无需注册；不配置模型也能完整使用本地整理、练习、闪卡、错题本与复习计划。
 
+后端目前为 **Java（Spring Boot）** 实现。此前的 Python 实现在通过全部对等测试后已退役，其行为契约保留在 `openspec/`（含归档），测试映射与已知偏差见 [docs/java-parity-map.md](docs/java-parity-map.md)。
+
 ## 快速开始
 
-- 运行环境：Python 3.11+（解析 PDF 需先执行 `python -m pip install -r requirements.txt`）。运行时不需要 Node，也不需要前端构建。
-- 双击「启动知屿.cmd」，或运行 `python launch.py --open` / `python server.py --open`。
+- 运行环境：**JDK 21+**（`java -version` 检查）；构建需要 Maven。解析 PDF 无需额外软件。
+- 构建：`mvn -f java/pom.xml package`，产物为 `java/target/zhiyu.jar`。
+- 启动：双击「启动知屿.cmd」，或运行 `java -jar java/target/zhiyu.jar --open`。
 - 浏览器打开 <http://127.0.0.1:8765/>。使用期间保留服务窗口，按 Ctrl+C 退出。
-- 数据保存在本机服务：默认文件为项目目录下的 `data/zhiyu.db3`（SQLite，WAL 模式），可用环境变量 `ZHIYU_DATA_DIR` 指定其它目录。换一个浏览器访问同一服务，课程、生成结果和学习记录仍然可见。
+- 数据保存在本机服务：默认文件为项目目录下的 `data/zhiyu.db3`（SQLite，WAL 模式），可用环境变量 `ZHIYU_DATA_DIR` 指定其它目录；端口用 `PORT` 覆盖。换一个浏览器访问同一服务，课程、生成结果和学习记录仍然可见。
 
 首次启动时如果本浏览器里还有 v0.1 的 IndexedDB 数据且服务端为空，会自动先导出一份 v1 备份再迁移；旧数据仍保留在浏览器中作为兜底。全新环境会预置三门示例课。
 
 ## 接入模型（AI 生成 / 答疑 / 出题）
 
 1. 关闭正在运行的知屿服务（Ctrl+C）。
-2. 双击「接入模型.cmd」（等价于 `python launch.py --configure`），按提示选择 DeepSeek、本机 Ollama 或兼容 Chat Completions 的服务，填写模型名与密钥。
-3. 密钥只在本次进程的内存中使用，不会写入文件；启动后刷新页面。
+2. 双击「接入模型.cmd」（等价于 `java -jar java/target/zhiyu.jar --configure`），按提示选择 DeepSeek、本机 Ollama 或兼容 Chat Completions 的服务，填写模型名与密钥。
+3. 密钥只在本次进程的内存中使用，不会写入文件，也不出现在日志和任何接口响应里；启动后刷新页面。
 
-未接入模型时，界面会说明如何配置，不会发出任何模型请求。
+也可以不交互，直接设置环境变量 `ZHIYU_MODEL`、`ZHIYU_API_KEY`、`ZHIYU_BASE_URL` 后启动。未接入模型时，界面会说明如何配置，不会发出任何模型请求。
 
 ## AI 生成怎么用
 
@@ -38,7 +41,7 @@
 
 ## 练习模式
 
-- 综合练习、挖空练习、闪卡背诵、限时测验、错题重练、今日复习沿用原有逻辑，学习记录通过 `/api/courses/{id}/review` 写入 SQLite（间隔复习 1/3/7/14 天）。
+- 综合练习、挖空练习、闪卡背诵、限时测验、错题重练、今日复习：间隔复习 1/3/7/14 天，记录写入 SQLite（`/api/courses/{id}/review`）。
 - 课程页「按题型练习」可按单选/多选/判断/填空/闪卡/简答（含名词解释、论述、计算）抽题；主观题展示参考答案与得分要点，由你自评是否记住。
 
 ## 备份、恢复与共享
@@ -50,13 +53,25 @@
 ## 目录结构
 
 ```
-server.py        HTTP 路由、静态文件、/api/parse、/api/ai，以及本机 REST API
-store.py         SQLite schema、白名单 CRUD、v1/v2 备份导入导出与迁移
-generator.py     AI 生成流水线：切块、摘要、大纲、细节、校验、缓存、任务调度
-public/          原生 JS 前端（无构建）：core.js 数据层、views.js 页面、practice.js 练习、
-                 imports.js 导入、generate.js 生成面板、transfer.js 备份/分享
-tests/           单元测试与集成测试（Python unittest + Node test）
-openspec/        OpenSpec 变更 ai-course-builder
+java/                    Spring Boot 工程（Maven，唯一运行时后端）
+  pom.xml
+  src/main/java/com/zhiyu/
+    ZhiyuApplication     启动、--open、--configure
+    ZhiyuConfig          BYOK 模型配置（环境变量解析）
+    Problem / PyJson     错误类型 / 与 python json.dumps 逐字节一致的序列化
+    store/               Store（SQLite schema + 白名单 CRUD + 迁移 + 备份）
+    parse/               ParseService（PDF/DOCX/PPTX/TXT/MD）
+    ai/                  AiProxy + ConfigHolder（模型代理，密钥仅内存）
+    gen/                 Pipeline + Generator（切块、提示词、校验、缓存、任务）
+    web/                 路由、守卫过滤器、统一错误输出
+    cli/                 ConfigureCli（--configure 交互）
+  src/test/java/         JUnit 对等测试（含 parity 夹具）
+  src/test/resources/parity/  python 生成的字节级对拍夹具
+public/                  原生 JS 前端（无构建，迁移期间未改动）
+tests/                   Node 测试（engine.js 与前端纯函数）
+scripts/                 对拍夹具再生脚本（仅维护者、需要 python）
+openspec/                规格与变更档案（spec-driven）
+docs/java-parity-map.md  Python→Java 测试映射与已保留偏差
 ```
 
 ## 接口一览
@@ -76,14 +91,17 @@ openspec/        OpenSpec 变更 ai-course-builder
 | POST | `/api/courses/{id}/generation/rollback` | 回退到上一版 AI 内容 |
 | GET | `/api/backup` / POST `/api/backup/import` | v2 备份导出；v1/v2 备份与 v1 课程包导入 |
 | POST | `/api/migrate` | 一次性导入 v1 工作区（仅服务端无课程时） |
-| POST | `/api/parse`、`/api/ai` | 原有资料解析与模型代理接口，保持不变 |
+| POST | `/api/parse`、`/api/ai` | 资料解析与模型代理接口 |
 
 ## 开发与测试
 
 ```bash
-python -B -m unittest discover -s tests -p "test_*.py" -v
+mvn -f java/pom.xml test          # Java 全量对等测试
 node --test tests/engine.test.js tests/frontend.test.js
-openspec validate ai-course-builder --strict
+openspec validate --specs         # 规格校验（维护者）
 ```
 
-AI 生成与集成测试全部使用注入的假模型，不访问外网、不需要真实密钥。
+AI 生成与对拍测试全部使用注入的假模型，不访问外网、不需要真实密钥。
+`scripts/dump_parity_fixtures.py` 与 `scripts/dump_parity_db.py` 用于重新生成
+`java/src/test/resources/parity/` 的字节级对拍夹具（仅在调整提示词/哈希时运行，
+需要本机保留 Python 环境；普通开发无需运行）。

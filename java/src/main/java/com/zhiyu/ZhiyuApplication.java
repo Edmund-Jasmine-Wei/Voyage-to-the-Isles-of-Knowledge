@@ -1,45 +1,130 @@
 package com.zhiyu;
 
+import com.zhiyu.cli.ConfigureCli;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.web.server.WebServerException;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
-/** 知屿的本机服务（Java）。等价于 python server.py 的 main + serve。 */
+/** 知屿的本机服务（Java）。等价于 python launch.py 的 main + server.py 的 serve。 */
 @SpringBootApplication
 public class ZhiyuApplication {
 
-    @Bean
-    public ZhiyuConfig zhiyuConfig() {
-        return new ZhiyuConfig();
+    /** Config chosen by --configure (or environment) applied to the context. */
+    public static volatile ZhiyuConfig presetConfig;
+
+    public static int configuredPort() {
+        String value = System.getProperty("PORT");
+        if (value == null) {
+            value = System.getenv("PORT");
+        }
+        try {
+            int port = value == null || value.isBlank() ? 8765 : Integer.parseInt(value.trim());
+            return port;
+        } catch (NumberFormatException e) {
+            return 8765;
+        }
+    }
+
+    /** Port of launch.running(): fixed-shape probe of the local origin only. */
+    public static boolean running(int port) {
+        try {
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofMillis(1500))
+                    .followRedirects(HttpClient.Redirect.NEVER).build();
+            HttpResponse<String> response = client.send(
+                    HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/status"))
+                            .timeout(Duration.ofMillis(1500)).GET().build(),
+                    HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                return false;
+            }
+            String contentType = response.headers().firstValue("content-type").orElse("");
+            if (!contentType.toLowerCase().startsWith("application/json")) {
+                return false;
+            }
+            Object parsed = com.zhiyu.store.Json.parse(response.body());
+            if (!(parsed instanceof Map)) {
+                return false;
+            }
+            Map<?, ?> body = (Map<?, ?>) parsed;
+            return body.get("ai") instanceof Boolean && body.get("provider") instanceof String
+                    && body.get("model") instanceof String;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     public static void main(String[] args) throws Exception {
+        boolean configure = List.of(args).contains("--configure");
         boolean open = List.of(args).contains("--open");
+        int port = configuredPort();
+        String address = "http://127.0.0.1:" + port + "/";
+        if (running(port)) {
+            if (configure) {
+                System.out.println("知屿已在运行。请先在原服务窗口按 Ctrl+C 关闭服务，再重新运行「接入模型」。");
+                System.exit(1);
+                return;
+            }
+            System.out.println("知屿已启动  " + address);
+            if (!openBrowser(address)) {
+                System.out.println("请复制上方地址，在浏览器中打开。");
+                System.exit(1);
+            }
+            return;
+        }
+        if (configure) {
+            try {
+                presetConfig = ConfigureCli.run(ConfigureCli.Reader.fromConsole(System.out), System.out);
+            } catch (ConfigureCli.Cancelled cancelled) {
+                System.out.println("\n已取消。");
+                System.exit(1);
+                return;
+            } catch (ConfigureCli.Invalid invalid) {
+                System.out.println(invalid.getMessage());
+                System.exit(1);
+                return;
+            }
+        } else {
+            presetConfig = new ZhiyuConfig();
+        }
+
         ConfigurableApplicationContext context;
         try {
             context = new SpringApplication(ZhiyuApplication.class).run(args);
         } catch (WebServerException error) {
-            System.out.println("端口不可用，可能已启动。请检查端口号或使用 --port 8766。");
-            System.exit(2);
+            System.out.println("本机端口 " + port + " 不可用。请先关闭原有服务，再试一次。");
+            System.exit(1);
             return;
         }
-        Environment environment = context.getEnvironment();
-        int port = Integer.parseInt(environment.getProperty("local.server.port", "8765"));
-        String address = "http://127.0.0.1:" + port + "/";
-        System.out.println("知屿已启动  " + address);
+        if (presetConfig != null && presetConfig.enabled) {
+            System.out.println("模型已配置，首次使用 AI 功能时连接 " + presetConfig.provider + "。");
+        }
+        int actual = Integer.parseInt(context.getEnvironment().getProperty("local.server.port",
+                String.valueOf(port)));
+        String actualAddress = "http://127.0.0.1:" + actual + "/";
+        System.out.println("知屿已启动  " + actualAddress);
         System.out.println("使用期间请保留此窗口。按 Ctrl+C 退出。");
-        if (open) {
-            try {
-                new ProcessBuilder("cmd", "/c", "start", "", address).inheritIO().start();
-            } catch (Exception error) {
-                System.out.println("请复制上方地址，在浏览器中打开。");
-            }
+        if (open && !openBrowser(actualAddress)) {
+            System.out.println("请复制上方地址，在浏览器中打开。");
         }
         Thread.currentThread().join();
+    }
+
+    private static boolean openBrowser(String address) {
+        try {
+            new ProcessBuilder("cmd", "/c", "start", "", address).start();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 }

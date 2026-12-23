@@ -22,6 +22,12 @@ public class Beans {
     }
 
     @Bean
+    public ZhiyuConfig zhiyuConfig() {
+        return com.zhiyu.ZhiyuApplication.presetConfig != null
+                ? com.zhiyu.ZhiyuApplication.presetConfig : new ZhiyuConfig();
+    }
+
+    @Bean
     public Generator generator(Store store, AiProxy ai, ZhiyuConfig config) {
         Generator generator = new Generator(store, ai, config);
         // Startup resume mirrors create_server(): finish jobs interrupted by a shutdown.
