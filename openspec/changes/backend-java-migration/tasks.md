@@ -21,10 +21,10 @@
 
 ## 3. 生成流水线（对齐 generator.py）
 
-- [ ] 3.1 移植切块与哈希：`chunk_pages`（2500/150/不跨页、`source:page:index`）、`content_hash`、`cache_key`；验证：等价断言 + **Python 对拍**——脚本用 store.py/generator.py 生成含缓存的 fixture db，Java 断言相同输入得出相同哈希与 cache_key（含 json.dumps `", "` 分隔符细节）。
-- [ ] 3.2 逐字复制三阶段 system 提示、`PROMPT_VERSION`、反馈前缀与字段上限常量；验证：JUnit 从 `generator.py` 读源文件比对字符串常量完全一致（迁移期锁定，删除 Python 前有效）。
-- [ ] 3.3 移植摘要 map/大纲 reduce/细节 detail 的解析与校验（围栏容忍 JSON 提取、引用子串反查、无效前置剔除、无据 reason 降级、答案泄漏/选项互异/主观题要点、失败重试 1 次与 rejected 记录）；验证：`test_generator.py` 全部等价测试转绿（假 provider 注入）。
-- [ ] 3.4 移植任务调度：ExecutorService + 步骤表、`reset_interrupted` 续跑、取消、401/402/403 立即失败保留文案、`replace_ai_points` 版本快照；验证：中断重启不重做已完成步骤、缓存二次运行 0 调用、fatal 即停等场景转绿。
+- [x] 3.1 移植切块与哈希：`chunk_pages`（2500/150/不跨页、`source:page:index`）、`content_hash`、`cache_key`；验证：等价断言 + **Python 对拍**——脚本用 store.py/generator.py 生成含缓存的 fixture db，Java 断言相同输入得出相同哈希与 cache_key（含 json.dumps `", "` 分隔符细节）。
+- [x] 3.2 逐字复制三阶段 system 提示、`PROMPT_VERSION`、反馈前缀与字段上限常量；验证：JUnit 从 `generator.py` 读源文件比对字符串常量完全一致（迁移期锁定，删除 Python 前有效）。
+- [x] 3.3 移植摘要 map/大纲 reduce/细节 detail 的解析与校验（围栏容忍 JSON 提取、引用子串反查、无效前置剔除、无据 reason 降级、答案泄漏/选项互异/主观题要点、失败重试 1 次与 rejected 记录）；验证：`test_generator.py` 全部等价测试转绿（假 provider 注入）。
+- [x] 3.4 移植任务调度：ExecutorService + 步骤表、`reset_interrupted` 续跑、取消、401/402/403 立即失败保留文案、`replace_ai_points` 版本快照；验证：中断重启不重做已完成步骤、缓存二次运行 0 调用、fatal 即停等场景转绿。
 
 ## 4. API 层（对齐全部路由）
 

@@ -13,8 +13,9 @@
 | tests/test_server.py Materials（解析类） | com.zhiyu.parse.MaterialsTest（5 项全转，含 tiny_pdf 对拍） | ✓ |
 | tests/test_server.py Routes.test_local_ai / test_mock_remote... | AiRoutesTest（本地 http mock，禁重定向、密钥不落响应） | ✓ |
 | tests/test_server.py Routes.test_parse_route | AiRoutesTest.parseRouteOverHttp | ✓ |
-| tests/test_store.py | （任务 1.x 移植中） | 待 |
-| tests/test_generator.py | （任务 3.x 移植中） | 待 |
+| tests/test_store.py | com.zhiyu.store.StoreTest（8 项全转） | ✓ |
+| tests/test_generator.py | GeneratorUnitTest（12 项）+ JobExecutionTest（6 项） | ✓ |
+| （3.2 字节对拍） | ParityFixturesTest：python 生成的 constants/hashes/prompt_payloads ↔ Java 输出逐字节相等 | ✓ |
 | tests/test_server.py Launch（批处理/启动） | （任务 5.2 以 BatchFilesTest + ConfigureCli 测试替代） | 待 |
 | tests/engine.test.js / frontend.test.js | 保持 Node 运行，不迁移 | ✓ |
 
