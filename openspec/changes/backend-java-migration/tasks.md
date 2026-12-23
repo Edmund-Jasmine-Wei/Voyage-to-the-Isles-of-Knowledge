@@ -31,7 +31,7 @@
 - [x] 4.1 实现 workspace/profile/courses CRUD/sources/review/points PATCH 控制器；验证：`test_server.py` WorkspaceRoutes 等价测试转绿（成功 + 4xx 路径，含 415/411/413）。
 - [x] 4.2 实现 migrate（仅空库，否则 409）与 backup 导出/v1/v2/课程包导入；验证：等价测试转绿。
 - [x] 4.3 实现 generate（无模型 503 且不调用）/generation 状态（含 chaptersDone、modelCalls、cached、hasPreviousVersion）/cancel/rollback；验证：等价 GenerateRoutes 与取消测试转绿。
-- [ ] 4.4 差分测试：同一 v1 workspace 分别经 Python 与 Java 迁移，断言导出的 v2 备份语义相等（课程数、考点/题目/闪卡/attempt 数与关键字段）；验证：CI 一条 `mvn test` 内完成（Python 以子进程调用）。
+- [x] 4.4 差分测试：同一 v1 workspace 分别经 Python 与 Java 迁移，断言导出的 v2 备份语义相等（课程数、考点/题目/闪卡/attempt 数与关键字段）；验证：CI 一条 `mvn test` 内完成（Python 以子进程调用）。
 
 ## 5. 前端联调与切换
 

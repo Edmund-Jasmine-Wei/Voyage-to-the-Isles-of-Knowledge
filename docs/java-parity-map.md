@@ -16,6 +16,7 @@
 | tests/test_store.py | com.zhiyu.store.StoreTest（8 项全转） | ✓ |
 | tests/test_generator.py | GeneratorUnitTest（12 项）+ JobExecutionTest（6 项） | ✓ |
 | （3.2 字节对拍） | ParityFixturesTest：python 生成的 constants/hashes/prompt_payloads ↔ Java 输出逐字节相等 | ✓ |
+| （4.4 跨实现对拍） | CrossImplementationParityTest：python 写的 fixture.db → Java 导出逐字节相等、缓存键可重算命中、中断任务续跑结果与 python 续跑一致（scripts/dump_parity_db.py 可再生） | ✓ |
 | tests/test_server.py Launch（批处理/启动） | （任务 5.2 以 BatchFilesTest + ConfigureCli 测试替代） | 待 |
 | tests/engine.test.js / frontend.test.js | 保持 Node 运行，不迁移 | ✓ |
 

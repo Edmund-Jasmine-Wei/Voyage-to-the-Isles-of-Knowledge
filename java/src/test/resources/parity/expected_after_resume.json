@@ -1,0 +1,340 @@
+[
+  {
+    "id": "p#0",
+    "section": "章节",
+    "title": "供给曲线",
+    "body": "供给曲线是价格与供给量关系的图形表示。",
+    "explanation": "",
+    "examples": [],
+    "misconceptions": [],
+    "importance": 2,
+    "priority": 2,
+    "reason": "正文摘录",
+    "origin": "local",
+    "sourceId": "si",
+    "page": 0,
+    "quote": "供给曲线是价格与供给量关系的图形表示。",
+    "prerequisites": [],
+    "questions": [
+      {
+        "id": "q#0#0",
+        "type": "fill",
+        "stem": "____：供给曲线",
+        "options": [],
+        "answer": "供给曲线",
+        "keyPoints": [],
+        "explanation": "",
+        "difficulty": 2,
+        "origin": "local",
+        "sourceId": "si",
+        "page": 0,
+        "quote": "供给曲线是价格与供给量关系的图形表示。"
+      }
+    ],
+    "flashcards": [
+      {
+        "id": "f#0#0",
+        "front": "问题：供给曲线",
+        "back": "供给曲线是价格与供给量关系的图形表示。",
+        "origin": "local",
+        "sourceId": "si",
+        "page": 0,
+        "quote": "供给曲线是价格与供给量关系的图形表示。"
+      }
+    ],
+    "question": "问题：供给曲线",
+    "answer": "供给曲线是价格与供给量关系的图形表示。",
+    "blank": "____：供给曲线",
+    "key": "供给曲线",
+    "choices": []
+  },
+  {
+    "id": "p#1",
+    "section": "第 1 章 基本概念",
+    "title": "知识点1：供给曲线是价格与供给量关",
+    "body": "第 1 个知识点的说明",
+    "explanation": "「知识点1：供给曲线是价格与供给量关」的通俗讲解。",
+    "examples": [
+      "一个具体例子"
+    ],
+    "misconceptions": [
+      "一个常见误区"
+    ],
+    "importance": 5,
+    "priority": 3,
+    "reason": "资料标注重点",
+    "origin": "ai",
+    "sourceId": "si",
+    "page": 0,
+    "quote": "供给曲线是价格与供给量关系的图形表示。",
+    "prerequisites": [],
+    "questions": [
+      {
+        "id": "q#1#0",
+        "type": "single",
+        "stem": "下列关于本知识点的说法，哪一项正确？",
+        "options": [
+          "与原文一致的说法",
+          "凭空捏造的说法",
+          "与原文相反的说法"
+        ],
+        "answer": "与原文一致的说法",
+        "keyPoints": [],
+        "explanation": "对照原文。",
+        "difficulty": 1,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 0,
+        "quote": "供给曲线是价格与供给量关系的图形表示。"
+      },
+      {
+        "id": "q#1#1",
+        "type": "judge",
+        "stem": "资源具有多种用途。",
+        "options": [
+          "正确",
+          "错误"
+        ],
+        "answer": "正确",
+        "keyPoints": [],
+        "explanation": "常理与资料一致。",
+        "difficulty": 1,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 0,
+        "quote": "供给曲线是价格与供给量关系的图形表示。"
+      },
+      {
+        "id": "q#1#2",
+        "type": "short",
+        "stem": "简述「知识点1：供给曲线是价格与供给量关」的要点。",
+        "options": [],
+        "answer": "供给曲线是价格与供给量关系的图形表示。",
+        "keyPoints": [
+          "要点一",
+          "要点二"
+        ],
+        "explanation": "按要点给分。",
+        "difficulty": 2,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 0,
+        "quote": "供给曲线是价格与供给量关系的图形表示。"
+      }
+    ],
+    "flashcards": [
+      {
+        "id": "f#1#0",
+        "front": "什么是「知识点1：供给曲线是价格与供给量关」？",
+        "back": "供给曲线是价格与供给量关系的图形表示。",
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 0,
+        "quote": "供给曲线是价格与供给量关系的图形表示。"
+      }
+    ],
+    "question": "什么是「知识点1：供给曲线是价格与供给量关」？",
+    "answer": "供给曲线是价格与供给量关系的图形表示。",
+    "blank": "下列关于本知识点的说法，哪一项正确？",
+    "key": "与原文一致的说法",
+    "choices": [
+      "与原文一致的说法",
+      "凭空捏造的说法",
+      "与原文相反的说法"
+    ]
+  },
+  {
+    "id": "p#2",
+    "section": "第 1 章 基本概念",
+    "title": "知识点2：需求曲线是价格与需求量关",
+    "body": "第 2 个知识点的说明",
+    "explanation": "「知识点2：需求曲线是价格与需求量关」的通俗讲解。",
+    "examples": [
+      "一个具体例子"
+    ],
+    "misconceptions": [
+      "一个常见误区"
+    ],
+    "importance": 4,
+    "priority": 2,
+    "reason": "",
+    "origin": "ai",
+    "sourceId": "si",
+    "page": 1,
+    "quote": "需求曲线是价格与需求量关系的图形表示。",
+    "prerequisites": [
+      "p#1"
+    ],
+    "questions": [
+      {
+        "id": "q#2#0",
+        "type": "single",
+        "stem": "下列关于本知识点的说法，哪一项正确？",
+        "options": [
+          "与原文一致的说法",
+          "凭空捏造的说法",
+          "与原文相反的说法"
+        ],
+        "answer": "与原文一致的说法",
+        "keyPoints": [],
+        "explanation": "对照原文。",
+        "difficulty": 1,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 1,
+        "quote": "需求曲线是价格与需求量关系的图形表示。"
+      },
+      {
+        "id": "q#2#1",
+        "type": "judge",
+        "stem": "资源具有多种用途。",
+        "options": [
+          "正确",
+          "错误"
+        ],
+        "answer": "正确",
+        "keyPoints": [],
+        "explanation": "常理与资料一致。",
+        "difficulty": 1,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 1,
+        "quote": "需求曲线是价格与需求量关系的图形表示。"
+      },
+      {
+        "id": "q#2#2",
+        "type": "short",
+        "stem": "简述「知识点2：需求曲线是价格与需求量关」的要点。",
+        "options": [],
+        "answer": "需求曲线是价格与需求量关系的图形表示。",
+        "keyPoints": [
+          "要点一",
+          "要点二"
+        ],
+        "explanation": "按要点给分。",
+        "difficulty": 2,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 1,
+        "quote": "需求曲线是价格与需求量关系的图形表示。"
+      }
+    ],
+    "flashcards": [
+      {
+        "id": "f#2#0",
+        "front": "什么是「知识点2：需求曲线是价格与需求量关」？",
+        "back": "需求曲线是价格与需求量关系的图形表示。",
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 1,
+        "quote": "需求曲线是价格与需求量关系的图形表示。"
+      }
+    ],
+    "question": "什么是「知识点2：需求曲线是价格与需求量关」？",
+    "answer": "需求曲线是价格与需求量关系的图形表示。",
+    "blank": "下列关于本知识点的说法，哪一项正确？",
+    "key": "与原文一致的说法",
+    "choices": [
+      "与原文一致的说法",
+      "凭空捏造的说法",
+      "与原文相反的说法"
+    ]
+  },
+  {
+    "id": "p#3",
+    "section": "第 2 章 应用",
+    "title": "知识点3：需求曲线是价格与需求量关",
+    "body": "第 3 个知识点的说明",
+    "explanation": "「知识点3：需求曲线是价格与需求量关」的通俗讲解。",
+    "examples": [
+      "一个具体例子"
+    ],
+    "misconceptions": [
+      "一个常见误区"
+    ],
+    "importance": 3,
+    "priority": 2,
+    "reason": "",
+    "origin": "ai",
+    "sourceId": "si",
+    "page": 1,
+    "quote": "需求曲线是价格与需求量关系的图形表示。",
+    "prerequisites": [
+      "p#2"
+    ],
+    "questions": [
+      {
+        "id": "q#3#0",
+        "type": "single",
+        "stem": "下列关于本知识点的说法，哪一项正确？",
+        "options": [
+          "与原文一致的说法",
+          "凭空捏造的说法",
+          "与原文相反的说法"
+        ],
+        "answer": "与原文一致的说法",
+        "keyPoints": [],
+        "explanation": "对照原文。",
+        "difficulty": 1,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 1,
+        "quote": "需求曲线是价格与需求量关系的图形表示。"
+      },
+      {
+        "id": "q#3#1",
+        "type": "judge",
+        "stem": "资源具有多种用途。",
+        "options": [
+          "正确",
+          "错误"
+        ],
+        "answer": "正确",
+        "keyPoints": [],
+        "explanation": "常理与资料一致。",
+        "difficulty": 1,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 1,
+        "quote": "需求曲线是价格与需求量关系的图形表示。"
+      },
+      {
+        "id": "q#3#2",
+        "type": "short",
+        "stem": "简述「知识点3：需求曲线是价格与需求量关」的要点。",
+        "options": [],
+        "answer": "需求曲线是价格与需求量关系的图形表示。",
+        "keyPoints": [
+          "要点一",
+          "要点二"
+        ],
+        "explanation": "按要点给分。",
+        "difficulty": 2,
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 1,
+        "quote": "需求曲线是价格与需求量关系的图形表示。"
+      }
+    ],
+    "flashcards": [
+      {
+        "id": "f#3#0",
+        "front": "什么是「知识点3：需求曲线是价格与需求量关」？",
+        "back": "需求曲线是价格与需求量关系的图形表示。",
+        "origin": "ai",
+        "sourceId": "si",
+        "page": 1,
+        "quote": "需求曲线是价格与需求量关系的图形表示。"
+      }
+    ],
+    "question": "什么是「知识点3：需求曲线是价格与需求量关」？",
+    "answer": "需求曲线是价格与需求量关系的图形表示。",
+    "blank": "下列关于本知识点的说法，哪一项正确？",
+    "key": "与原文一致的说法",
+    "choices": [
+      "与原文一致的说法",
+      "凭空捏造的说法",
+      "与原文相反的说法"
+    ]
+  }
+]
