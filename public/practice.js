@@ -4,149 +4,341 @@ const openTypes=q=>['term','short','essay','calc'].includes(q.type);
 const formatOf=q=>q.type==='multi'?'multi':['single','judge'].includes(q.type)?'choice':openTypes(q)?'open':'fill';
 const typeNames={single:'单选题',multi:'多选题',judge:'判断题',fill:'填空题',term:'名词解释',short:'简答题',essay:'论述题',calc:'计算题'};
 function questionsOf(p){
- if(p.questions&&p.questions.length)return p.questions;
- return [{id:null,type:(p.choices&&p.choices.length)?'single':'fill',stem:p.blank,answer:p.key,options:p.choices||[],keyPoints:[],explanation:''}];
+ if(p.questions?.length)return p.questions;
+ if(!p.blank||!p.key)return [];
+ return [{id:null,type:p.choices?.length?'single':'fill',stem:p.blank,answer:p.key,options:p.choices||[],keyPoints:[],explanation:''}];
 }
-function cardOf(p){return (p.flashcards||[])[0]||(p.question?{front:p.question,back:p.answer}:null)}
+function cardOf(p){return p.flashcards?.[0]||(p.question?{front:p.question,back:p.answer}:null)}
 function prepItem(p,q,card,format){
  const item={p,q:q||null,card:card||null,format:format||(q?formatOf(q):'flash')};
  if(item.format==='choice'||item.format==='multi')item.choices=[...(q.options||[])].sort(()=>Math.random()-.5);
  return item;
 }
+// A local multiple-choice question often already has a blank. Reuse its stem
+// and question ID, without printing choices or mutating the question bank.
+function blankItem(p,qs){
+ const existing=qs.find(q=>q.type==='fill');
+ if(existing)return prepItem(p,existing);
+ const cloze=qs.find(q=>q.type==='single'&&/_{2,}|[（(]\s*[）)]/.test(q.stem));
+ if(cloze)return prepItem(p,{...cloze,stem:cloze.stem.replace(/[（(]\s*[）)]/,'____'),options:[]},null,'fill');
+ const supported=qs.find(q=>q.type==='single'&&typeof q.answer==='string'&&q.answer.trim().length>=2&&p.body?.includes(q.answer));
+ if(supported)return prepItem(p,{...supported,stem:p.body.split(supported.answer).join('____'),options:[]},null,'fill');
+ return null;
+}
 function pickForPoint(p,mode){
  if(mode==='flash'){const card=cardOf(p);return card?prepItem(p,null,card,'flash'):null}
  const qs=questionsOf(p);
- if(mode==='blank'){const q=qs.find(x=>x.type==='fill')||qs.find(x=>['single','judge','multi'].indexOf(x.type)<0)||qs[0];return q?prepItem(p,q):null}
+ if(mode==='blank')return blankItem(p,qs);
  const q=qs.find(x=>['single','judge'].includes(x.type))||qs.find(x=>formatOf(x)==='fill')||qs.find(x=>x.type==='multi')||qs[0];
  return q?prepItem(p,q):null;
 }
-function launchStudy(c,mode,p,subset){
- const pool=subset||(mode==='today'?todayPlan(c).points:mode==='single'?[p]:mode==='wrong'?ranking(c).filter(missed):ranking(c));
- if(!pool.length){notify('当前没有可练的考点。');return}
- if(mode==='mock')pool.sort(()=>Math.random()-.5);
- const items=pool.slice(0,mode==='today'?pool.length:10).map(pt=>pickForPoint(pt,mode==='flash'?'flash':mode==='blank'?'blank':'mix')).filter(Boolean);
- if(!items.length){notify('当前没有可练的题目。');return}
- practice={c,mode,items,i:0,deadline:Date.now()+items.length*60000,results:[],end:false};
+function beginQuiz(c,mode,items,qtype,continuation){
+ if(!items.length)return notify(mode==='blank'?'还没有可挖空的题目。可以先试试综合练习。':'当前没有可练的题目。');
+ practice={c,mode,items,qtype,i:0,deadline:Date.now()+items.length*60000,results:[],end:false,
+  returnTo:continuation?.returnTo,scope:continuation?.scope||items.map(s=>s.p),start:Date.now(),
+  // 错题重练若接在罗盘串联后面，继续用罗盘皮肤；mix 由 studyPath 标记进入。
+  compass:!!(continuation?.compass&&continuation?.returnTo&&['mix','wrong'].includes(mode))};
  navigate('study/'+c.id);
 }
-// Exercise by question type: 选择 / 多选 / 判断 / 填空 / 闪卡 / 简答要点自评
+function launchStudy(c,mode,p,subset){
+ // Return to the exact same learning path, even after one or more retry rounds.
+ const continuation=practice?.end&&practice.c===c&&practice.returnTo&&!subset&&!p?practice:null;
+ const path=subset||continuation?.scope;
+ const pool=path?[...path]:(mode==='today'?todayPlan(c).points:mode==='single'?[p]:mode==='wrong'?ranking(c).filter(missed):ranking(c));
+ if(!pool.length){notify('当前没有可练的考点。');return}
+ if(mode==='mock'&&!path)pool.sort(()=>Math.random()-.5);
+ const items=[];
+ for(const pt of pool){
+  const previous=mode==='wrong'||(mode==='single'&&missed(pt))?pt.track?.mode:null;
+  const target=mode==='flash'||mode==='blank'?mode:previous==='flash'||previous==='blank'?previous:'mix';
+  const item=pickForPoint(pt,target)||(target!==mode&&pickForPoint(pt,'mix'));
+  if(item)items.push(item);
+  if(!path&&mode!=='today'&&items.length===10)break;
+ }
+ beginQuiz(c,mode,items,null,continuation);
+}
 function launchTypeStudy(c,qtype){
  const items=[];
  for(const p of c.points){
   if(qtype==='flash'){const card=cardOf(p);if(card)items.push(prepItem(p,null,card,'flash'));continue}
   for(const q of questionsOf(p)){
-   const match=qtype==='short'?openTypes(q):q.type===qtype;
-   if(match)items.push(prepItem(p,q));
+   if(qtype==='short'?openTypes(q):q.type===qtype)items.push(prepItem(p,q));
   }
  }
  if(!items.length){notify('这门课还没有该题型的题目。');return}
- const picked=items.sort(()=>Math.random()-.5).slice(0,10);
- practice={c,mode:'type',items:picked,i:0,deadline:Date.now()+picked.length*60000,results:[],end:false};
- navigate('study/'+c.id);
+ beginQuiz(c,'type',items.sort(()=>Math.random()-.5).slice(0,10),qtype);
 }
 function questionWord(s){return s.format==='flash'?s.card.front:s.q.stem}
 function answerList(q){return Array.isArray(q.answer)?q.answer:[q.answer]}
 function keyOf(s){return s.format==='flash'?s.card.back:answerList(s.q).join('、')}
-function formatName(s){return s.format==='flash'?'闪卡':s.format==='open'?typeNames[s.q.type]||'简答题':s.format==='multi'?'多选题':s.format==='choice'?(s.q.type==='judge'?'判断题':'单选题'):'填空题'}
+function formatName(s){return s.format==='flash'?'闪卡':s.format==='fill'?'填空题':typeNames[s.q?.type]||'练习题'}
 function examTime(){
  const left=Math.max(0,Math.ceil((practice.deadline-Date.now())/1000));
  return [Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
-function pickedLabels(s,result){
+function pickedLabels(s){
  if(s.format==='multi')return [...(s.picked||[])].map(k=>s.choices[k]);
  return [s.selected];
 }
+function quizOptions(s,result){
+ const right=answerList(s.q),multi=s.format==='multi';
+ const options=s.choices.map((v,k)=>{
+  const selected=multi?!!s.picked?.has(k):s.selected===v;
+  const state=result?(right.includes(v)?'good':selected?'bad':''):selected?'selected':'';
+  const indicator=state==='good'?ico('circle',19):state==='bad'?ico('close',18):selected?ico('check',17):'';
+  return `<button type="button" data-do="answer" data-i="${k}" ${result?'disabled':''} class="option ${state}" aria-pressed="${selected}">
+   <span class="q-letter">${String.fromCharCode(65+k)}</span><span class="pre">${h(v)}</span>
+   <span class="q-mark">${indicator}</span></button>`;
+ });
+ return `<div class="answers" role="group" aria-label="${multi?'可多选':'请选择一项'}">${options.join('')}</div>`;
+}
+function quizAnswer(s){
+ const q=s.q;
+ return `<div class="q-answer"><strong>参考答案</strong><p class="pre">${h(keyOf(s))}</p>
+ ${q?.keyPoints?.length?`<strong>得分要点</strong><ol>${q.keyPoints.map(k=>`<li>${h(k)}</li>`).join('')}</ol>`:''}
+ ${q?.explanation?`<strong>解析</strong><p class="pre">${h(q.explanation)}</p>`:''}</div>`;
+}
+function quizFlash(s,c){
+ const back=!!s.flipped;
+ return `<div class="q-pile"><button data-do="flip" type="button" class="q-flash ${back?'q-reverse':''}" aria-label="${back?'翻回问题':'翻看答案'}">
+  <span class="q-flash-side">${ico('flash',17)}${back?'答案':'问题'}</span>
+  <span class="q-flash-copy" aria-live="polite">
+   ${back?`<span class="q-reminder pre">${h(questionWord(s))}</span>`:''}
+   <span class="pre">${h(back?keyOf(s):questionWord(s))}</span>
+  </span>
+  <span class="q-turn">${ico('flip',16)}${back?'翻回问题':'点击翻面'}</span>
+ </button></div>${back?reference(c,s.p):''}`;
+}
+function quizFeedback(s,c,result){
+ const status=result.ok?'回答正确':!result.attempt?'未作答':'回答有误';
+ return `<div class="feedback ${result.ok?'good':'bad'}" role="status" tabindex="-1">
+  <div class="q-verdict">${ico(result.ok?'circle':'flag',17)}${status}</div>
+  <div class="q-key"><span>正确答案</span><b class="pre">${h(keyOf(s))}</b></div>
+  ${s.q.explanation||s.p.body?`<p class="pre">${h(s.q.explanation||s.p.body)}</p>`:''}
+  ${reference(c,s.p)}</div>`;
+}
+function quizControls(s,c,result,mock,last){
+ const self=s.format==='flash'||s.format==='open';
+ if(self){
+  if(!s.flipped)return btn('flip',s.format==='flash'?'翻看答案':'查看参考答案','flip');
+  return btn('forgot',s.format==='flash'?'没记住':'还需练习','flip','white')+
+    btn('knew',s.format==='flash'?'记住了':'答对了','check');
+ }
+ if(result)return btn('ai','讲解这题','ai','white',`data-c="${h(c.id)}" data-p="${h(s.p.id)}"`)+btn('next',last?'查看结果':'下一题','arrow');
+ return btn('skip','不会','','white')+btn('submit',mock?(last?'交卷':'下一题'):'提交答案',mock&&!last?'arrow':'check');
+}
+function quizHints(s,result,mock,last){
+ const key=(keyName,text)=>`<span><kbd>${keyName}</kbd>${text}</span>`;
+ if(s.format==='flash'||s.format==='open'){
+  if(!s.flipped)return key('Space',s.format==='flash'?'翻看答案':'查看参考答案');
+  return key('←',s.format==='flash'?'没记住':'还需练习')+key('→',s.format==='flash'?'记住了':'答对了');
+ }
+ if(result)return key('Enter',last?'查看结果':'下一题');
+ const choice=s.choices?key('A – '+String.fromCharCode(64+s.choices.length),s.format==='multi'?'选择或取消':'选择选项'):'';
+ return choice+key('Enter',mock?(last?'交卷':'下一题'):'提交答案');
+}
 function quizView(){
  clearInterval(timer);
- const {c,i,mode,items,results,end}=practice, mock=mode==='mock';
- const top=`<div class="between"><button class="back" data-do="exit">${ico('left')}${h(c.name)}</button><span class="muted">${modes[mode]}</span></div>`;
+ const {c,i,mode,items,results,end}=practice,mock=mode==='mock';
+ const top=`<div class="q-top"><button type="button" class="back" data-do="exit">${ico('left',16)}<span>${practice.returnTo?'返回行海':h(c.name)}</span></button>
+  <span class="q-mode">${practice.returnTo&&mode==='mix'?'串联练习':h(modes[mode])}</span></div>`;
  if(end)return `<div class="quiz">${top}${summaryView()}</div>`;
- const s=items[i], {p,q,format}=s, result=results[i];
- const flash=format==='flash', choice=format==='choice', multi=format==='multi', open=format==='open';
- const selfRate=flash||open, right=q?answerList(q):[];
+ const s=items[i],result=results[i],flash=s.format==='flash',open=s.format==='open',last=i===items.length-1;
+ if(flash&&(mode==='flash'||mode==='type'&&practice.qtype==='flash')&&typeof folioView==='function')return folioView(practice);
  if(mock)timer=setInterval(()=>{
-  if(!$('#countdown'))return clearInterval(timer);
-  $('#countdown').textContent=examTime(); if(Date.now()>=practice.deadline)finishExam();
+  const clock=$('#countdown');
+  if(!clock)return clearInterval(timer);
+  clock.textContent=examTime();
+  clock.classList.toggle('q-urgent',practice.deadline-Date.now()<=30000);
+  if(Date.now()>=practice.deadline)finishExam();
  },400);
- const optionState=(v,k)=>{
-  if(result)return right.includes(v)?'good':((multi?(s.picked&&s.picked.has(k)):s.selected===k)?'bad':'');
-  return (multi?(s.picked&&s.picked.has(k)):s.selected===k)?'selected':'';
- };
- const revealed=flash?s.flipped:open?s.flipped:false;
- const body=flash?(revealed?`<div class="feedback pre">${h(s.card.back)}</div>${reference(c,p)}`:'<p class="muted center">先试着回忆，再翻看答案。</p>')
-  :open?(revealed?`<div class="feedback pre"><b>参考答案</b>\n${h(keyOf(s))}${(q.keyPoints||[]).length?`\n\n<b>得分要点</b>\n${q.keyPoints.map((k,n)=>(n+1)+'. '+k).join('\n')}`:''}${q.explanation?`\n\n<b>解析</b>\n${q.explanation}`:''}</div>${reference(c,p)}`:'<p class="muted center">先在心里或纸上作答，再对照参考答案与得分要点自评。</p>')
-  :choice?`<div class="answers">${s.choices.map((v,k)=>`<button data-do="answer" data-i="${k}" ${result?'disabled':''} class="option ${optionState(v,k)}"><i>${'ABCDEFGH'[k]||k+1}</i>${h(v)}</button>`).join('')}</div>`
-  :multi?`<div class="answers">${s.choices.map((v,k)=>`<button data-do="answer" data-i="${k}" ${result?'disabled':''} class="option ${optionState(v,k)}"><i>${'ABCDEFGH'[k]||k+1}</i>${h(v)}</button>`).join('')}<p class="dim">多选题：选择所有正确选项后点击提交。</p></div>`
-  :`<input id="fill" autocomplete="off" placeholder="输入答案，按回车提交" aria-label="填写答案" value="${h(result?.attempt||s.selected||'')}" ${result?'disabled':''}>`;
- const feedback=result&&!selfRate?`<div class="feedback ${result.ok?'':'bad'}"><b>${result.ok?'回答正确':'需要重练'}　${h(keyOf(s))}</b><p class="pre">${h(q.explanation||p.body)}</p>${reference(c,p)}</div>`:'';
- return `<div class="quiz">${top}<div class="panel">
- <div class="between"><span class="chip">${formatName(s)}　${i+1} / ${items.length}</span>
- ${mock?`<strong class="inline">${ico('clock')}<span id="countdown">${examTime()}</span></strong>`:`<span class="dim">${mode==='wrong'?'错题回顾':'主动回忆'}</span>`}</div>
- ${progress(100*(i+(result?1:0))/items.length)}
- <div class="qtext pre">${h(questionWord(s))}</div>
- ${body}${feedback}
- <div class="actions">${selfRate?(revealed?btn('forgot','没记住','','white')+btn('knew','记住了','check'):btn('flip','查看答案','flip')):
- result?btn('ai','讲解这题','ai','white',`data-c="${c.id}" data-p="${p.id}"`)+btn('next',i===items.length-1?'查看结果':'下一题','arrow'):
- btn('skip','不会','','white')+btn('submit',mock?i===items.length-1?'交卷':'下一题':'提交答案','check')}</div>
- ${mock?'<p class="dim">每题限时按 1 分钟计入总时长，交卷后统一显示答案。</p>':''}
- </div></div>`
+ const count=`<span class="q-count"><b>${i+1}</b><span>/</span>${items.length}</span>`;
+ const kind=`<span class="q-kind">${h(formatName(s))}</span>`;
+ const time=mock?`<span class="q-time">${ico('clock',16)}<span id="countdown" role="timer">${examTime()}</span></span>`:'';
+ const stem=flash?'':`<h1 class="qtext pre" tabindex="-1">${h(questionWord(s)).replace(/_{3,}/g,'<span class="q-gap">____</span>')}</h1>`;
+ let body;
+ if(flash)body=quizFlash(s,c);
+ else if(open)body=s.flipped?`<div class="feedback" tabindex="-1">${quizAnswer(s)}${reference(c,s.p)}</div>`:'<p class="q-instruction">请先在纸上作答，再对照参考答案与得分要点自评。</p>';
+ else if(s.choices)body=quizOptions(s,result);
+ else body=`<input id="fill" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="输入你的答案" aria-label="填写答案" value="${h(result?.attempt||s.selected||'')}" ${result?'disabled':''}>`;
+ return `<div class="quiz">${top}
+  <section class="panel q-sheet ${flash?'q-deck':''}" aria-label="练习题">
+   <div class="q-meta">${kind}${s.format==='multi'?'<span class="muted">选择所有正确项</span>':''}${time}${count}</div>
+   <div class="q-progress" role="progressbar" aria-label="当前题号" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${i+1}">${progress((i+1)/items.length*100)}</div>
+   ${stem}${body}${result&&!flash&&!open?quizFeedback(s,c,result):''}
+   <div class="actions q-actions">${quizControls(s,c,result,mock,last)}</div>
+  </section>
+  <div class="q-hints">${quizHints(s,result,mock,last)}</div>
+  ${mock?'<p class="q-exam-note">每题计入 1 分钟总时长，客观题交卷后统一显示答案。</p>':''}
+ </div>`;
 }
+// 罗盘串联用同一状态机，只换皮肤；无 compass 模块时自动退回普通练习页。
+function studyView(){return practice?.compass&&typeof compassView==='function'?compassView():quizView()}
 function redrawQuiz(){
+ if(practice?.compass&&typeof compassView==='function'){
+  main.innerHTML=compassView();
+  if(typeof bindCompass==='function')bindCompass();
+  const f=$('.cd-card .feedback')||$('.cd-card .qtext')||$('.cd-outcome');
+  if(f)f.focus({preventScroll:true});
+  return;
+ }
+ if(typeof compassTimer!=='undefined')clearInterval(compassTimer);
  main.innerHTML=quizView();
- const fill=$('#fill');if(fill&&!fill.disabled)fill.focus({preventScroll:true});
+ const focus=$('.quiz .feedback')||$('.quiz #fill')||$('.quiz .q-flash')||$('.quiz .qtext')||$('.quiz .q-outcome');
+ if(focus?.id!=='fill'||!window.matchMedia?.('(pointer: coarse)').matches)focus?.focus({preventScroll:true});
 }
 function summaryView(){
- const {results,c,mode}=practice,ok=results.filter(r=>r.ok).length,wrong=results.filter(r=>!r.ok);
- return `<div class="panel center"><div class="score">${Math.round(ok/results.length*100)}<small>%</small></div>
- <h2>${mode==='flash'?'本轮记住':'本轮答对'} ${ok} / ${results.length} 题</h2>
- <p class="muted">${wrong.length?`${wrong.length} 个考点已加入错题本。`:'本轮全部通过，之后会安排间隔复习。'}</p>
- <div class="actions centered">${btn('exit','返回课程','book','white')}${wrong.length?btn('retry','重练本轮错题','flip'):btn('study','再来一组','flip','primary',`data-mode="${mode==='flash'?'flash':'mix'}"`)}</div></div>
- <section class="panel"><h2>本轮回顾</h2>${results.map(r=>`<details><summary><span class="chip ${r.ok?'':'red'}">${r.ok?'通过':'待练'}</span><strong class="flex">${h(questionWord(r))}</strong>${ico('down',16)}</summary><div class="detail-body"><p>你的回答　${h(r.attempt||'未作答')}</p><p>参考答案　${h(keyOf(r))}</p><p>${h(r.q?.explanation||r.p.body)}</p>${reference(c,r.p)}</div></details>`).join('')}</section>`
+ const {results,c,mode,qtype}=practice,ok=results.filter(r=>r.ok).length,wrong=results.length-ok;
+ const pct=Math.round(ok/results.length*100),flash=results.every(r=>r.format==='flash');
+ const repeat=mode==='type'&&qtype?btn('study-type','再来一组','flip','primary',`data-type="${h(qtype)}" data-c="${h(c.id)}"`):
+  btn('study','再来一组','flip','primary',`data-mode="${['flash','blank','mock'].includes(mode)?mode:'mix'}"`);
+ return `<section class="panel q-summary">
+  <div class="q-score" style="--percent:${pct}%"><b>${pct}<small>%</small></b></div>
+  <h1 class="q-outcome" tabindex="-1">本轮${flash?'记住':'答对'} ${ok} / ${results.length} ${flash?'张':'题'}</h1>
+  <p class="muted">${wrong?`还有 ${wrong} ${flash?'张闪卡':'道题'}可以重练。`:'全部通过，下一次复习会按间隔安排。'}</p>
+  <div class="actions q-actions">${btn('exit',practice.returnTo?'返回行海':'返回课程','book','white')}${wrong?btn('retry',flash?'重练未记住的卡片':'重练本轮错题','flip'):repeat}</div>
+ </section>
+ <section class="panel q-review"><h2>本轮回顾</h2>
+ ${results.map((r,k)=>`<details>
+  <summary><span class="q-result ${r.ok?'good':'bad'}">${ico(r.ok?'circle':'flag',16)}${r.ok?'通过':'待练'}</span>
+   <strong>${k+1}. ${h(questionWord(r))}</strong>${ico('down',16)}</summary>
+  <div class="detail-body">
+   <p class="pre"><b>${r.format==='open'||r.format==='flash'?'自评':'你的回答'}</b>　${h(r.attempt||'未作答')}</p>
+   ${quizAnswer(r)}
+   ${!r.q?.explanation&&r.p.body&&r.p.body!==keyOf(r)?`<p class="pre">${h(r.p.body)}</p>`:''}
+   ${reference(c,r.p)}
+  </div></details>`).join('')}</section>`;
 }
-function normalizeAnswer(v){return v.normalize('NFKC').trim().replace(/\s+/g,'').replace(/[。；，]$/,'')}
+function normalizeAnswer(v){return String(v).normalize('NFKC').trim().replace(/\s+/g,'').replace(/[。;,]$/,'')}
 function finishExam(){
- const a=practice;if(a.end)return;
+ const a=practice;if(!a||a.end)return;
  clearInterval(timer);
+ // Remove the now-stale "leave without submitting" prompt if time ran out.
+ if(a.exitPrompt&&a.exitPrompt===$('#yes'))closeModal();
+ a.exitPrompt=null;
  while(a.results.length<a.items.length)a.results.push({...a.items[a.results.length],attempt:'',ok:false});
- a.results.forEach(r=>mark(a.c,r.p,r.ok,r.attempt,a.mode,r.q?.id||null));a.end=true;
+ a.end=true;
+ a.results.forEach(r=>mark(a.c,r.p,r.ok,r.attempt,a.mode,r.q?.id||null));
  redrawQuiz();window.scrollTo(0,0);
 }
-function quizAction(action,d){
+function advanceQuiz(a){
+ if(practice!==a||a.end)return;
+ a.turning=false;
+ if(++a.i>=a.items.length){
+  if(a.mode==='mock')return finishExam();
+  a.end=true;
+ }
+ redrawQuiz();window.scrollTo(0,0);
+}
+function dealNextCard(a,ok){
+ const card=$('.quiz .q-flash');
+ if(!card?.animate||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)return advanceQuiz(a);
+ // Hold this question until the outgoing card clears the stack. Repeated
+ // keystrokes cannot rate the next card while it is still face down.
+ a.turning=true;
+ const side=ok?1:-1;
+ const flight=card.animate([
+  {transform:'translate(0,0) rotate(0deg)',opacity:1},
+  {transform:`translate(${side*9}%,-10px) rotate(${side*3}deg)`,opacity:.92,offset:.5},
+  {transform:`translate(${side*30}%,-24px) rotate(${side*8}deg)`,opacity:0}
+ ],{duration:245,easing:'cubic-bezier(.35,.05,.55,1)',fill:'forwards'});
+ const done=()=>advanceQuiz(a);
+ flight.finished.then(done,done);
+}
+function quizAction(action,d={}){
  const a=practice;if(!a)return;
+ if(!a.end&&a.mode==='mock'&&Date.now()>=a.deadline)return finishExam();
  if(action==='exit'){
-  if(a.mode==='mock'&&!a.end)return confirmBox('退出限时测验','本轮尚未交卷，退出后不会记入学习记录。',()=>navigate('course/'+a.c.id),'退出测验');
-  return navigate('course/'+a.c.id)
+  const destination=a.returnTo||'course/'+a.c.id;
+  if(a.mode==='mock'&&!a.end){
+   confirmBox('退出限时测验','本轮尚未交卷，退出后不会记入学习记录。',()=>{
+    if(practice!==a||a.end)return;
+    if(Date.now()>=a.deadline)return finishExam();
+    clearInterval(timer);navigate(destination);
+   },'退出测验');
+   a.exitPrompt=$('#yes');
+   return;
+  }
+  return navigate(destination);
  }
- if(action==='retry')return launchStudy(a.c,'wrong',null,a.results.filter(r=>!r.ok).map(r=>r.p));
- if(a.end)return;
- const s=a.items[a.i],flash=s.format==='flash',open=s.format==='open',multi=s.format==='multi',q=s.q;
+ // Keep the exact missed question/card (including a converted cloze), but
+ // discard selection, revealed state and previous attempts for a clean retry.
+ if(action==='retry'&&a.end){
+  const items=a.results.filter(r=>!r.ok).map(r=>prepItem(r.p,r.q,r.card,r.format));
+  return beginQuiz(a.c,'wrong',items,null,a);
+ }
+ if(a.end||a.turning)return;
+ const s=a.items[a.i],self=s.format==='flash'||s.format==='open',multi=s.format==='multi',q=s.q;
  if(action==='answer'&&!a.results[a.i]){
-  if(multi){s.picked=s.picked||new Set();const k=+d.i;s.picked.has(k)?s.picked.delete(k):s.picked.add(k);redrawQuiz();return}
-  s.selected=s.choices[+d.i];$$('.option').forEach((e,k)=>e.classList.toggle('selected',k===+d.i));return;
+  const k=Number(d.i);
+  if(!s.choices||!Number.isInteger(k)||k<0||k>=s.choices.length)return;
+  if(multi){s.picked=s.picked||new Set();s.picked.has(k)?s.picked.delete(k):s.picked.add(k)}
+  else s.selected=s.choices[k];
+  $$('.quiz .option').forEach((el,index)=>{
+   const selected=multi?s.picked.has(index):index===k;
+   el.classList.toggle('selected',selected);
+   el.setAttribute('aria-pressed',String(selected));
+   el.querySelector('.q-mark').innerHTML=selected?ico('check',17):'';
+  });
+  return;
  }
- if(action==='flip'){s.flipped=true;redrawQuiz();return}
+ if(action==='flip'&&self){s.flipped=!s.flipped;redrawQuiz();return}
+ if(action==='next'&&!a.results[a.i])return;
  if(action!=='next'){
   if(a.results[a.i])return;
   let attempt,ok=false;
-  if(flash){attempt=action==='knew'?'记住了':'没记住';ok=action==='knew'}
-  else if(open){attempt=action==='knew'?'记住了':'没记住';ok=action==='knew'}
+  if(self){
+   if(!s.flipped||!['knew','forgot'].includes(action))return;
+   ok=action==='knew';attempt=s.format==='open'?(ok?'答对了':'还需练习'):(ok?'记住了':'没记住');
+  }else if(!['submit','skip'].includes(action))return;
   else if(multi){
-   const picked=pickedLabels(s).filter(Boolean).sort(), right=[...answerList(q)].sort();
+   const picked=pickedLabels(s).filter(Boolean).sort(),right=[...answerList(q)].sort();
    if(action!=='skip'&&!picked.length)return notify('请至少选择一项，或选择「不会」。');
    attempt=action==='skip'?'':picked.join('、');
    ok=action!=='skip'&&picked.length===right.length&&picked.every((v,k)=>v===right[k]);
   }else{
    attempt=action==='skip'?'':s.format==='choice'?s.selected:$('#fill').value.trim();
    if(!attempt&&action!=='skip')return notify('请先作答，或选择「不会」。');
-   ok=action!=='skip'&&normalizeAnswer(attempt)===normalizeAnswer(answerList(q)[0]);
+   ok=action!=='skip'&&(s.format==='choice'?attempt===answerList(q)[0]:
+    normalizeAnswer(attempt)===normalizeAnswer(answerList(q)[0]));
   }
+  if(action==='skip'){s.selected=undefined;s.picked=undefined}
   a.results.push({...s,ok,attempt});
   if(a.mode!=='mock')mark(a.c,s.p,ok,attempt,a.mode,q?.id||null);
-  if(!flash&&!open&&a.mode!=='mock'){redrawQuiz();$('.feedback')?.scrollIntoView({block:'nearest'});return}
+  if(s.format==='flash')return dealNextCard(a,ok);
+  if(!self&&a.mode!=='mock'){
+   redrawQuiz();$('.quiz .feedback')?.scrollIntoView({block:'nearest'});return;
+  }
  }
- if(++a.i>=a.items.length){
-  if(a.mode==='mock')return finishExam();
-  a.end=true;
- }
- redrawQuiz();window.scrollTo(0,0)
+ advanceQuiz(a);
 }
+// Preserve native form navigation, the app's Enter binding on #fill and all
+// dialog shortcuts. Letter/number shortcuts operate only on the active quiz.
+function quizShortcut(e){
+ if(e.defaultPrevented||e.repeat||e.isComposing||e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;
+ if(!practice||practice.end||practice.turning||!document.querySelector('.quiz')||document.querySelector('dialog[open]'))return;
+ const el=e.target;
+ if(el.isContentEditable||el.closest?.('input, textarea, select, [contenteditable], [role="textbox"], dialog'))return;
+ const s=practice.items[practice.i],result=practice.results[practice.i],key=e.key;
+ const control=el.closest?.('button,a,[role="button"]');
+ if(control&&!control.closest('.quiz'))return;
+ if(control&&[' ','Enter'].includes(key)){
+  if(control.dataset.do!=='answer'||key===' '||control.getAttribute('aria-pressed')!=='true')return;
+ }
+ let action,index;
+ if(result){if(key==='Enter')action='next'}
+ else if(s.format==='flash'||s.format==='open'){
+  if(key===' '&&(s.format==='flash'||!s.flipped))action='flip';
+  if(s.flipped&&key==='ArrowLeft')action='forgot';
+  if(s.flipped&&key==='ArrowRight')action='knew';
+ }else if(s.choices){
+  if(/^[1-8]$/.test(key))index=Number(key)-1;
+  else if(/^[a-h]$/i.test(key))index=key.toUpperCase().charCodeAt(0)-65;
+  if(index>=0&&index<s.choices.length)action='answer';
+  if(key==='Enter')action='submit';
+ }
+ if(!action)return;
+ e.preventDefault();
+ quizAction(action,{i:index});
+}
+if(typeof document!=='undefined')document.addEventListener('keydown',quizShortcut);

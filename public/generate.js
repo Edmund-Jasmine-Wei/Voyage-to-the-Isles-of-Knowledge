@@ -1,7 +1,7 @@
 'use strict';
 // AI generation panel: trigger, poll progress, cancel and rollback.
 let genPoll=null, genJob=null;
-const genStatus={none:'尚未生成',pending:'排队中',running:'生成中',done:'已完成',failed:'生成失败',cancelled:'已取消'};
+const genStatus={none:'尚未生成',pending:'排队中',running:'生成中',paused:'已暂停',done:'已完成',failed:'生成失败',cancelled:'已取消'};
 function genPanelContent(c,job){
  if(!job||job.status==='none')return '';
  const active=job.status==='pending'||job.status==='running';
@@ -12,6 +12,8 @@ function genPanelContent(c,job){
   status=job.cached?'已完成：资料与模型未变化，全部复用缓存，没有产生新的模型请求。'
    :`已完成：${job.chaptersTotal} 个章节的知识点、题库与闪卡已保存。`;
  }else if(job.status==='failed'){status=job.error||'生成失败，请检查模型配置后重试。';cls='note error'}
+ // paused 是后端在缺模型时留下的可恢复状态，不是失败，也不该长得像失败。
+ else if(job.status==='paused')status=job.error||'未接入模型，任务已暂停。接入模型并重启服务后会自动继续。';
  else if(job.status==='cancelled')status='已取消。已完成的步骤会保留，可重新生成继续。';
  const meta=[`模型 ${job.model||'未记录'}`,job.modelCalls?`已调用模型 ${job.modelCalls} 次`:'',job.rejectedCount?`${job.rejectedCount} 条未通过校验被丢弃`:''].filter(Boolean).join('　·　');
  return `<div class="between"><strong class="inline">${ico('ai',18)} AI 生成</strong><span class="chip ${job.status==='failed'?'red':job.status==='done'?'':'gray'}">${genStatus[job.status]||job.status}</span></div>
@@ -20,6 +22,7 @@ function genPanelContent(c,job){
  <div class="dim">${h(meta)}</div>
  <div class="actions">${active?btn('gen-cancel','取消生成','close','white small',`data-c="${c.id}"`):''}
  ${job.status==='failed'||job.status==='cancelled'?btn('generate','重新生成','ai','primary small',`data-c="${c.id}"`):''}
+ ${job.status==='paused'?btn('model-guide','查看接入方法','ai','white small'):''}
  ${job.hasPreviousVersion?btn('gen-rollback','回退到上一版 AI 内容','flip','white small',`data-c="${c.id}"`):''}
  ${btn('gen-refresh','刷新进度','flip','white small',`data-c="${c.id}"`)}</div>`;
 }
@@ -58,12 +61,12 @@ async function checkGeneration(c){
 }
 function modelGuide(){
  pop('接入模型后使用 AI 生成',`<div class="stack"><p>当前使用本地整理，未接入模型。AI 生成会用你自己的模型（BYOK，费用由你的 key 承担）阅读资料，产出章节、讲解、考点依据、多题型题库与闪卡。未配置模型时不会发出任何模型请求。</p>
- <ol class="prose"><li>关闭正在运行的知屿服务窗口（Ctrl+C）。</li><li>双击项目目录下的「接入模型.cmd」，按提示选择 DeepSeek、本机 Ollama 或兼容服务并填写密钥。</li><li>启动服务并刷新此页面，再点击「AI 生成」。</li></ol>
+ <ol class="prose"><li>关闭正在运行的知屿行海服务窗口（Ctrl+C）。</li><li>双击项目目录下的「接入模型.cmd」，按提示选择 DeepSeek、本机 Ollama 或兼容服务并填写密钥。</li><li>启动服务并刷新此页面，再点击「AI 生成」。</li></ol>
  <p class="note">资料只会发送给你配置的模型服务。没有模型时，本地整理的结果仍可正常学习。</p>
  <div class="actions">${btn('close','知道了','','primary')}</div></div>`,'compact');
 }
 async function startGeneration(c){
- if(volatile)return notify('请使用「启动知屿.cmd」打开完整版。');
+ if(volatile)return notify('请使用「启动知屿行海.cmd」打开完整版。');
  if(!c)return;
  if(!ai.ai)return modelGuide();
  try{

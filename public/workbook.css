@@ -1,0 +1,135 @@
+/* 分栏错题本，保留一轮作答，选题、判题与查阅资料就在原位。 */
+#wb{
+ --wb-column:clamp(255px,26vw,340px);
+ --wb-pad:clamp(26px,4.3vw,74px);
+ --wb-tint:color-mix(in srgb,var(--sea) 31%,var(--surface));
+ --wb-selected:color-mix(in srgb,var(--teal) 11%,var(--surface));
+ --wb-coral:color-mix(in srgb,var(--danger) 7%,var(--surface));
+ display:grid;grid-template-columns:var(--wb-column) minmax(0,1fr);
+ background:var(--surface);border:1px solid var(--line);border-radius:var(--round);
+ box-shadow:var(--shadow);isolation:isolate;overflow:clip;
+}
+#wb :is(.wb-row,.wb-tools,.wb-group,.wb-entry,#wb-bar,.wb-link,.wb-open,.wb-tips,.wb-tips span){
+ display:flex;align-items:center;gap:9px;
+}
+#wb :is(.wb-register,.wb-desk){min-width:0}
+#wb .wb-register{display:flex;flex-direction:column;overflow:hidden;
+ height:clamp(540px,calc(100dvh - 144px),860px);position:sticky;top:78px;align-self:start;
+ background:var(--wb-tint);border-right:1px solid var(--line)}
+#wb .wb-head{padding:22px 23px 13px}
+#wb .wb-head h1{font:700 24px/1.45 var(--serif);letter-spacing:.02em}
+#wb-count{color:var(--teal);font-size:13px;background:var(--wb-selected);padding:2px 7px;border-radius:5px}
+#wb .wb-tools{padding:0 18px 9px;gap:8px}
+#wb .wb-tools .search{flex:1;font-size:13px}
+#wb-search{height:38px}
+#wb .wb-filter{display:grid;place-items:center;position:relative;width:40px;height:40px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:9px}
+#wb .wb-filter:is(:focus-within,:hover,.active){color:var(--teal);border-color:currentColor;background:var(--wb-selected)}
+#wb-filter{position:absolute;inset:0;width:100%;height:100%;opacity:0}
+#wb-list{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;padding:0 12px 12px;min-height:0;flex:1}
+#wb :is(.wb-group,.wb-entry){width:100%;text-align:left;border-radius:9px}
+#wb .wb-group{padding:12px 11px;gap:7px;font-size:13px}
+#wb .wb-group i{width:10px;height:10px;border:2px solid;border-radius:3px}
+#wb .wb-group b{color:var(--text)}
+#wb :is(.wb-group,.wb-entry)>svg{margin-left:auto}
+#wb .wb-group[aria-expanded=false] svg{transform:rotate(-90deg)}
+#wb .wb-entry{padding:10px 11px;gap:12px;margin-bottom:2px;line-height:1.6}
+#wb .wb-entry:hover{background:var(--hover)}
+#wb .wb-entry[aria-current=true]{background:var(--wb-selected)}
+#wb .wb-entry[aria-current=true] :is(b,.wb-num:not(.fail)){color:var(--teal);font-weight:650}
+#wb .wb-entry span:nth-child(2){min-width:0}
+#wb .wb-entry b,#wb .wb-entry small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wb .wb-entry small,#wb .wb-group small,#wb .wb-num{font-size:12px;color:var(--muted)}
+#wb .wb-num{min-width:20px;flex-shrink:0;text-align:center;font-variant-numeric:tabular-nums}
+#wb .wb-entry>svg,#wb [data-wb=flag][aria-pressed=true]{color:var(--warm)}
+#wb :is(.wb-entry>svg,[data-wb=flag][aria-pressed=true] svg){fill:var(--warm-bg)}
+#wb .wb-num.pass{color:var(--success)}
+#wb .wb-num.fail{color:var(--danger)}
+#wb .wb-progress{border-top:1px solid var(--line);font-size:12px;color:var(--muted);padding:16px 21px;gap:16px}
+#wb .wb-progress .meter{flex:1;height:5px}
+#wb .wb-none{text-align:center;padding:24px 12px;color:var(--muted)}
+#wb-bar{min-height:73px;gap:4px;padding:12px max(16px,calc(var(--wb-pad) - 10px));border-bottom:1px solid var(--line);color:var(--muted)}
+#wb .wb-position{font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+#wb .wb-side{margin-left:auto;gap:18px}
+#wb .wb-link{font-size:13px;gap:6px;white-space:nowrap}
+#wb .wb-open,#wb .wb-close{display:none}
+#wb .wb-paper{width:min(100%,895px);margin:auto;padding:clamp(22px,3.6vh,42px) var(--wb-pad) 24px}
+#wb .wb-intro{justify-content:space-between;gap:14px;line-height:1.9}
+#wb .wb-intro b{font-size:14px;color:var(--teal)}
+#wb .wb-intro p{color:var(--muted);font-size:13px}
+#wb .wb-art{width:min(31%,190px);height:auto}
+[data-theme=dark] #wb .wb-art{filter:brightness(1.24) saturate(.8)}
+#wb .wb-stem{margin:clamp(16px,2.7vh,30px) 0 clamp(22px,3.6vh,38px);outline:none;line-height:1.52;letter-spacing:-.015em;font-family:var(--family);font-size:clamp(21px,2.1vw,31px);font-weight:620;white-space:pre-wrap}
+#wb .wb-translation{display:inline-block;color:var(--muted);font-size:clamp(14px,1.35vw,17px);font-weight:400;letter-spacing:.015em}
+#wb .answers{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#wb .option{display:flex;align-items:center;gap:12px;min-height:63px;padding:12px 16px;line-height:1.65;text-align:left;font-size:15px;border-radius:10px;font-weight:550;border:1px solid var(--line);color:var(--ink)}
+#wb .option:disabled{opacity:1}
+#wb .option:hover:not(:disabled),#wb .option:is(.selected,.good){border-color:var(--teal);background:var(--wb-tint)}
+#wb .option:is(.selected,.good){background:var(--wb-selected);color:var(--teal)}
+#wb .option.bad{border-color:var(--danger);background:var(--wb-coral);color:var(--danger)}
+#wb .option .q-letter{font-size:13px;font-weight:650;display:grid;place-items:center;width:30px;height:30px;border-radius:6px;flex:none;background:var(--wb-tint);color:var(--muted)}
+#wb .option:is(.good,.selected) .q-letter{background:var(--teal);color:var(--surface)}
+#wb .option.bad .q-letter{background:var(--danger);color:var(--surface)}
+#wb .option .q-mark{margin-left:auto}
+#wb .option .q-mark:empty{display:none}
+#wb-fill{width:100%;font-size:16px}
+#wb .wb-feedback,#wb .q-answer{margin-top:18px;border-left:3px solid var(--teal);background:var(--wb-tint);padding:15px 18px;line-height:1.85}
+#wb .wb-feedback strong{color:var(--teal)}
+#wb .wb-feedback.incorrect{border-color:var(--danger);background:var(--wb-coral)}
+#wb .wb-feedback.incorrect strong{color:var(--danger)}
+#wb .wb-feedback p{margin-top:5px}
+#wb .actions{margin:24px 0 27px}
+#wb .wb-bottom{padding-top:16px;border-top:1px solid var(--line);justify-content:space-between;flex-wrap:wrap}
+#wb .wb-bottom .source-link{color:var(--muted)}
+#wb .wb-bottom .source-link:hover{color:var(--accent)}
+#wb .wb-tips{margin-top:18px;gap:18px;font-size:12px;color:var(--dim)}
+#wb .wb-tips kbd{border:1px solid var(--line);background:var(--wb-tint);border-radius:4px;font:inherit;padding:0 5px}
+#wb .wb-drawer{width:min(85vw,360px);height:100dvh;max-height:100dvh;margin:0;border-radius:0}
+#wb .wb-drawer .wb-register{height:100%;position:static}
+#wb .wb-drawer .wb-close{display:flex;margin-left:auto}
+body:has(#wb .wb-drawer[open]){overflow:hidden}
+/* The wrong-answer desk owns its top bar; the floating global tools would collide with it. */
+body:has(#wb) #tools{display:none}
+@media(max-width:980px){
+ #wb{--wb-column:240px;--wb-pad:24px}
+ #wb .wb-side{gap:10px}
+ #wb .wb-entry{gap:8px}
+ #wb .wb-link span{display:none}
+ #wb .option{font-size:14px;padding:11px;gap:8px;min-height:56px}
+ #wb .wb-art{width:28%}
+}
+@media(max-width:760px){
+ #wb{display:block}
+ #wb>.wb-register{display:none}
+ #wb .wb-open{display:flex;font-weight:650;color:var(--ink);margin-right:10px;gap:6px;white-space:nowrap}
+ #wb-bar{min-height:58px;padding:9px 14px;gap:1px}
+ #wb .wb-paper{padding:24px var(--wb-pad)}
+ #wb .wb-art{width:32%}
+ #wb .wb-side .btn{padding:6px 9px}
+ #wb .wb-tips{display:none}
+}
+@media(max-width:560px){
+ #wb{--wb-pad:16px}
+ #wb .wb-side{gap:5px}
+ #wb .wb-side .btn{font-size:0;gap:0;padding:0;border:0;width:30px}
+ #wb .wb-link{padding:6px}
+ #wb-bar{padding:8px 9px 8px 14px}
+ #wb .wb-open{font-size:13px;margin-right:4px}
+ #wb .wb-paper{padding-block:20px}
+ #wb .wb-intro b,#wb .wb-intro p{font-size:12px}
+ #wb .wb-stem{font-size:19px}
+ #wb .answers{gap:9px}
+ #wb .option{padding:10px 8px;gap:7px;min-height:52px}
+ #wb .option .q-letter{width:22px;height:24px;font-size:11px}
+ #wb .option .q-mark{display:none}
+ #wb .option.good .q-letter{font-size:0}
+ #wb .option.good .q-letter::before{content:'✓';font-size:13px}
+ #wb .wb-bottom .textlink{font-size:12px}
+ #wb .wb-feedback{padding:11px 14px;font-size:13px}
+}
+@media(max-width:380px){
+ #wb .wb-side{gap:0}
+ #wb-bar .icon{width:28px}
+ #wb .wb-position{font-size:12px}
+ #wb .answers{grid-template-columns:1fr}
+}
+

@@ -1,0 +1,108 @@
+/* 法庭论辩（样稿 35）：夜航法庭，深色族血统，与 #dialrun 同法脱离浅色外壳 */
+body:has(#kraken) #header,body:has(#kraken) #foot{display:none}
+body:has(#kraken) #app{margin-left:0;padding:0;max-width:none;width:100%}
+#app.wrap:has(#kraken){max-width:none;padding:0}
+#kraken{
+ --night:#0c1625;--panel:#111e30;--deep:#0d1828;
+ --ink:#edf3fb;--sub:#aabbd1;--dim:#9fb4cd;
+ --ivory:#efd199;--gold-cta:#e7c991;--gold-deep:#172137;
+ --star:#c8e4ff;--rule:#a6bdda2c;--amber-ink:#e6c9a0;--hurt:#e08a72;--good:#8ee6b8;
+ --book:Georgia,"STSong","Songti SC","SimSun",serif;
+ --mono:Consolas,"SFMono-Regular","Cascadia Mono",Menlo,monospace;
+ color-scheme:dark;min-height:100vh;display:grid;grid-template-rows:auto 1fr;
+ background:radial-gradient(120% 90% at 78% 6%,#17335555,transparent 55%),
+ radial-gradient(90% 70% at 12% 78%,#14305066,transparent 60%),var(--night);
+ color:var(--ink);position:relative;
+ font:15px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+}
+#kraken *{box-sizing:border-box}
+#kraken h1,#kraken h2,#kraken h3,p{margin:0}
+#kraken button{appearance:none;font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;transition:color .18s,border-color .18s,background .18s}
+#kraken button:focus-visible,#kraken textarea:focus-visible{outline:2px solid var(--ivory);outline-offset:3px;border-radius:6px}
+#kraken svg{display:block;flex:none}
+.db-bar{display:flex;align-items:center;gap:clamp(10px,2vw,26px);min-height:64px;padding:0 clamp(14px,3vw,44px);
+ background:var(--deep);border-bottom:1px solid var(--rule);flex-wrap:wrap}
+.db-quit{color:var(--dim);font-size:13.5px;white-space:nowrap;padding:8px 4px}
+.db-quit:hover{color:var(--ivory)}
+.db-rt{font:12px var(--mono);letter-spacing:.14em;color:var(--dim)}
+.db-title{font:600 clamp(17px,1.7vw,21px)/1.4 var(--book);color:#f2f6fc;display:flex;align-items:center;gap:10px;flex:1;min-width:0}
+.db-badge{font:600 11px/1 var(--family,sans-serif);letter-spacing:.2em;color:var(--ivory);border:1px solid #c8b58c66;border-radius:999px;padding:4px 10px;white-space:nowrap}
+.db-hp{display:flex;align-items:center;gap:16px}
+.db-mon{display:flex;gap:5px}
+.db-mon .tent{width:7px;height:22px;border-radius:4px;background:linear-gradient(#5d86b8,#31507a);transition:opacity .3s}
+.db-mon .tent.gone{opacity:.16;background:#33445a}
+.db-you{display:flex;gap:6px;font-size:16px;color:var(--ivory)}
+.db-you .shell.broken{color:#41586f}
+.db-clock{font:13px var(--mono);color:#d7e3f3;letter-spacing:.06em}
+.db-main{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(14px,3vh,34px) clamp(14px,3vw,40px) clamp(20px,4vh,40px);gap:14px}
+.db-round{font:12px var(--mono);letter-spacing:.22em;color:var(--dim)}
+.db-slab{display:grid;grid-template-columns:clamp(120px,16vw,190px) minmax(0,640px);gap:clamp(16px,3vw,40px);align-items:start;width:100%;justify-content:center}
+.db-kraken{width:100%;filter:drop-shadow(0 14px 30px #050d1899)}
+.db-kraken.loom{transform:translateY(-6px) scale(1.04)}
+@keyframes db-shake{0%,100%{transform:none}25%{transform:translateX(-7px) rotate(-1.5deg)}55%{transform:translateX(6px) rotate(1deg)}80%{transform:translateX(-3px)}}
+.db-kraken.shaken{animation:db-shake .4s ease}
+.db-kraken.gloat{transform:translateY(4px) scale(1.05)}
+.db-slabtext{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:clamp(16px,2.4vw,26px);box-shadow:0 24px 60px #050d1899}
+.db-taunt{font:italic 13.5px/1.6 var(--book);color:var(--amber-ink);margin-bottom:8px}
+.db-q{font:600 clamp(19px,1.9vw,25px)/1.5 var(--book);color:#f2f6fc;margin-bottom:14px}
+#kraken textarea{width:100%;border:1px solid #22354d;border-radius:10px;background:#0f1c2e;color:#e8eef7;
+ font:15px/1.7 "Segoe UI","PingFang SC",sans-serif;padding:12px 14px;resize:vertical}
+#kraken textarea:focus{border-color:#c8b58c;outline:none;box-shadow:0 0 0 3px #efd19926}
+#kraken textarea.refused{border-color:var(--hurt);box-shadow:0 0 0 3px #e08a7233}
+.db-acts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+.db-hintbtn{font-size:13px;color:var(--ivory);border:1px dashed #c8b58c88;border-radius:999px;padding:8px 14px;min-height:44px}
+.db-hintbtn:hover{background:#1a2c44}
+.db-hintchips{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.db-hintchips .dim{font-size:12px;color:var(--dim)}
+.db-chip{font:600 13px/1 var(--book);color:var(--ivory);border:1px solid #c8b58c66;border-radius:8px;padding:7px 11px;background:#1a2c44;min-height:36px}
+.db-chip:hover{border-color:var(--ivory)}
+.db-chip.hit{color:var(--ivory);border-color:#c8b58c;background:#233a55}
+.db-chip.miss{color:#7e93ad;border-color:#33445a;background:none}
+.db-skip{margin-left:auto}
+.db-skip button,.db-final button:not(.db-fire),.db-openq{font-size:13.5px;color:var(--dim);border-bottom:1px solid transparent;padding:8px 2px;min-height:40px}
+.db-skip button:hover,.db-final button:not(.db-fire):hover,.db-openq:hover{color:var(--ivory)}
+.db-fire,.db-good{background:var(--gold-cta);color:var(--gold-deep);font-weight:650;font-size:14.5px;border-radius:9px;padding:11px 20px;min-height:44px}
+.db-fire:hover,.db-good:hover{background:#f3dcb1;color:var(--gold-deep)}
+.db-good{font-size:14px}
+.db-bad{font-size:14px;color:#e6d3cc;border:1px solid #5a3f38;border-radius:9px;padding:10px 18px;min-height:44px}
+.db-bad:hover{border-color:var(--hurt);color:var(--hurt)}
+.db-my h3{font:600 14px/1.5 var(--book);color:#f0f5fa;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.db-my h3 .dim{font:12px var(--family,sans-serif);color:var(--dim)}
+.db-mytext{margin:8px 0 4px;padding:12px 14px;border:1px solid #22354d;border-radius:10px;background:#0f1c2e;font-size:15px;line-height:1.8;color:#e8eef7;white-space:pre-wrap}
+mark.db-hit{background:#efd19933;color:var(--ivory);border-radius:3px;padding:0 3px;box-shadow:0 0 0 1px #c8b58c55}
+.db-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.db-quote{display:flex;gap:8px;align-items:flex-start;margin-top:12px;padding:10px 13px;border-left:2px solid #7da6ce77;background:#0f1c2e88;border-radius:0 10px 10px 0;font:13.5px/1.8 var(--book);color:#c5d6eb}
+.db-quote svg{margin-top:4px;color:var(--dim)}
+.db-judge{border-top:1px solid var(--rule);padding-top:14px}
+.db-judge .dim{font-size:12.5px;color:var(--dim)}
+.db-deed{width:min(680px,100%);background:linear-gradient(#f8f1dd,#f2e7cb);color:#3d2f1d;border-radius:12px;
+ padding:clamp(20px,3vw,34px);box-shadow:0 30px 70px #050d18cc,0 0 0 1px #c8b58c66;position:relative;
+ background-image:repeating-linear-gradient(93deg,#00000006 0 3px,#0000 3px 9px),radial-gradient(40% 30% at 20% 30%,#b98d4f14,transparent 70%),radial-gradient(35% 40% at 80% 70%,#7a4f1810,transparent 70%),linear-gradient(#f8f1dd,#f2e7cb)}
+.db-deedhead{display:flex;justify-content:space-between;align-items:baseline;font:600 12px/1 var(--mono);letter-spacing:.2em;color:#7a4f18}
+.db-deedhead span{font:700 15px/1 var(--book);letter-spacing:.5em}
+.db-deed h2{font:700 clamp(21px,2.4vw,28px)/1.5 var(--book);color:#2c2013;margin:12px 0 6px}
+.db-tally{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:10px 0 4px}
+.db-tally b{font:700 26px/1 var(--book);letter-spacing:.1em}
+.db-tally b.win{color:#1c6b52}.db-tally b.lose{color:#9e522e}
+.db-tally span{font-size:13.5px;color:#5c4a2c}
+.db-mercy{font-size:13.5px;color:#5c4a2c;background:#00000008;border-radius:9px;padding:9px 13px;margin-top:8px}
+.db-lrow{display:flex;align-items:center;gap:12px;padding:8px 2px;border-bottom:1px dashed #7a4f1833;font-size:13.5px}
+.db-lno{font:12px var(--mono);color:#7a4f18}
+.db-lkind{font-weight:600;color:#2c2013;min-width:52px}
+.db-lres{font-weight:600;min-width:56px}
+.db-lres.w{color:#1c6b52}.db-lres.l{color:#a33d2f}
+.db-lrow .dim{margin-left:auto;color:#6d5a38;font-size:12.5px}
+.db-final{justify-content:flex-end;border-top:1px solid #7a4f1833;padding-top:14px}
+.db-deed::after{content:"答辩记录 · 已归档";position:absolute;right:22px;bottom:18px;transform:rotate(-8deg);
+ font:700 13px/1.5 var(--book);letter-spacing:.18em;color:#a33d2f88;border:2px solid #a33d2f66;border-radius:8px;padding:8px 12px}
+@media (max-width:760px){
+ .db-slab{grid-template-columns:1fr}
+ .db-kraken{width:110px;margin:0 auto}
+ .db-bar{min-height:0;padding:10px 14px;gap:8px 14px}
+ .db-clock{margin-left:auto}
+ .db-acts{gap:8px}
+ .db-skip{margin-left:0}
+}
+@media (prefers-reduced-motion:reduce){
+ #kraken *,#kraken *::before,#kraken *::after{transition:none!important;animation:none!important}
+}

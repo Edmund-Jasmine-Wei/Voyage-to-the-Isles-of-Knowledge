@@ -1,0 +1,25 @@
+/* ---------- 资料棱镜：同概念跨资料对照（本地检索，人确认并入） ---------- */
+.prism-view{gap:12px}
+.prism-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.prism-head input{flex:1;min-width:180px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);padding:10px 14px;font:inherit;font-size:15px}
+.prism-head input:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px #14586722}
+.prism-stat{font-size:12.5px;color:var(--muted)}
+.prism-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;align-items:start}
+.prism-col{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;display:flex;flex-direction:column;gap:10px}
+.prism-col h3{font:600 13px/1.4 var(--serif);color:var(--ink);margin:0 0 2px}
+.prism-card{border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:10px 12px}
+.prism-card.picked{border-color:var(--accent);box-shadow:0 0 0 2px #14586718}
+.prism-card.cand{border-style:dashed;background:var(--bg)}
+.prism-quote{margin:0;font-size:13.5px;line-height:1.7;color:var(--text)}
+.prism-quote mark{background:#f7ead9;color:#7c4626;border-radius:3px;padding:0 2px}
+.prism-place{font-size:11.5px;margin-top:5px}
+.prism-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+.prism-cands{border-top:1px dashed var(--line);padding-top:10px}
+.prism-cands h3{font:600 13px/1.4 var(--serif);color:var(--muted);margin:0 0 8px}
+.prism-cands .prism-card{margin-bottom:8px}
+.prism-none{border:1px dashed #d9b48c;border-radius:12px;background:var(--warm-bg);padding:14px 16px}
+.prism-none p{margin:2px 0;font-size:14px;color:#7c4626}
+.prism-none .dim{color:#93714f;font-size:12.5px}
+@media (max-width:700px){
+ .prism-cols{grid-template-columns:1fr}
+}

@@ -89,7 +89,7 @@
     const target={...ai};
     const online=!!(target.ai && target.provider);
     const help = `<details class="note"><summary style="cursor:pointer">如何接入自己的模型？</summary>
-      <p>在本机关闭正在运行的知屿服务，再双击项目目录下的「接入模型.cmd」。按提示配置 DeepSeek 或兼容接口，启动后刷新网页。</p>
+      <p>在本机关闭正在运行的知屿行海服务，再双击项目目录下的「接入模型.cmd」。按提示配置 DeepSeek 或兼容接口，启动后刷新网页。</p>
       <p>密钥只在本地启动时填写，请勿在问题中粘贴。使用外部模型时，所选内容会发往该服务，可能产生费用。</p></details>`;
     pop(online?'AI 答疑':'学习助手',`<div class="stack" style="min-width:0;overflow-wrap:anywhere">
       <div class="between"><strong class="inline">${ico(online?'ai':'search',18)} ${online?h(target.model):'本地资料检索'}</strong>
@@ -183,4 +183,3 @@
     clear();
   };
 })();
-

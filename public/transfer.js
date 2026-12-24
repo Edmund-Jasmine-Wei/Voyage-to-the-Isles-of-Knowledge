@@ -38,7 +38,7 @@
     if (volatile) return notify('当前为临时模式，未连接本机服务，无法导出。');
     try {
       const data = await apiGet('/api/backup');
-      download('知屿-个人备份-'+dateKey(), data);
+      download('知屿行海-个人备份-'+dateKey(), data);
       notify('已请求下载完整备份，含原文和练习记录，请妥善保管。',4500);
     } catch (e) {
       notify(e.message || '无法下载个人备份，请检查浏览器权限和可用空间。');
@@ -62,10 +62,10 @@
 
   function previewImport(json) {
     check(record(json) && [BACKUP, COURSE].includes(json.kind) && [1, 2].includes(json.version),
-      '请使用知屿导出的个人备份或课程包。');
+      '请使用知屿行海导出的个人备份或课程包。');
     const data = record(json.data);
     if (json.kind === COURSE) {
-      check(json.version === 1, '请使用知屿导出的个人备份或课程包。');
+      check(json.version === 1, '请使用知屿行海导出的个人备份或课程包。');
       const n = Array.isArray(data.points) ? data.points.length : 0;
       confirmBox('导入共享课程', '<p><strong>'+h(String(data.name || ''))+'</strong>　'+n+' 个考点</p>'+
         '<p>将添加为独立课程，从零开始记录进度。同名课程会保留。共享资料只包含摘录，请自行核对内容。</p>',
@@ -153,7 +153,7 @@
       '<p>闪卡　'+h(p.question)+'<br>答案　'+h(p.answer)+'</p><p>练习　'+h(p.blank)+
       (p.choices.length?'<br>选项　'+p.choices.map(h).join(' / '):'')+'<br>答案　'+h(p.key)+'</p>'+
       '<p>摘录 '+(i+1)+'　'+h(p.quote)+'</p></div></details>').join('');
-    pop('分享课程','<div class="stack" style="overflow-wrap:anywhere">'+
+    pop('观澜 · 分享课程','<div class="stack" style="overflow-wrap:anywhere">'+
       '<label class="field">分享时显示的课程名<input id="transfer-title" maxlength="36" value="'+h(title)+'"></label>'+
       '<p class="note">仅导出考点、题目、答案和引文（课程包 v1 格式）。已移除原始文件、文件名、个人计划和练习记录。引文仍可能含姓名、学号等信息，请展开检查，仅分享有权分发的内容。</p>'+
       '<strong>检查 '+points.length+' 个考点</strong><div style="max-height:36vh;overflow:auto">'+rows+'</div>'+
@@ -164,9 +164,9 @@
       if (!name || name.length>36) return notify('请填写不超过 36 个字的课程名。');
       try {
         const file = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g,'-').slice(0,60);
-        download('知屿-课程包-'+file,{kind:COURSE,version:1,data:{name,cover:c.cover,points}});
+        download('知屿行海-课程包-'+file,{kind:COURSE,version:1,data:{name,cover:c.cover,points}});
         closeModal();
-        notify('已请求下载课程包。对方可在共享课库导入。');
+        notify('已请求下载课程包。对方可在观澜导入。');
       } catch {
         notify('无法下载课程包，请检查浏览器权限。');
       }

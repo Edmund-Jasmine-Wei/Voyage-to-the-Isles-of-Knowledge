@@ -1,0 +1,217 @@
+'use strict';
+const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐'};
+const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong'};
+const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享'};
+const pref=(key,value)=>{
+ try{
+  if(value===undefined)return localStorage.getItem('zhiyu.'+key);
+  localStorage.setItem('zhiyu.'+key,value);
+ }catch{}
+};
+document.documentElement.dataset.theme=pref('theme')==='dark'?'dark':'light';
+ui.selected=pref('course');ui.sample=0;
+ui.list=pref('view')==='list';
+ui.sort=['recent','exam','mastered'].includes(pref('sort'))?pref('sort'):'recent';
+ui.period=pref('period')==='14'?14:7;
+function orderedCourses(){
+ return [...state.courses].sort((a,b)=>ui.sort==='exam'?remaining(a)-remaining(b):ui.sort==='mastered'?stats(b).percent-stats(a).percent:b.updated-a.updated);
+}
+function selectedCourse(){
+ const cs=orderedCourses();
+ return getCourse(ui.selected)||cs.find(c=>c.sample==null)||cs[0];
+}
+function recentCourseIds(){
+ try{const ids=JSON.parse(pref('recent')||'[]');return Array.isArray(ids)?ids:[]}catch{return []}
+}
+function recentCourses(){
+ const found=recentCourseIds().map(getCourse).filter(Boolean);
+ return found.length?found:orderedCourses();
+}
+function rememberCourse(c){
+ if(!c)return;
+ ui.selected=c.id;pref('course',c.id);
+ const ids=[c.id,...recentCourseIds().filter(id=>id!==c.id)].slice(0,5);
+ pref('recent',JSON.stringify(ids));
+}
+function navLink(k){
+ const view=route[0]==='study'?(practice?.returnTo?'sea':'course'):route[0], c=selectedCourse();
+ const target=(k==='course'||k==='sea')&&c?k+'/'+c.id:k;
+ const n=k==='wrong'&&state.courses.reduce((a,c)=>a+stats(c).wrong,0);
+ return `<a href="#${target}" ${view===k?'aria-current="page"':''}>${ico(navIcons[k],21)}<span>${sections[k]}</span>${navNotes[k]?`<small>${navNotes[k]}</small>`:''}${n?`<em>${n}</em>`:''}</a>`;
+}
+function header(){
+ const dark=document.documentElement.dataset.theme==='dark';
+ const slot=$('.study-tools');
+ const tools=`<div id="tools"><button data-do="search-all" class="omni" title="搜索课程、资料、考点、碎片或线索 (Ctrl + K)">${ico('search',17)}搜索课程、资料、碎片或线索<kbd>Ctrl K</kbd></button>
+ ${iconBtn('theme',dark?'sun':'moon',dark?'切换浅色':'切换深色')}${btn('ai','学习助手','ai','white small')}</div>`;
+ if(slot)slot.innerHTML=tools;
+ const tasking=['course','sea','study'].includes(route[0]);
+ $('#header').innerHTML=`<div class="rail"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行海</a>
+ <div class="upload-pair${tasking?' minor':''}">${btn('import','上传资料','upload','primary','title="上传资料" aria-label="上传资料"')}${iconBtn('paste','paste','粘贴文本')}</div>
+ <nav aria-labelledby="nav-learn"><div class="nav-title" id="nav-learn">知新</div>
+  ${['home','course','sea','threads','shelf'].map(navLink).join('')}</nav>
+ <nav aria-labelledby="nav-review"><div class="nav-title" id="nav-review">温故</div>
+  ${navLink('plan')}${navLink('wrong')}</nav>
+ <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${volatile?'临时模式':bootError?'服务异常':'本机工作区'}</small></span>${ico('gear')}</button></div></div>
+ <div class="mobile-top"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行海</a>${iconBtn('search-all','search','搜索全部资料')}${iconBtn('menu','menu','更多功能')}</div>
+ ${slot?'':tools}`;
+ $('#foot').innerHTML=`<nav aria-label="主导航">${navLink('home')}${navLink('course')}${iconBtn('import','plus','上传资料','', 'mobile-add')}${navLink('sea')}${navLink('shelf')}</nav>`;
+}
+function mobileMenu(){
+ const dark=document.documentElement.dataset.theme==='dark';
+ pop('学习与设置',`<nav class="aux-nav">${navLink('threads')}${navLink('plan')}${navLink('wrong')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}</nav>`,'compact');
+}
+function searchAll(){
+ pop('搜索课程、资料、考点、碎片与线索',`<label class="search">${ico('search')}<input id="omni-query" type="search" autofocus placeholder="输入课程、文件、原文、碎片或线索关键词"></label><div id="results" aria-label="搜索结果"></div>`);
+ const field=$('#omni-query');
+ const buttons=()=>[...$('#results').querySelectorAll('button')];
+ const hit=(text,q)=>{
+  const i=String(text||'').toLowerCase().indexOf(q);
+  if(!q||i<0)return '';
+  const a=Math.max(0,i-22),b=Math.min(String(text).length,i+q.length+40);
+  return (a?'…':'')+h(String(text).slice(a,i))+'<mark>'+h(String(text).slice(i,i+q.length))+'</mark>'+h(String(text).slice(i+q.length,b))+(b<String(text).length?'…':'');
+ };
+ const item=(icon,title,note,attrs,snip='')=>`<button ${attrs}>${ico(icon)}<span class="flex">${h(title)}<small>${h(note)}</small>${snip?`<small class="hit">${snip}</small>`:''}</span>${ico('right',16)}</button>`;
+ function update(){
+  const q=field.value.trim().toLowerCase(),matches=x=>String(x||'').toLowerCase().includes(q);
+  const list=[];
+  if(!q){
+   const recent=recentCourses();
+   $('#results').innerHTML=`<p class="dim">${recentCourseIds().length?'最近打开':'课程'}</p>`+
+    recent.slice(0,5).map(c=>item('book',c.name,`${c.sources.length} 份资料 · ${c.points.length} 个考点`,`data-do="open" data-c="${h(c.id)}"`)).join('')+
+    `<div class="inline wrapline" style="margin:12px 0 2px"><a class="chip" href="#plan">待复习 ${state.courses.reduce((a,c)=>a+todayPlan(c).points.length,0)}</a><a class="chip" href="#wrong">错题 ${state.courses.reduce((a,c)=>a+stats(c).wrong,0)}</a></div><p class="dim" style="margin-top:8px">输入关键词可搜到原文段落、考点、碎片与线索。</p>`;
+   return;
+  }
+  for(const c of orderedCourses()){
+   if(matches(c.name))list.push(item('book',c.name,`${c.sources.length} 份资料 · ${c.points.length} 个考点`,`data-do="open" data-c="${h(c.id)}"`));
+   for(const s of c.sources){
+    const i=s.pages.findIndex(pg=>matches(pg.text));
+    if(i!==-1||matches(s.name))list.push(item('file',s.name,c.name+' · 原始资料'+(i!==-1?'，第 '+s.pages[i].label:''),`data-do="read" data-c="${h(c.id)}" data-s="${h(s.id)}" data-page="${Math.max(0,i)}"`,i!==-1?hit(s.pages[i].text,q):''));
+   }
+   for(const p of c.points){
+    const inBody=matches(p.body)||matches(p.explanation);
+    if(matches(p.title)||inBody)list.push(item('island',p.title,c.name+' · '+p.section,`data-do="jump-point" data-c="${h(c.id)}" data-p="${h(p.id)}"`,inBody?hit(matches(p.body)?p.body:p.explanation,q):hit(p.title,q)));
+   }
+  }
+  for(const f of state.fragments||[]){
+   const hay=[f.quote,f.note||'',...(f.tags||[])].join('\n');
+   if(!matches(hay))continue;
+   const course=state.courses.find(c=>c.id===f.courseId),source=course?.sources.find(s=>s.id===f.sourceId);
+   list.push(item('quote',f.quote,`碎片 · ${[course?.name,source?.name].filter(Boolean).join(' · ')||'资料原文'}`,`data-do="fragment-source" data-f="${h(f.id)}"`,hit(matches(f.quote)?f.quote:(f.note||''),q)));
+  }
+  for(const t of state.threads||[]){
+   const quotes=(t.fragmentIds||[]).map(id=>(state.fragments||[]).find(f=>f.id===id)).filter(Boolean).map(f=>f.quote+' '+(f.note||'')).join('\n');
+   if(!matches([t.title,t.note||'',quotes].join('\n')))continue;
+   list.push(item('link',t.title,`线索 · ${(t.fragmentIds||[]).length} 条碎片`,`data-do="open-thread" data-t="${h(t.id)}"`,hit(matches(t.title)?t.title:matches(t.note||'')?t.note:quotes,q)));
+  }
+  $('#results').innerHTML=`<p class="dim" role="status">匹配结果 · ${list.length}${list.length>80?'，显示前 80 项':''}</p>`+list.slice(0,80).join('')+(list.length?'':empty('search','没有找到相关内容','试试更短的关键词，或先上传资料。'));
+ }
+ // 大段资料逐字扫描会拖慢输入；短暂停顿后再搜，Enter/方向键则立即刷新。
+ let queued;
+ const updateNow=()=>{clearTimeout(queued);update()};
+ field.oninput=()=>{clearTimeout(queued);queued=setTimeout(update,90)};
+ field.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter'){e.preventDefault();updateNow();buttons()[0]?.click()}
+  else if(e.key==='ArrowDown'){e.preventDefault();updateNow();buttons()[0]?.focus()}
+  else if(e.key==='ArrowUp'){e.preventDefault();updateNow();buttons().slice(-1)[0]?.focus()}
+ };
+ $('#results').addEventListener('keydown',e=>{
+  if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;
+  const bs=buttons();if(!bs.length)return;
+  const at=bs.indexOf(document.activeElement),next=(at+(e.key==='ArrowDown'?1:-1)+bs.length)%bs.length;
+  e.preventDefault();bs[next].focus();
+ });
+ update();
+}
+function home(){
+ const order=orderedCourses(),cur=selectedCourse();
+ if(!cur)return empty('book','还没有课程','从一份资料开始：上传课件或粘贴笔记，会自动建课并安排今天的练习。也可以先从观澜添加示例课。',`<div class="inline">${btn('import','上传资料开始','upload')}${btn('new','新建课程','','white small')}</div>`);
+ const t=todayPlan(cur),wrongPts=cur.points.filter(missed),allWrong=state.courses.reduce((a,x)=>a+stats(x).wrong,0);
+ const at=order.indexOf(cur);
+ return `<section class="ah-bay"><div class="ah-banner" aria-live="polite">
+  <div class="ah-metric">今日复习<i></i><span>${deadline(cur)}</span></div>
+  <h1 title="${h(cur.name)}">${h(cur.name)}</h1>
+  <p>${cur.points.length?t.points.length?`还有 ${t.points.length} 个考点待复习${wrongPts.length?`，先回顾 ${wrongPts.length} 道错题`:''}。`:'今天的考点都复习完了，去行海串一串吧。':'为这门课添加资料，就能开始整理考点。'}</p>
+  <div class="ah-btns">${btn('study',cur.points.length?'开始复习':'添加资料','flash','start',`data-c="${h(cur.id)}" data-mode="${cur.points.length?'today':'add'}"`)}<a class="ah-browse" href="#course/${h(cur.id)}/files">${ico('book',17)}翻阅资料</a></div>
+ </div>${order.length>1?`<div class="ah-control">${iconBtn('home-prev','left','上一门课')}<b>${at+1}</b><span>/ ${order.length}</span>${iconBtn('home-next','right','下一门课')}</div>`:''}</section>
+ <div class="ah-bottom">
+  <section><div class="ah-head"><h2>我的课程</h2><label class="sort">${ico('sort',15)}<select id="sort" aria-label="课程排序">${pick([['recent','最近学习'],['exam','考试时间'],['mastered','掌握进度']],ui.sort)}</select>${ico('down',14)}</label></div>
+   ${order.map(c=>courseRow(c,c===cur)).join('')}</section>
+  <section class="ah-pad"><div class="ah-head"><h2>错题回顾</h2><a class="ah-link" href="#wrong">全部 ${allWrong} 道 ${ico('right',15)}</a></div>
+   ${wrongPts.length?wrongPts.slice(0,4).map(p=>`<a class="ah-note" href="#course/${h(cur.id)}/${h(p.id)}"><b>${h(p.blank||p.title)}</b><span class="ah-src">${ico('book',14)}${h(p.section)}</span></a>`).join(''):!allWrong?'<p class="dim">暂时没有待重练的错题，继续保持。</p>':'<p class="dim">这门课没有错题，其他课程的错题在错题本里。</p>'}
+   ${stats(cur).wrong?btn('study','重练本课错题','flip','ah-retest',`data-c="${h(cur.id)}" data-mode="wrong"`):''}</section>
+ </div>
+ ${recentSources()}`;
+}
+function courseRow(c,cur){
+ const t=stats(c),tp=todayPlan(c);
+ return `<article class="ah-course${cur?' current':''}">
+  <button type="button" class="ah-co-main" data-do="select-book" data-c="${h(c.id)}" aria-pressed="${cur}" title="${h(c.name)}">${bookArt(c)}
+   <span class="ah-subject"><b>${h(c.name)}${c.sample!=null?'<span class="sample">示例</span>':''}</b>
+   <span class="ah-faded">${c.sources.length} 份资料　${tp.points.length?tp.points.length+' 个待复习':'今日已完成'}</span></span></button>
+  <span class="ah-prog"><span class="ah-prog-name">已掌握<strong>${t.percent}%</strong></span><span class="track" style="--pct:${t.percent}%"><i></i></span></span>
+  <a class="ah-shortcut" href="#course/${h(c.id)}" aria-label="进入 ${h(c.name)}">${ico('arrow',17)}</a></article>`;
+}
+function spotlight(c){
+ if(!c)return `<div class="focus-copy"><span>我的第一门课</span><h2>从一份资料开始</h2><p>上传课件或粘贴笔记，整理考点和知识脉络。</p>${btn('import','上传资料','upload')}</div>`;
+ const t=todayPlan(c),n=t.points.length,wrong=t.points.filter(missed).length;
+ const tip=!c.points.length?'添加课件或课堂笔记，开始整理考点。':n?`还有 ${n} 个考点待复习${wrong?'，先巩固 '+wrong+' 道错题':'，按计划继续吧'}。`:'今天的任务已完成，试试串联这些考点。';
+ const target=!c.points.length?'add':n?'study':'open-sea';
+ return `<div class="focus-copy"><div class="focus-tag">${ico('flag',16)}今日复习 <i></i>${deadline(c)}</div>
+ <h2 title="${h(c.name)}">${h(c.name)}</h2><p>${tip}</p>
+ <button class="btn primary" data-do="${target}" data-c="${h(c.id)}" data-mode="today">${!c.points.length?'添加资料':n?'开始复习':'进入行海'} ${ico('arrow',18)}</button></div>`;
+}
+function activity(){
+ const period=ui.period, days=Array.from({length:period},(_,i)=>dateKey(i-period+1));
+ const log=state.courses.filter(c=>c.sample==null).flatMap(c=>c.history).filter(x=>days.includes(x.day)),n=days.map(s=>log.filter(x=>x.day===s).length);
+ const rate=log.length?Math.round(log.filter(x=>x.ok).length*100/log.length)+'%':'—';
+ const weekday=d=>'日一二三四五六'[new Date(d+'T12:00:00').getDay()];
+ const dayLabel=(d,i)=>i===period-1?'今天':period===7?'周'+weekday(d):shortDate(d);
+ // 柱子是纯 div，读屏拿不到高度；整张图按一张图片播报，逐日数值写进 aria-label，柱内标签保留作可见补充。
+ const barsLabel=`近 ${period} 天答题统计：${days.map((d,i)=>dayLabel(d,i)+' '+n[i]+' 次').join('，')}，合计 ${log.length} 次，正确率 ${rate}`;
+ return `<div class="between"><h2>学习动态</h2><label class="period"><select aria-label="统计周期" id="period">${pick([[7,'近 7 天'],[14,'近 14 天']],period)}</select>${ico('down',14)}</label></div>
+ <div class="metric"><span><b>${log.length}</b> 答题次数</span><span><b>${rate}</b> 正确率</span></div>
+ <div class="bars" role="img" aria-label="${h(barsLabel)}">${n.map((v,i)=>`<div title="${shortDate(days[i])}，${v} 次答题" aria-label="${shortDate(days[i])}，${v} 次答题"><i class="${v?'':'zero'}" style="height:${Math.max(4,v/Math.max(1,...n)*100)}%"></i><small>${i===period-1?'今':period===7?'周'+weekday(days[i]):Number(days[i].slice(-2))}</small></div>`).join('')}</div>
+ <div class="stat-note">${state.courses.some(c=>c.sample!=null)?'已排除示例课程的学习记录':'按练习作答次数统计'}</div>`;
+}
+function bookArt(c){
+ return `<img src="assets/book${Number(c.cover)%4||0}.svg" draggable="false" alt="">`;
+}
+function studyLinks(c){
+ return `<div class="study-links"><a class="btn soft" href="#course/${h(c.id)}">${ico('island',18)}知屿<span>学考点</span></a>
+ <a class="btn sea-btn" href="#sea/${h(c.id)}">${ico('compass',18)}行海<span>串知识</span></a></div>`;
+}
+function bookInfo(c){
+ const t=stats(c);
+ return `<div class="between"><h3>${h(c.name)}${c.sample!=null?'<span class="sample">示例</span>':''}</h3>${iconBtn('course-menu','more','课程选项',`data-c="${h(c.id)}"`)}</div>
+ <div class="book-counts">${c.sources.length} 份资料　·　${t.n} 个考点　·　${t.wrong} 道错题</div>
+ <div class="between progress-label"><span>已掌握 ${t.known} / ${t.n}</span><b>${t.percent}%</b></div>${progress(t.percent)}
+ ${studyLinks(c)}`;
+}
+function coursesHTML(){
+ const order=orderedCourses(),cur=selectedCourse();
+ if(!cur)return empty('book','还没有课程','上传一份资料就会自动建课；也可以先从观澜添加示例课。',`<div class="inline">${btn('import','上传资料开始','upload')}${btn('new','新建课程','','white small')}</div>`);
+ if(ui.list)return order.map(c=>`<article class="book-row">${bookArt(c)}<div class="flex"><a href="#course/${h(c.id)}"><b>${h(c.name)}</b></a><div class="dim">${c.sources.length} 份资料 · ${stats(c).percent}% 已掌握</div></div>${studyLinks(c)}${iconBtn('course-menu','more','课程选项',`data-c="${h(c.id)}"`)}</article>`).join('');
+ return `<div class="rack"><div class="shelf-space">${order.length>1?iconBtn('book-prev','left','上一本'):''}
+ <div class="books">${order.map(c=>`<button class="book" data-do="select-book" data-c="${h(c.id)}" aria-pressed="${c===cur}" title="${h(c.name)}"><span class="binding">${bookArt(c)}</span><span class="book-caption">${h(c.name)}</span></button>`).join('')}</div>${order.length>1?iconBtn('book-next','right','下一本'):''}</div>
+ <div class="book-info" aria-live="polite">${bookInfo(cur)}</div></div>`;
+}
+function selectBook(c,initial=false){
+ if(!c||initial)return;
+ rememberCourse(c);render(false);
+ if(window.scrollY>100)window.scrollTo({top:0,behavior:reducedMotion()?'instant':'smooth'});
+}
+const reducedMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function cycleBook(delta){
+ const cs=orderedCourses();selectBook(cs[(cs.indexOf(selectedCourse())+cs.length+delta)%cs.length]);
+}
+function recentSources(){
+ const src=orderedCourses().sort((a,b)=>b.updated-a.updated).flatMap(c=>c.sources.map(s=>({c,s})));
+ if(!src.length)return '';
+ return `<section><div class="section-head between"><h2>课程资料<span class="count">${src.length}</span></h2><button class="textlink" data-do="search-all">搜索全部 ${ico('search',16)}</button></div>
+ <div class="panel files">${src.slice(0,ui.allFiles?src.length:5).map(({c,s})=>{
+ const points=c.points.filter(p=>p.sourceId===s.id);
+ return `<div class="file-row"><button data-do="read" data-c="${h(c.id)}" data-s="${h(s.id)}"><span class="file-icon f-${h(s.type)}">${ico('file',18)}</span><b>${h(s.name)}</b></button><a href="#course/${h(c.id)}">${h(c.name)}</a><span>${h(types[s.type])}</span><button class="textlink" data-do="file-points" data-c="${h(c.id)}" data-s="${h(s.id)}">${points.length} 个考点 ${ico('right',15)}</button></div>`;
+ }).join('')}${src.length>5?btn('all-files',ui.allFiles?'收起':'展开全部资料','down','small'):''}</div></section>`;
+}

@@ -1,0 +1,248 @@
+/* Material, course and proofreading dialogs use the shell's theme tokens. */
+.material-dialog {
+  --material-edge: color-mix(in srgb, var(--accent) 38%, var(--line));
+  --material-error-bg: color-mix(in srgb, var(--danger) 7%, var(--surface));
+  --material-paper: color-mix(in srgb, var(--soft) 52%, var(--surface));
+}
+[data-theme='dark'] .material-dialog {
+  --material-error-bg: color-mix(in srgb, var(--danger) 13%, var(--surface));
+  --material-paper: color-mix(in srgb, var(--soft) 68%, var(--surface));
+  color-scheme: dark;
+}
+.material-dialog [hidden] { display: none !important; }
+.material-dialog :is(form,fieldset,.field,input,textarea,select,.form-row,.actions) { min-width: 0; }
+.material-dialog :is(input,textarea,select) { max-width: 100%; }
+.material-dialog textarea { resize: vertical; line-height: 1.6; }
+.material-dialog fieldset { margin: 0; padding: 0; border: 0; }
+.material-dialog :is(.material-controls,.proof-fields,.destination,#newFields) {
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 14px;
+}
+.material-dialog .form-row {
+  display: grid;
+  grid-template-columns: minmax(145px,1.22fr) minmax(0,1fr) minmax(0,1fr);
+  gap: 10px;
+}
+.material-dialog .form-row :is(input,select) { width: 100%; }
+.material-dialog .material-error {
+  padding: 10px 12px;
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.65;
+  background: var(--material-error-bg);
+  color: var(--danger);
+}
+.material-dialog :is(.material-error,#selectedFiles,#importCount):empty { display: none; }
+.material-dialog .material-error:focus-visible { outline: 2px solid var(--danger); outline-offset: 2px; }
+
+/* Course setup */
+.material-dialog .covers legend { margin-bottom: 10px; padding: 0; color: var(--ink); font-weight: 600; font-size: 14px; }
+.material-dialog .covers > div { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; padding: 3px; }
+.material-dialog .covers label {
+  display: block;
+  position: relative;
+  cursor: pointer;
+  border-radius: 6px;
+  aspect-ratio: 4 / 5;
+}
+.material-dialog .covers input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.material-dialog .covers img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: contain;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: 0 3px 9px #0c1b3d1c;
+}
+.material-dialog .covers label:hover img { outline-color: var(--material-edge); }
+.material-dialog .covers input:checked + img { outline-color: var(--accent); }
+.material-dialog .covers input:focus-visible + img { outline: 3px solid var(--ink); outline-offset: 3px; }
+.material-dialog .covers label span {
+  display: none;
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: #2358de;
+  color: white;
+  border: 1.5px solid white;
+  pointer-events: none;
+}
+.material-dialog .covers input:checked ~ span { display: grid; }
+.material-dialog .course-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+}
+.material-dialog .clear-danger { color: var(--danger); background: transparent; border-color: transparent; }
+.material-dialog .clear-danger:hover { background: var(--material-error-bg); }
+
+/* Selection and import queue */
+.material-dialog #drop {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  min-height: 145px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 20px;
+  border-radius: 15px;
+  border: 1.5px dashed var(--material-edge);
+  text-align: center;
+  font: inherit;
+  font-size: 15px;
+  color: var(--text);
+  background: var(--material-paper);
+  cursor: pointer;
+}
+.material-dialog #drop:is(:hover,:focus-visible,.over) { border-color: var(--accent); background: var(--soft); }
+.material-dialog #drop.over { box-shadow: inset 0 0 0 2px var(--accent); }
+.material-dialog #drop:disabled { cursor: progress; }
+.material-dialog #drop strong { color: var(--accent); font-weight: 650; }
+.material-dialog #drop small { display: block; margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.65; }
+.material-dialog #drop.has-files { min-height: 80px; padding: 12px; flex-direction: row; text-align: left; }
+.material-dialog :is(.material-upload,.material-file) {
+  display: grid;
+  flex: none;
+  place-items: center;
+  color: var(--accent);
+  background: var(--soft);
+}
+.material-dialog .material-upload {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 2px 9px #101f4a12;
+}
+.material-dialog .material-plaintext { margin-top: 9px; gap: 8px; flex-wrap: wrap; }
+.material-dialog :is(.material-plaintext,.file-row) select {
+  width: auto;
+  min-width: 105px;
+  padding: 6px 8px;
+  min-height: 34px;
+  font-size: 13px;
+}
+.material-dialog :is(#fileIssues,#selectedFiles) { max-height: min(27vh,224px); overflow-y: auto; overscroll-behavior: contain; }
+.material-dialog #selectedFiles { border: 1px solid var(--line); border-radius: 13px; }
+.material-dialog .file-row {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.material-dialog .file-row + .file-row { border-top: 1px solid var(--line); }
+.material-dialog .file-row.failed { background: var(--material-error-bg); }
+.material-dialog .material-file { width: 35px; height: 38px; border-radius: 9px; }
+.material-dialog .file-info { min-width: 0; }
+.material-dialog .file-info b {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.material-dialog .file-info :is(span,small) { display: block; font-size: 12px; line-height: 1.6; color: var(--muted); overflow-wrap: anywhere; }
+.material-dialog .saved :is(.file-info span,.material-file) { color: var(--success); }
+.material-dialog .failed :is(.file-info span,.material-file) { color: var(--danger); }
+.material-dialog .destination { padding-top: 14px; border-top: 1px solid var(--line); }
+.material-dialog .material-hint { align-items: flex-start; font-size: 12px; line-height: 1.75; gap: 7px; }
+.material-dialog .material-hint svg { flex: none; margin-top: 3px; }
+.material-dialog #importProgress { font-size: 13px; color: var(--accent); }
+.material-dialog progress {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  accent-color: var(--accent);
+  background: var(--line);
+}
+.material-dialog progress::-webkit-progress-bar { background: var(--line); }
+.material-dialog progress::-webkit-progress-value { background: var(--accent); border-radius: 6px; }
+.material-dialog progress::-moz-progress-bar { background: var(--accent); }
+.material-dialog .import-actions { flex-wrap: wrap; }
+.material-dialog #importCount { margin-right: auto; font-variant-numeric: tabular-nums; }
+
+/* Compare the draft against its original passage. */
+.material-dialog .proof-source { background: var(--material-paper); border-radius: 12px; padding: 13px 16px; }
+.material-dialog .proof-source b { display: flex; align-items: center; gap: 7px; color: var(--accent); font-size: 13px; }
+.material-dialog .proof-source b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.material-dialog .proof-source b svg { flex: none; }
+.material-dialog .proof-source blockquote {
+  max-height: 8em;
+  margin: 9px 0 0;
+  padding: 0 0 0 12px;
+  overflow: auto;
+  border-left: 2px solid var(--material-edge);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.material-dialog .proof-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.material-dialog .proof-ai { display: flex; gap: 16px; align-items: center; line-height: 1.75; }
+.material-dialog .proof-ai .btn { flex: none; }
+.material-dialog .proof-review { overflow-wrap: anywhere; }
+.material-dialog .proof-review details { padding-top: 12px; border-top: 1px solid var(--line); }
+.material-dialog .proof-review summary { font-weight: 600; cursor: pointer; }
+.material-dialog .proof-review p { margin: 8px 0 0; line-height: 1.7; white-space: pre-wrap; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .material-dialog #drop { transition: background-color 160ms, border-color 160ms, box-shadow 160ms; }
+  .material-dialog .material-upload { transition: transform 220ms cubic-bezier(.2,.8,.3,1.2); }
+  .material-dialog #drop:is(:hover,.over) .material-upload { transform: translateY(-3px); }
+  .material-dialog .covers img { transition: outline-color 170ms, transform 170ms; }
+  .material-dialog .covers label:hover img { transform: translateY(-2px); }
+  .material-dialog progress::-webkit-progress-value { transition: width 160ms; }
+}
+@media (max-width: 550px) {
+  .material-dialog .form-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .material-dialog .form-row .field:first-child { grid-column: 1 / -1; }
+  .material-dialog .covers > div { gap: 10px; }
+  .material-dialog .proof-pair { grid-template-columns: minmax(0,1fr); }
+  .material-dialog .proof-ai { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .material-dialog .material-drag, .material-dialog .material-file { display: none; }
+  .material-dialog .file-row { grid-template-columns: minmax(0,1fr) auto auto; padding: 9px; gap: 7px; }
+  .material-dialog .file-row select { min-width: 90px; padding-inline: 4px; }
+  .material-dialog #drop { padding: 14px; min-height: 132px; }
+  .material-dialog #drop.has-files { padding: 10px; min-height: 76px; }
+  .material-dialog .import-actions { gap: 8px; }
+  .material-dialog #importCount { flex-basis: 100%; text-align: left; }
+  .material-dialog .import-actions .btn { padding-inline: 12px; }
+}
+@media (max-width: 380px) {
+  .material-dialog .file-row { grid-template-columns: minmax(0,1fr) auto; }
+  .material-dialog .file-info { grid-column: 1 / -1; }
+  .material-dialog .file-row .icon { justify-self: end; }
+  .material-dialog .import-actions .btn { flex: 1 1 auto; padding-inline: 7px; }
+  .material-dialog .import-actions svg { display: none; }
+  .material-dialog .tabs button { padding-inline: 7px; }
+}

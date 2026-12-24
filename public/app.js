@@ -4,9 +4,10 @@ function settings(){
  <form id="profile" class="inline"><label class="field flex">你的称呼<input id="name" value="${h(state.name)}" required maxlength="10"></label><button class="btn soft" style="align-self:end">保存</button></form>
  <h3>个人数据</h3><p class="muted">课程、资料、生成结果和学习记录保存在本机服务（项目 data 文件夹），换一个浏览器访问同一服务数据仍在。定期导出备份可防止误删。${volatile?'<br>当前为临时模式：未连接本机服务，数据只保存在内存中，刷新后会丢失。':''}</p>
  <div class="inline wrapline">${btn('backup','导出备份','download','white small')}${btn('restore','导入备份或课程包','upload','white small')}</div>
+ <p class="dim">每次启动会自动在数据目录的 backups 文件夹保留最近 5 份快照；关闭服务后可用它手动恢复，日常仍建议使用“导出备份”。</p>
  ${state.courses.some(c=>c.sample!=null)?btn('clean','移除示例课及其记录','trash','clear-danger small'):''}
  <h3>模型接入</h3><div class="note">${ai.ai?`当前配置为 ${h(ai.model)}（${h(ai.provider)}）。AI 生成、答疑与出题会把所选资料发送给该服务，可能产生费用；相同资料再次生成会命中缓存，不重复调用。`:'当前使用本地整理和检索，不会产生任何模型请求。需要「AI 生成」、AI 答疑与出题时，请先关闭本机服务，再双击项目内的「接入模型.cmd」。支持 DeepSeek、Ollama 和兼容服务。'}</div>
- <p class="dim">知屿 Web　数据保存在本机服务，资料默认私有，无广告，无需注册。</p></div>`);
+ <p class="dim">知屿行海 Web　数据保存在本机服务，资料默认私有，无广告，无需注册。</p></div>`);
  $('#profile').onsubmit=async e=>{
   e.preventDefault();
   try{
@@ -15,18 +16,61 @@ function settings(){
   }catch(err){notify(err.message)}
  };
 }
+// Two different failures, two different banners. Volatile (no service) allows local editing that is
+// honestly labelled as temporary; a server error must never let the user think their writes are saved.
+function bootBanner(){
+ const retry='<button type="button" class="btn white small boot-retry" data-do="retry-boot">重试连接</button>';
+ if(volatile)return '<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行海.cmd」打开。'+retry+'</div>';
+ if(bootError)return `<div class="note error">本机服务异常：${h(bootError)}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。${retry}</div>`;
+ return '';
+}
+async function retryBoot(){
+ volatile=false;bootError='';
+ try{
+  await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{})]);
+ }finally{render(false)}
+}
 function render(scroll=true){
+ const prior=route;
  clearInterval(timer);closeModal();route=(location.hash.slice(1)||'home').split('/');
  if(route[0]!=='study')practice=null;
+ if(route[0]!=='debate')debate=null;
  if(route[0]==='study'&&(!practice||practice.c.id!==route[1]))route[0]='course';
- if(route[0]==='course'&&!current())route=['home'];
- const page=route[0];header();
- document.title=(current()?.name||sections[page]||'学习首页')+' · 知屿';
+ if(route[0]==='debate'&&!threadById(route[1]))route[0]='threads';
+ const page=route[0],learning=page==='course'||page==='sea';
+ if(learning&&!current())route=[page,selectedCourse()?.id];
+ const changed=prior.join('/')!==route.join('/');
+ const c=current();
+ if(c)rememberCourse(c);
+ if(page!=='sea')seaVisit=null;
+ if(page!=='course'||!c?.sources.some(s=>s.id===ui.src))ui.src='';
+ if(learning&&page==='course'&&route[2]==='files'){
+  ui.panel='sources';
+ }else if(page==='course'&&route[2]==='fragments'){
+  ui.panel='fragments';
+ }else if(page==='course'&&route[2]==='from'&&c?.sources.some(s=>s.id===route[3])){
+  ui.src=route[3];ui.panel='points';
+ }
+ document.title=(c?c.name+' · ':'')+(sections[page]||'练习')+' · 知屿行海';
  main.className='wrap '+(page==='home'?'home':'inner');
- main.innerHTML=(volatile?'<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿.cmd」打开。</div>':'')+
- (page==='course'?courseView(current()):page==='study'?quizView():page==='plan'?plan():page==='shelf'?shelf():page==='wrong'?wrongPage():home());
- if(scroll)window.scrollTo(0,0);
- if(page==='course'&&!volatile)checkGeneration(current());
+ main.innerHTML=bootBanner()+
+ (learning&&!c?empty('book','先添加一份学习资料','上传文件或从观澜添加示例课。',btn('import','上传资料','upload')):
+ page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='tide'?tideView():page==='plan'?plan():page==='shelf'?shelf():page==='wrong'?workbookView():home());
+ header();
+ if(page==='home')selectBook(selectedCourse(),true);
+ if(page==='shelf')turnGallery(ui.sample);
+ if(page==='wrong')workbookMount();
+ if(page==='sea')initVoyager();
+ if(page==='study'&&practice?.compass&&typeof bindCompass==='function')bindCompass();
+ if(page==='debate'){if(!debate||debate.tid!==route[1])debate=dbInit(threadById(route[1]));renderDebate();}
+ if(scroll&&!(page==='sea'&&prior[0]==='sea'&&prior[1]===route[1]))window.scrollTo(0,0);
+ if(page==='course'&&route[2]&&scroll){
+  const el=document.getElementById('point-'+route[2]);
+  if(el){el.open=true;el.scrollIntoView({block:'start'})}
+ }
+ if(learning&&c&&!volatile)checkGeneration(c);
+ // SPA 的 hash 切换不会触发浏览器原生的页面焦点重置；只在实际换页时移焦点，列表刷新不打断输入。
+ if(scroll&&changed&&prior.length)main.focus?.({preventScroll:true});
 }
 async function removeCourses(cs){
  try{
@@ -42,24 +86,142 @@ async function addSampleCourse(i){
  }catch(e){notify(e.message,5000)}
 }
 document.addEventListener('click',e=>{
+ const jump=e.target.closest('a[href^="#"]');
+ if(jump){
+  if(modal.open&&modal.contains(jump))closeModal();
+  if(jump.hash===location.hash){
+   e.preventDefault();window.scrollTo(0,0);
+   if(route[0]==='course'&&route[2]){
+    const point=document.getElementById('point-'+route[2]);
+    if(point){point.open=true;point.scrollIntoView({block:'start'})}
+   }
+  }
+  return;
+ }
  const el=e.target.closest('button[data-do]');if(!el||el.disabled||!state)return;
  const d=el.dataset, action=d.do,c=getCourse(d.c)||current(),p=c?.points.find(p=>p.id===d.p);
  switch(action){
  case 'close':return closeModal();
+ case 'skip-main':return main.focus?.({preventScroll:true});
+ case 'retry-boot':return retryBoot();
+ case 'menu':return mobileMenu();
+ case 'theme':{
+  const dark=document.documentElement.dataset.theme==='dark';
+  document.documentElement.dataset.theme=dark?'light':'dark';pref('theme',document.documentElement.dataset.theme);header();closeModal();return;
+ }
+ case 'search-all':return searchAll();
+ case 'jump-point':ui.panel='points';ui.scope='all';ui.src='';return navigate('course/'+c.id+'/'+p.id);
+ case 'file-points':return navigate('course/'+c.id+'/from/'+d.s);
+ case 'select-book':return selectBook(c);
+ case 'home-prev':case 'home-next':{
+  const cs=orderedCourses(),i=cs.indexOf(selectedCourse());
+  return selectBook(cs[(i+cs.length+(action==='home-next'?1:-1))%cs.length]);
+ }
+ case 'book-prev':return cycleBook(-1);
+ case 'book-next':return cycleBook(1);
+ case 'all-files':ui.allFiles=!ui.allFiles;el.closest('section').outerHTML=recentSources();return;
+ case 'open-sea':return navigate('sea/'+c.id);
+ case 'outline-sea':return openOutline();
+ case 'sea-study':return studyPath();
+ case 'more-modes':return moreModes(c);
+ case 'preview-sample':return turnGallery(+d.i);
+ case 'sample-next':return turnGallery(ui.sample+1);
+ case 'sample-prev':return turnGallery(ui.sample-1);
  case 'settings':return settings();
  case 'home':return navigate('home');
- case 'grid':case 'list':ui.list=action==='list';return render(false);
+ case 'grid':case 'list':ui.list=action==='list';pref('view',ui.list?'list':'grid');return render(false);
  case 'new':return courseSettings();
  case 'course-menu':return courseSettings(c);
  case 'remove':return confirmBox('删除课程',`将移除「${h(c.name)}」及全部资料和学习记录。删除后只能通过此前的备份恢复。`,()=>removeCourses([c]),'确认删除',true);
- case 'clean':return confirmBox('移除示例课','将移除示例课程、添加到示例课的资料及其学习记录。原始示例可从共享课库重新添加。',()=>removeCourses(state.courses.filter(c=>c.sample!=null)),'确认移除',true);
+ case 'clean':return confirmBox('移除示例课','将移除示例课程、添加到示例课的资料及其学习记录。原始示例可从观澜重新添加。',()=>removeCourses(state.courses.filter(c=>c.sample!=null)),'确认移除',true);
  case 'import':return importDialog();
  case 'paste':return importDialog(true);
  case 'add':return importDialog(false,c);
  case 'open':return navigate('course/'+c.id);
  case 'source':return showSource(c,p);
- case 'read':return showSource(c,null,c.sources.find(s=>s.id===d.s));
- case 'panel':ui.panel=d.key;return render(false);
+ case 'read':return showSource(c,null,c.sources.find(s=>s.id===d.s),Number(d.page)||0);
+ case 'capture-fragment':return captureFragment();
+ case 'fragment-source':return openFragmentSource(d.f);
+ case 'edit-fragment':return editFragment(d.f);
+ case 'delete-fragment':return deleteFragment(d.f);
+ case 'add-fragment-thread':return pickThread(d.f);
+ case 'new-thread':return threadEditor();
+ case 'new-thread-with':return threadEditor(null,d.f);
+ case 'edit-thread':return threadEditor(d.t);
+ case 'delete-thread':return deleteThread(d.t);
+ case 'open-thread':return openThread(d.t);
+ case 'thread-claim-edit':threadDraft={editClaim:true};return renderThreadModal(threadById(d.t));
+ case 'thread-claim-cancel':threadDraft={};return renderThreadModal(threadById(d.t));
+ case 'thread-claim-save':{
+  const t=threadById(d.t),v=$('#claim-input')?.value.trim()||'';
+  return saveThread(t,{claim:v}).then(saved=>saved&&renderThreadModal(saved));
+ }
+ case 'thread-role':{
+  const t=threadById(d.t),m=threadMembers(t).find(x=>x.id===d.f);if(!m)return;
+  const role=m.role===d.r?'':d.r;
+  return saveThread(t,{fragmentIds:membersPayload(t,d.f,{role})}).then(saved=>saved&&renderThreadModal(saved));
+ }
+ case 'thread-why-edit':threadDraft={...threadDraft,editWhy:d.f};return renderThreadModal(threadById(d.t));
+ case 'thread-why-cancel':threadDraft={};return renderThreadModal(threadById(d.t));
+ case 'thread-why-save':{
+  const t=threadById(d.t),v=$('#why-input')?.value.trim()||'';
+  return saveThread(t,{fragmentIds:membersPayload(t,d.f,{why:v})}).then(saved=>saved&&renderThreadModal(saved));
+ }
+ case 'thread-why-cand':{
+  const t=threadById(d.t);
+  return saveThread(t,{fragmentIds:membersPayload(t,d.f,{why:d.w})}).then(saved=>saved&&renderThreadModal(saved));
+ }
+ case 'thread-open-add':{
+  const t=threadById(d.t),v=$('#open-input')?.value.trim()||'';
+  if(!v){notify('先写一个问题，哪怕只有一半。');return}
+  return saveThread(t,{open:[...(t.open||[]),v]}).then(saved=>saved&&renderThreadModal(saved));
+ }
+ case 'open-prism':return openPrism(d.t);
+ case 'open-debate':return navigate('debate/'+d.t);
+ case 'selftest-start':return selftestStart();
+ case 'self-reveal':return selftestReveal();
+ case 'self-rate':return selftestRate(d.ok==='1');
+ case 'recite-open':return reciteThread(d.t);
+ case 'recite-reveal':reciteState.revealed=true;return reciteRender();
+ case 'recite-next':{
+  reciteState.i++;reciteState.revealed=false;
+  const ms=threadMembers(threadById(reciteState.tid));
+  if(reciteState.i>=ms.length)reciteState.done=true;
+  return reciteRender();
+ }
+ case 'recite-judge':{
+  const stuck=d.ok==='0';
+  const tid=reciteState.tid;reciteState=null;
+  if(stuck){navigate('debate/'+tid);return}
+  closeModal();return notify('说清了就好——下次答辩见。');
+ }
+ case 'prism-pick':{
+  if(!prismState)return;
+  if(d.r)prismState.picked[d.q]=d.r;else delete prismState.picked[d.q];
+  return runPrism();
+ }
+ case 'prism-merge':return prismMerge(d.q,d.r);
+ case 'route-open':return openRouteCard(d.t);
+ case 'route-import':return openRouteImport();
+ case 'route-parse':return routeParse();
+ case 'route-choose':routeImport.choices[Number(d.i)]={mode:d.mode};return renderRouteImport();
+ case 'route-build':return routeBuild();
+ case 'route-download':return routeDownload();
+ case 'route-copy':return routeCopy();
+ case 'route-print':return window.print&&window.print();
+ case 'tide-annot':tideAnnotate=!tideAnnotate;return render(false);
+ case 'tide-open':return navigate('tide');
+ case 'tide-schedule':return tideSchedule(d.c,d.p);
+ case 'thread-open-del':{
+  const t=threadById(d.t),open=(t.open||[]).filter((_,i)=>i!==Number(d.i));
+  return saveThread(t,{open}).then(saved=>saved&&renderThreadModal(saved));
+ }
+ case 'append-thread':return appendThread(d.t,d.f);
+ case 'panel':{
+  const suffix=d.key==='fragments'?'/fragments':d.key==='sources'?'/files':'';
+  ui.panel=d.key;ui.src='';ui.scope='all';
+  return navigate('course/'+c.id+suffix);
+ }
  case 'edit-point':return editPoint(c,p);
  case 'ai':return openTutor(c,p);
  case 'study':return launchStudy(c,d.mode,p);
@@ -72,20 +234,24 @@ document.addEventListener('click',e=>{
  case 'generate':return startGeneration(c);
  case 'gen-cancel':return cancelGeneration(c);
  case 'gen-refresh':return checkGeneration(c);
+ case 'model-guide':return modelGuide();
  case 'gen-rollback':return rollbackGeneration(c);
  }
 });
 document.addEventListener('input',e=>{
  const el=e.target;
- if(el.id==='sort'){ui.sort=el.value;$('#courseGrid').innerHTML=coursesHTML()}
+ if(el.id==='choose-course')return navigate(route[0]+'/'+el.value);
+ if(el.id==='sea-topic')return navigate('sea/'+current().id+'/'+el.value);
+ if(el.id==='period'){ui.period=+el.value;pref('period',ui.period);$('#activity').innerHTML=activity();return}
+ if(el.id==='sort'){ui.sort=el.value;pref('sort',ui.sort);render(false);return}
  if(el.id==='wrongCourse'){ui.wrongCourse=el.value;render(false)}
- if(['find','chapter','scope'].includes(el.id)){ui.scope=$('#scope').value;$('#points').innerHTML=pointList(current(),$('#find').value,$('#chapter').value)}
+ if(['find','chapter','scope','source-filter'].includes(el.id)){ui.src=$('#source-filter').value;if(el.id==='source-filter'){history.replaceState(null,'','#course/'+current().id+(ui.src?'/from/'+ui.src:''));route=location.hash.slice(1).split('/')}ui.scope=$('#scope').value;$('#points').innerHTML=pointList(current(),$('#find').value,$('#chapter').value)}
 });
 document.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!modal.open&&state){e.preventDefault();return searchAll()}
  if(e.key==='Enter'&&e.target.id==='fill'&&!e.isComposing&&!e.repeat){e.preventDefault();quizAction('submit',{})}
 });
-window.addEventListener('hashchange',()=>{ui.panel='points';ui.scope='all';ui.wrongCourse='all';render()});
+window.addEventListener('hashchange',()=>{ui.src='';ui.panel='points';ui.scope='all';ui.wrongCourse='all';render()});
 (async()=>{
- await initDB();render();
- try{ai=await api('/api/status');if(route[0]==='course')render(false)}catch{}
+ await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{})]);render();
 })();

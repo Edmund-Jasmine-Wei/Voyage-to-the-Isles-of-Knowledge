@@ -36,3 +36,16 @@ const paths = {
 function ico(name,size=19){
  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${name==='more'?3.4:1.85}" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]||''}"/></svg>`
 }
+
+Object.assign(paths,{
+ island:'M3 18q8-10 18 0H3ZM12 14q3-6-1-10M5 7q2-4 6-3-5 2-4 6M11 4q6-4 9 2-6-2-7 1M3 21h18',
+ compass:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM16.5 7.5l-3 6-6 3 3-6Z',
+ waves:'M2 7q2 2 5 0t5 0 5 0 5 0M2 12q2 2 5 0t5 0 5 0 5 0M2 17q2 2 5 0t5 0 5 0 5 0',
+ moon:'M20.5 14.2A9 9 0 0 1 9.8 3.5a9 9 0 1 0 10.7 10.7Z',
+ sun:'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M19 5l-1.5 1.5m-11 11L5 19',
+ menu:'M3 6h18M3 12h18M3 18h18',
+ share:'M5 13v7h14v-7M12 16V3m-5 5 5-5 5 5',
+ link:'M9.5 14.5l5-5M10 6l2-2a5.6 5.6 0 0 1 8 8l-2 2M14 18l-2 2a5.6 5.6 0 0 1-8-8l2-2',
+  quote:'M8 7H5v5h3q0 3-2 5M16 7h-3v5h3q0 3-2 5',
+  up:'M6 15l6-6 6 6',
+});

@@ -7,12 +7,15 @@ const main=$('#app'), modal=$('#modal');
 const dateKey=(n=0)=>{let d=new Date(); d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const remaining=c=>c.exam?Math.round((Date.parse(c.exam)-Date.parse(dateKey()))/86400000):99999;
 const shortDate=s=>s?Number(s.slice(5,7))+' 月 '+Number(s.slice(-2))+' 日':'未设置';
-const deadline=c=>!c.exam?'未设考期':remaining(c)<0?'考试已结束':remaining(c)===0?'今天考试':`距考试 ${remaining(c)} 天`;
+const deadline=c=>!c.exam?'未设考期':remaining(c)<0?'考试已结束':remaining(c)===0?'<b class="urgent">今天考试</b>':remaining(c)<=3?`<b class="urgent">临考 · 距考试 ${remaining(c)} 天</b>`:`距考试 ${remaining(c)} 天`;
 const pick=(items,value)=>items.map(([k,v])=>`<option value="${h(k)}" ${String(k)===String(value)?'selected':''}>${h(v)}</option>`).join('');
 const types={notes:'课堂笔记',slides:'教材课件',focus:'老师划重点',exam:'历年试卷'};
 const goals={60:'先保及格',80:'争取 80 分',90:'冲刺 90 分'};
 const modes={mix:'综合练习',blank:'挖空练习',flash:'闪卡背诵',wrong:'错题重练',single:'考点练习',mock:'限时测验',today:'今日复习',type:'按题型练习'};
-let state, volatile=false, route=[], practice, toastTimer;
+// volatile: no service at all, browser holds the data in memory (temporary mode).
+// bootError: the service answered but failed (500, migration, corrupted db). Writes must fail loudly, never silently.
+let state, volatile=false, bootError='', route=[], practice, toastTimer;
+let fragmentDraft=null, fragmentContext=null;
 let ai={ai:false}, ui={list:false,sort:'recent',panel:'points',scope:'all',wrongCourse:'all'};
 function notify(msg,ms=3000){
  const t=$('#toast'); (modal.open?modal:document.body).append(t); t.textContent=msg; t.className='visible';
@@ -26,6 +29,7 @@ function btn(action,label,icon='',cls='primary',attrs=''){
 }
 function closeModal(){
  document.body.append($('#toast'));modal.close();modal.innerHTML='';document.body.classList.remove('locked');
+ fragmentDraft=null;fragmentContext=null;
 }
 function pop(title,html,cls=''){
  document.body.append($('#toast'));modal.className=cls;modal.innerHTML=`<div class="modal-head"><h2 id="modal-title">${h(title)}</h2>${iconBtn('close','close','关闭')}</div><div class="modal-body">${html}</div>`;
@@ -57,15 +61,33 @@ function sampleCourse(i,seed=false){
 function initial(){return {version:1,name:'同学',courses:SAMPLES.map((s,i)=>sampleCourse(i,true))}}
 
 // Thin API layer. All persistent data lives in the local service (SQLite).
+// Errors carry err.offline so callers can tell "no service" from "service failed".
+// Only offline may switch the app into volatile mode; a server error must surface its reason instead of hiding data loss.
 async function request(method,url,body,raw=false){
- if(location.protocol==='file:')throw Error('请使用「启动知屿.cmd」打开完整版。');
+ if(location.protocol==='file:'){
+  const e=Error('请使用「启动知屿行海.cmd」打开完整版。');e.offline=true;throw e;
+ }
  const opts={method,headers:{}};
  if(body!==undefined){opts.headers['Content-Type']=raw?'application/octet-stream':'application/json';opts.body=raw?body:JSON.stringify(body)}
  let r;
  try{r=await fetch(url,opts)}
- catch{throw Error('连不上本机服务。请双击「启动知屿.cmd」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。')}
- let json;try{json=await r.json()}catch{throw Error('服务暂不可用。')}
- if(!r.ok)throw Error(json.error||'服务暂不可用。');return json;
+ catch(e){
+  const err=Error('连不上本机服务。请双击「启动知屿行海.cmd」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。');
+  err.offline=true;err.cause=e;throw err;
+ }
+ if(!r.ok){
+  let reason='';
+  try{const j=await r.json();reason=j&&j.error?String(j.error):''}catch{}
+  const err=Error(reason||'本机服务返回了错误（'+r.status+'）。');
+  err.offline=false;err.status=r.status;throw err;
+ }
+ let json;
+ try{json=await r.json()}
+ catch(e){
+  const err=Error('本机服务返回的内容无法解析（'+r.status+'）。');
+  err.offline=false;err.status=r.status;err.cause=e;throw err;
+ }
+ return json;
 }
 const apiGet=url=>request('GET',url);
 const apiSend=(method,url,body)=>request(method,url,body===undefined?{}:body);
@@ -93,16 +115,22 @@ function readLegacy(){
 }
 async function initDB(){
  try{
+  volatile=false;bootError='';
   let ws=await apiGet('/api/workspace');
   if(!ws.courses.length&&!ws.initialized){
    const legacy=await readLegacy();
    if(legacy){
-    try{download('知屿-迁移前备份-'+dateKey(),{kind:'zhiyu-backup',version:1,data:legacy})}catch{}
+    try{download('知屿行海-迁移前备份-'+dateKey(),{kind:'zhiyu-backup',version:1,data:legacy})}catch{}
     ws=await api('/api/migrate',legacy);
    }else ws=await api('/api/migrate',initial());
   }
   state=ws;
- }catch{volatile=true;state=initial()}
+ }catch(e){
+  // 断网才允许临时模式；服务报错时保留示例数据可浏览，但把原因挂出来，写入仍会真实失败。
+  if(e&&e.offline)volatile=true;
+  else{volatile=false;bootError=(e&&e.message)||'本机服务未能返回工作区数据。'}
+  state=initial();
+ }
 }
 const getCourse=id=>state.courses.find(c=>c.id===id);
 const current=()=>getCourse(route[1]), missed=p=>p.track?.ok===false;
@@ -116,16 +144,29 @@ function ranking(c){
 }
 function todayPlan(c){
  const day=dateKey(),days=remaining(c),done=new Set(c.history.filter(x=>x.day===day).map(x=>x.point));
- const pool=ranking(c).filter(p=>!done.has(p.id)&&(!p.track?.ok||p.track.next<=day||days<=1));
+ const pinnedIds=new Set(c.points.filter(p=>p.track&&p.track.next===day).map(p=>p.id));
+ const eligible=ranking(c).filter(p=>!done.has(p.id)&&(!p.track?.ok||p.track.next<=day||days<=1)||pinnedIds.has(p.id));
+ // 潮汐"排进今日"的点置顶，且一定进今日任务（不受时间预算截断）
+ const pinned=eligible.filter(p=>p.track&&p.track.next===day);
+ const pool=[...pinned,...eligible.filter(p=>!pinned.includes(p))];
  const target=Math.min(Math.max(1,Math.floor(c.minutes/({60:4,80:3,90:2}[c.goal]||3))),Math.max(1,Math.ceil(c.points.length/Math.max(1,Math.min(5,days)))+stats(c).wrong+(c.goal>=90?3:c.goal>=80?1:0)));
- const n=Math.max(done.size,Math.min(target,done.size+pool.length));
+ const n=Math.max(done.size+pinned.length,Math.min(target,done.size+pool.length));
  return {n,done:done.size,points:pool.slice(0,n-done.size)};
 }
 // Practice records are written through the API; the response carries the updated track summary.
 async function mark(c,p,ok,attempt,mode,questionId){
+ if(volatile){
+  // 临时模式没有可写服务：保留本轮的内存进度，练习过程不再每题弹一次连接失败。
+  const day=dateKey(),prev=p.track||{},streak=ok?(prev.streak||0)+1:0;
+  const next=ok?dateKey([1,3,7,14][Math.min(3,Math.max(0,streak-1))]):day;
+  p.track={tries:(prev.tries||0)+1,correct:(prev.correct||0)+(ok?1:0),miss:(prev.miss||0)+(ok?0:1),
+   ok,streak,next,day,...(ok?{}:{last:String(attempt??'').slice(0,180),mode})};
+  c.updated=Date.now();c.history.push({point:p.id,day,ok,mode});
+  return;
+ }
  try{
   const r=await api(`/api/courses/${c.id}/review`,{pointId:p.id,questionId:questionId||null,ok,answer:String(attempt??'').slice(0,180),mode});
-  p.track=r.track;c.updated=Date.now();c.history.push({point:p.id,day:r.track.day,ok});
+  p.track=r.track;c.updated=Date.now();c.history.push({point:p.id,day:r.track.day,ok,mode});
  }catch(e){notify(e.message||'学习记录保存失败。',5000)}
 }
 function navigate(to){
@@ -137,17 +178,46 @@ function reference(c,p){
  const s=sourceOf(c,p);
  return `<button class="source-link" data-do="source" data-c="${c.id}" data-p="${p.id}">${ico('file',15)}<span>${h(s?.name||'资料节选')}　${h(s?.pages[p.page]?.label||'')}</span>${ico('right',14)}</button>`
 }
-function showSource(c,p,s=sourceOf(c,p),page=p?.page||0){
+function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start=null){
  if(!s)return;
- const pg=s.pages[page], q=p?.quote,idx=q?pg.text.indexOf(q):-1;
+ const pg=s.pages[page],q=p?.quote||highlight;
+ let idx=q?pg.text.indexOf(q):-1;
+ // A saved fragment carries the exact offset where it was picked; use it so repeated
+ // sentences in the same page don't jump back to the first occurrence.
+ if(q&&Number.isInteger(start)&&start>=0&&pg.text.slice(start,start+q.length)===q)idx=start;
  const text=idx<0?h(pg.text):h(pg.text.slice(0,idx))+'<mark>'+h(q)+'</mark>'+h(pg.text.slice(idx+q.length));
+ fragmentDraft=null;fragmentContext={c,s,page};
  pop(s.name,`<div class="between"><span class="chip">${h(types[s.type])}</span><div class="inline">
  ${iconBtn('prev-page','left','上一页',page?'':'disabled')}<strong>${h(pg.label)}</strong>${iconBtn('next-page','right','下一页',page>=s.pages.length-1?'disabled':'')}</div></div>
- <article class="original">${text}</article>${q&&idx<0&&page===p.page?`<div class="note">考点摘录<br>${h(q)}</div>`:''}`,'wide');
+ <p class="dim fragment-hint">在原文中划选一句重要的话，点下方按钮即可收进知屿。</p>
+ <article class="original">${text}</article>${q&&idx<0&&(!p||page===p.page)?`<div class="note">摘录<br>${h(q)}</div>`:''}
+ <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button></div>`,'wide');
  $('[data-do="prev-page"]').onclick=()=>showSource(c,p,s,page-1);
  $('[data-do="next-page"]').onclick=()=>showSource(c,p,s,page+1);
  modal.querySelector('mark')?.scrollIntoView({block:'center'});
 }
+// Keep the selected passage even when the pointer moves to the action button: selectionchange
+// updates the preview, but never clears the last valid draft just because focus left the article.
+function selectionInOriginal(){
+ const article=modal.querySelector('.original');
+ if(!article||!modal.open)return null;
+ const sel=window.getSelection();
+ if(!sel||!sel.rangeCount||sel.isCollapsed)return null;
+ const range=sel.getRangeAt(0);
+ if(!article.contains(range.startContainer)||!article.contains(range.endContainer))return null;
+ const pre=document.createRange();pre.selectNodeContents(article);pre.setEnd(range.startContainer,range.startOffset);
+ const startRaw=pre.toString().length,raw=range.toString(),quote=raw.trim();
+ if(!quote)return null;
+ const lead=raw.length-raw.trimStart().length,start=startRaw+lead;
+ return {quote,start,end:start+quote.length};
+}
+function updateFragmentDraft(){
+ const bar=$('#fragment-draft');if(!bar||!modal.open)return;
+ const draft=selectionInOriginal();if(!draft)return;
+ fragmentDraft=draft;bar.hidden=false;
+ bar.querySelector('.selection-preview').textContent=draft.quote;
+}
+document.addEventListener('selectionchange',()=>{if(modal.open)updateFragmentDraft()});
 function download(name,obj){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'}));a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
