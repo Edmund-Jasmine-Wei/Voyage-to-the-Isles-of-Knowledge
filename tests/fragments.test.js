@@ -378,3 +378,39 @@ test('记忆潮汐：三信号深度公式、空态与排进今日幂等显示',
   assert.match(done, /已排进今日 ✓/);
   assert.match(done, /td-seal/);
 });
+
+test('法庭：弹匣来自线索成员，律师徽章全场仅一次', () => {
+  const run = fragmentsApp();
+  run(fs.readFileSync(require.resolve('../public/prism.js'), 'utf8'));
+  run(fs.readFileSync(require.resolve('../public/debate.js'), 'utf8'));
+  run(`state=${JSON.stringify({
+    name: '同学',
+    courses: [{ id: 'c1', name: '经济学', sources: [{ id: 's1', name: '笔记.md', pages: [{ label: '第 1 页', text: '原文' }] }] }],
+    fragments: [
+      { id: 'f1', courseId: 'c1', sourceId: 's1', page: 0, quote: '机会成本是指被放弃的最佳方案的收益。', tags: [], created: 1 },
+      { id: 'f2', courseId: 'c1', sourceId: 's1', page: 0, quote: '因此理性人比较边际收益与边际成本。', tags: [], created: 2 },
+    ],
+    threads: [{ id: 't1', title: '成本线', claim: '机会成本影响决策', fragmentIds: ['f1', 'f2'],
+      members: [{ id: 'f1', role: '定义', why: '' }, { id: 'f2', role: '结论', why: '' }], open: [], debates: [] },
+      { id: 't0', title: '空线', claim: '', fragmentIds: [], members: [], open: [], debates: [] }],
+  })};`);
+  run('window={matchMedia:()=>({matches:true})};location={hash:"#home"};render=()=>{};setInterval=()=>1;clearInterval=()=>{};');
+  run('globalThis.nodes={};document.querySelector=q=>{if(!nodes[q])nodes[q]={value:"",textContent:"",disabled:false,dataset:{},classList:{add(){},remove(){},toggle(){}},focus(){},addEventListener(){}};return nodes[q]};');
+  run('globalThis.notes=[];notify=(m)=>{notes.push(m)};');
+  assert.equal(run('dbCanFight(state.threads.find(t=>t.id==="t0"))'), false, '空线索不能开庭');
+  assert.equal(run('dbCanFight(state.threads.find(t=>t.id==="t1"))'), true);
+  run('debate=dbInit(state.threads.find(t=>t.id==="t1"));renderDebate();');
+  assert.equal(run('debate.ammo'), 2, '弹匣 = 线索成员数');
+  assert.match(run('debateView()'), /弹匣 ×2/);
+  assert.match(run('debateView()'), /出示律师徽章 · 跳过一次/);
+  const mHp = run('debate.mHp'), pHp = run('debate.pHp');
+  run("dbAction('db-badge');");
+  assert.equal(run('debate.badge'), false, '徽章用掉即失效');
+  assert.equal(run('debate.i'), 1, '徽章跳过当前回合');
+  assert.equal(run('debate.mHp'), mHp, '豁免不扣怪血');
+  assert.equal(run('debate.pHp'), pHp, '豁免不扣玩家血');
+  assert.equal(run('debate.log[0].skipped'), true);
+  run("dbAction('db-badge');");
+  assert.equal(run('debate.i'), 1, '第二次徽章无效');
+  assert.match(run('debateView()'), /徽章已动用/);
+});

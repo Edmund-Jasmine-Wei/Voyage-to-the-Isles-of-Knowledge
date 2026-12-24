@@ -106,3 +106,10 @@ mark.db-hit{background:#efd19933;color:var(--ivory);border-radius:3px;padding:0 
 @media (prefers-reduced-motion:reduce){
  #kraken *,#kraken *::before,#kraken *::after{transition:none!important;animation:none!important}
 }
+
+.db-ammo{font:600 12px/1 var(--mono,monospace);letter-spacing:.12em;color:var(--ivory);border:1px solid #c8b58c66;border-radius:999px;padding:6px 12px;white-space:nowrap}
+.db-badge{display:inline-flex;align-items:center;gap:7px;font-size:13.5px;color:#f0e2c4;border:1px solid #c8b58c88;border-radius:9px;padding:10px 15px;background:#1a2c44;min-height:44px}
+.db-badge:hover{border-color:var(--ivory);color:var(--ivory)}
+.db-badge-note{font-size:11px;color:#b0956a;border:1px solid #8a6a2f;border-radius:6px;padding:2px 6px}
+.db-badge.gone{opacity:.45;pointer-events:none;border-style:dashed}
+.db-lres.b{color:#8a6a2f}

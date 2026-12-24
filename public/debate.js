@@ -45,8 +45,11 @@ function dbRounds(t) {
 function dbInit(t) {
   const rounds = dbRounds(t);
   return { tid: t.id, rounds, i: 0, pHp: 3, mHp: rounds.length, hints: 0, log: [],
+    ammo: threadMembers(t).length, badge: true,
     start: Date.now(), phase: 'ask', shownHint: false, answer: '', checked: null };
 }
+// 子弹 = 线索里的碎片。空线索不开庭。
+function dbCanFight(t) { return t && threadMembers(t).length > 0; }
 function dbThread() { return threadById(debate ? debate.tid : ''); }
 function dbElapsed() {
   const s = Math.floor((Date.now() - debate.start) / 1000);
@@ -78,6 +81,7 @@ function dbBar(t) {
    <button type="button" class="db-quit" data-do="db-quit">◀ 退出挑战</button>
    <span class="db-rt">第 ${Math.min(d.i + 1, d.rounds.length)} 题 · ${d.rounds.length}</span>
    <h1 class="db-title">${h(t.title)}<span class="db-badge">本案主张</span></h1>
+   <span class="db-ammo" title="子弹来自你串进线索的碎片">弹匣 ×${d.ammo}</span>
    <div class="db-hp" aria-label="利维坦剩余 ${d.mHp} 血，你剩余 ${d.pHp} 心血">
     <span class="db-mon">${d.rounds.map((_, k) => `<i class="tent${k < d.mHp ? '' : ' gone'}"></i>`).join('')}</span>
     <span class="db-you">${[0, 1, 2].map(k => `<i class="shell${k < d.pHp ? '' : ' broken'}">${k < d.pHp ? '◉' : '◌'}</i>`).join('')}</span>
@@ -97,6 +101,7 @@ function dbAsk() {
      ${debate.shownHint ? `<div class="db-hintchips" role="group" aria-label="关键词提示">${r.keywords.map(k => `<button type="button" class="db-chip" data-do="db-insert" data-k="${h(k)}">【${h(k)}】</button>`).join('')}<span class="dim">点一下插入作答（已记入档案）</span></div>`
       : r.keywords.length ? `<button type="button" class="db-hintbtn" data-do="db-hint">✦ 请求提示（记入档案）</button>` : ''}
      <span class="db-skip"><button type="button" data-do="db-skip">不知道，看证据</button></span>
+     ${debate.badge ? `<button type="button" class="db-badge" data-do="db-badge" title="跳过当前质询，全场只有一次">🛡 出示律师徽章 · 跳过一次<span class="db-badge-note">仅一次</span></button>` : `<span class="db-badge gone">🛡 徽章已动用</span>`}
      <button type="button" class="db-fire" data-do="db-submit">提交反驳 ▸</button>
     </div>
    </div>
@@ -127,14 +132,14 @@ function dbVerdict() {
   const ok = d.log.filter(x => x.ok).length;
   const outcome = d.mHp === 0 && d.pHp === 3 ? '胜' : d.mHp === 0 ? '险胜' : '休庭待考';
   const rows = d.log.map((x, i) => `<div class="db-lrow"><span class="db-lno">${String(i + 1).padStart(2, '0')}</span>
-    <span class="db-lkind">${h(x.kind)}</span><span class="db-lres ${x.ok ? 'w' : 'l'}">${x.ok ? '说清了' : '卡住了'}</span>
+    <span class="db-lkind">${h(x.kind)}</span><span class="db-lres ${x.ok ? 'w' : x.skipped ? 'b' : 'l'}">${x.ok ? '说清了' : x.skipped ? '徽章豁免' : '卡住了'}</span>
     <span class="dim">命中 ${x.hits}/${x.total || 0}${x.hint ? ' · 借提示' : ''}</span></div>`).join('');
   return `<section class="db-deed">
    <div class="db-deedhead"><span>判决书</span><em>本地卷宗 · 只根据你的资料 · ${dbElapsed()}</em></div>
    <h2>${h(t.claim || t.title)}</h2>
    <div class="db-tally">
     <b class="${outcome === '休庭待考' ? 'lose' : 'win'}">${outcome}</b>
-    <span>说清 ${ok} / ${d.log.length} 回合 · 利维坦余 ${d.mHp} 滴 · 你余 ${d.pHp} 枚心血 · 借提示 ${d.hints} 次</span>
+    <span>说清 ${ok} / ${d.log.length} 回合 · 利维坦余 ${d.mHp} 滴 · 你余 ${d.pHp} 枚心血 · 借提示 ${d.hints} 次 · ${d.badge ? '律师徽章未用' : '律师徽章已豁免 1 次'}</span>
    </div>
    ${outcome === '休庭待考' ? '<p class="db-mercy">没说服它，不丢人——庭记录下了你说的每一句。回去把缺口带里的"缺反例"补上，再开庭。</p>' : ''}
    ${rows}
@@ -208,6 +213,16 @@ function dbAction(a, el) {
     d.shownHint = false; d.answer = ''; d.checked = null;
     if (d.mHp <= 0 || d.pHp <= 0 || ++d.i >= d.rounds.length) { d.phase = 'verdict'; renderDebate(); return; }
     d.phase = 'ask';
+    renderDebate();
+    return;
+  }
+  if (a === 'db-badge') {
+    if (!d.badge) return;
+    d.badge = false;
+    d.log.push({ kind: r.kind, ok: false, skipped: true, hits: 0, total: r.keywords.length, hint: false });
+    notify('律师徽章生效——这一回合免答，双方都不掉血。徽章只有一枚。');
+    if (d.i + 1 >= d.rounds.length) { d.i = d.rounds.length; d.phase = 'verdict'; renderDebate(); return; }
+    d.i += 1; d.phase = 'ask'; d.shownHint = false; d.answer = ''; d.checked = null;
     renderDebate();
     return;
   }

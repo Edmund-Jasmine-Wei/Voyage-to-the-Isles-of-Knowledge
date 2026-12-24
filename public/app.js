@@ -177,7 +177,11 @@ document.addEventListener('click',e=>{
   return saveThread(t,{open:[...(t.open||[]),v]}).then(saved=>saved&&renderThreadModal(saved));
  }
  case 'open-prism':return openPrism(d.t);
- case 'open-debate':return navigate('debate/'+d.t);
+ case 'open-debate':{
+  const t=threadById(d.t);
+  if(!dbCanFight(t)){notify('还没有子弹——先把碎片串进线索，你才有弹药上膛。',6000);return openThread(d.t);}
+  return navigate('debate/'+d.t);
+ }
  case 'selftest-start':return selftestStart();
  case 'self-reveal':return selftestReveal();
  case 'self-rate':return selftestRate(d.ok==='1');
