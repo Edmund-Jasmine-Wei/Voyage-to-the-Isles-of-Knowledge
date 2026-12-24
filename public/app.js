@@ -37,7 +37,7 @@ function render(scroll=true){
  if(route[0]!=='debate')debate=null;
  if(route[0]==='study'&&(!practice||practice.c.id!==route[1]))route[0]='course';
  if(route[0]==='debate'&&!threadById(route[1]))route[0]='threads';
- if(route[0]==='game'){const ts=state.threads||[];route=ts.length&&dbCanFight(ts[0])?['debate',ts[0].id]:['threads'];}
+ if(route[0]==='game')route=['lobby'];
  const page=route[0],learning=page==='course'||page==='sea';
  if(learning&&!current())route=[page,selectedCourse()?.id];
  const changed=prior.join('/')!==route.join('/');
@@ -56,7 +56,7 @@ function render(scroll=true){
  main.className='wrap '+(page==='home'?'home':'inner');
  main.innerHTML=bootBanner()+
  (learning&&!c?empty('book','先添加一份学习资料','上传文件或从观澜添加示例课。',btn('import','上传资料','upload')):
- page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='tide'?tideView():page==='plan'?plan():page==='shelf'?shelf():page==='wrong'?workbookView():home());
+ page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='lobby'?lobbyView():page==='tide'?tideView():page==='plan'?plan():page==='shelf'?shelf():page==='wrong'?workbookView():home());
  header();
  if(page==='home')selectBook(selectedCourse(),true);
  if(page==='shelf')turnGallery(ui.sample);

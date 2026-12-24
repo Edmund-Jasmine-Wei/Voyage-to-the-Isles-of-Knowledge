@@ -1,5 +1,5 @@
 'use strict';
-const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭'};
+const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭',lobby:'海难法庭'};
 const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',game:'shipwreck'};
 const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享',game:'利维坦的法庭'};
 const pref=(key,value)=>{
@@ -34,7 +34,7 @@ function rememberCourse(c){
  pref('recent',JSON.stringify(ids));
 }
 function navLink(k){
- const view=route[0]==='study'?(practice?.returnTo?'sea':'course'):route[0], c=selectedCourse();
+ const view=route[0]==='study'?(practice?.returnTo?'sea':'course'):route[0]==='lobby'?'game':route[0], c=selectedCourse();
  const target=(k==='course'||k==='sea')&&c?k+'/'+c.id:k;
  const n=k==='wrong'&&state.courses.reduce((a,c)=>a+stats(c).wrong,0);
  return `<a href="#${target}" ${view===k?'aria-current="page"':''}>${ico(navIcons[k],21)}<span>${sections[k]}</span>${navNotes[k]?`<small>${navNotes[k]}</small>`:''}${n?`<em>${n}</em>`:''}</a>`;

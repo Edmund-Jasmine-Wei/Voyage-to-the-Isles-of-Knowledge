@@ -263,3 +263,33 @@ if (typeof document !== 'undefined') {
     }
   });
 }
+/* 海难法庭 · 入口页：选一条线索开庭。空线索灰着装不上膛。 */
+function lobbyView() {
+  const ts = state.threads || [];
+  const cards = ts.map(t => {
+    const ammo = threadMembers(t).length;
+    const last = (t.debates || [])[0];
+    return `<div class="lb-card${ammo ? '' : ' dry'}">
+     <div class="lb-kraken" aria-hidden="true"><svg viewBox="0 0 120 96" width="84" height="67"><path d="M18 88q-10-18 4-30t2-30" fill="none" stroke="#27405f" stroke-width="7" stroke-linecap="round"/><path d="M102 88q10-18-4-30t-2-30" fill="none" stroke="#27405f" stroke-width="7" stroke-linecap="round"/><ellipse cx="60" cy="52" rx="26" ry="22" fill="#31507a"/><circle cx="60" cy="48" r="7" fill="#0c1625"/><circle cx="60" cy="48" r="3" fill="${ammo ? '#e7c991' : '#41586f'}"/></svg></div>
+     <div class="lb-main"><h3>${h(t.title)}</h3>
+      <p class="dim">${h(t.claim || '还没写下主张——先回线索页补一句，子弹才有针对性。')}</p>
+      <div class="lb-meta"><span class="lb-ammo">弹匣 ×${ammo}</span>${last ? `<span class="lb-last">上次开庭 · ${h(last.outcome)}</span>` : '<span class="lb-last">从未开庭</span>'}</div>
+     </div>
+     ${ammo ? `<button type="button" class="db-fire" data-do="open-debate" data-t="${h(t.id)}">开庭 ▸</button>`
+       : '<span class="lb-dry">无弹药</span>'}
+    </div>`;
+  }).join('');
+  return `<div class="db-court lobby" id="kraken">
+   <header class="db-bar">
+    <a class="db-quit" href="#threads">◀ 回线索页</a>
+    <span class="db-rt">GAME · 01</span>
+    <h1 class="db-title">海难法庭<span class="db-badge">利维坦的法庭</span></h1>
+    <div class="cd-stat"></div>
+   </header>
+   <main class="lb-main-wrap">
+    <p class="lb-intro">你的每一次「串成线索」，都是装进弹匣的一颗子弹。<b>线索越厚，利维坦越难把你问倒。</b>选一条战线，开庭。</p>
+    ${cards || '<div class="lb-none"><p>还没有线索。</p><p class="dim">先去资料里拾取碎片，把它们串成一条线——法庭随时为你亮灯。</p><a class="db-fire" href="#threads">去串线索 ▸</a></div>'}
+    ${ts.length && !ts.some(t => threadMembers(t).length) ? '<p class="lb-hint">所有弹匣都是空的——点开任意一条线索，把碎片串进来才能开庭。</p>' : ''}
+   </main>
+  </div>`;
+}

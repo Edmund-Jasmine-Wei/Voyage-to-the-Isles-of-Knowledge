@@ -189,11 +189,17 @@ function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start=null)
  fragmentDraft=null;fragmentContext={c,s,page};
  pop(s.name,`<div class="between"><span class="chip">${h(types[s.type])}</span><div class="inline">
  ${iconBtn('prev-page','left','上一页',page?'':'disabled')}<strong>${h(pg.label)}</strong>${iconBtn('next-page','right','下一页',page>=s.pages.length-1?'disabled':'')}</div></div>
- <p class="dim fragment-hint">在原文中划选一句重要的话，点下方按钮即可收进知屿。</p>
+ <p class="dim fragment-hint">划选一句，或<b>双击任意一句</b>——立刻收进知屿。</p>
  <article class="original">${text}</article>${q&&idx<0&&(!p||page===p.page)?`<div class="note">摘录<br>${h(q)}</div>`:''}
- <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button></div>`,'wide');
+ <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button></div>
+ <button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}拾为碎片</button>`,'wide');
  $('[data-do="prev-page"]').onclick=()=>showSource(c,p,s,page-1);
  $('[data-do="next-page"]').onclick=()=>showSource(c,p,s,page+1);
+ $('.original')?.addEventListener('dblclick',()=>{
+  const draft=selectionInOriginal();
+  if(draft){fragmentDraft=draft;captureFragment();}
+  else notify('先点一下句子里任意处，再双击即可拾取。');
+ });
  modal.querySelector('mark')?.scrollIntoView({block:'center'});
 }
 // Keep the selected passage even when the pointer moves to the action button: selectionchange

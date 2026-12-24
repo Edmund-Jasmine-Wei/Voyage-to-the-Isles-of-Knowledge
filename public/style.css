@@ -153,3 +153,6 @@ dialog.wide{width:min(820px,94vw)}dialog.compact{width:min(440px,94vw)}
  .icon:after{content:"";position:absolute;inset:-5px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* 原文阅读：显著拾取按钮 */
+.capture-cta{width:100%;margin-top:12px;min-height:48px;font-size:15.5px;letter-spacing:.06em;box-shadow:0 4px 14px #14586733}
