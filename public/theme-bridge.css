@@ -1,0 +1,341 @@
+/* 墨海书院 · 青灯课历 / 朱卷勘误
+   Full-bleed themed pages that live inside the 知屿行海 shell. */
+body:has(#qingdeng) #header,
+body:has(#qingdeng) #foot,
+body:has(#zhujuan) #header,
+body:has(#zhujuan) #foot {
+  display: none !important;
+}
+
+body:has(#qingdeng) #app,
+body:has(#zhujuan) #app {
+  margin-left: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+  min-height: 100vh;
+}
+
+body:has(#qingdeng) #app > *,
+body:has(#zhujuan) #app > * {
+  max-width: none !important;
+  margin-inline: 0 !important;
+}
+
+/* 青灯课历 */
+#qingdeng .task-check__ring {
+  flex: none;
+}
+
+#qingdeng .task-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 12.5px;
+  line-height: 1;
+  letter-spacing: .04em;
+}
+
+#qingdeng .qd-empty {
+  margin: 0;
+  padding: 28px 0 22px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.9;
+  list-style: none;
+}
+
+#qingdeng .qd-empty .task__go {
+  margin-left: 3px;
+}
+
+#qingdeng .qd-band-empty {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 28px;
+  border: 1px dashed var(--line-gold);
+  color: var(--cream-soft);
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+#qingdeng #today-heading:focus {
+  outline: none;
+}
+
+#qingdeng #today-heading:focus-visible {
+  outline: 2px solid var(--gold-light);
+  outline-offset: 6px;
+}
+
+/* The production chart class is used by the accessibility regression; keep it
+   while letting the bamboo chart keep its own surface and rhythm. */
+#qingdeng .bamboo-chart.bars {
+  min-height: 0;
+  max-height: none;
+  margin-bottom: 0;
+  background: none;
+}
+
+/* 朱卷勘误 · 校记：沿用工作簿的判题引擎，把它放回一张朱卷里。 */
+#zhujuan .zj-study-work {
+  min-width: 0;
+}
+
+#zhujuan .course-tab {
+  flex: 0 0 auto;
+}
+
+#zhujuan #wb {
+  --teal: var(--ink);
+  --blue: var(--cinnabar-deep);
+  --accent: var(--cinnabar-deep);
+  --surface: var(--paper-bright);
+  --soft: rgba(163, 44, 29, .08);
+  --hover: rgba(163, 44, 29, .055);
+  --text: var(--ink-2);
+  --sea: rgba(163, 44, 29, .10);
+  --wb-tint: rgba(163, 44, 29, .075);
+  --wb-selected: rgba(163, 44, 29, .13);
+  --wb-coral: rgba(163, 44, 29, .11);
+  --danger: var(--cinnabar-deep);
+  display: block;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  overflow: visible;
+  isolation: auto;
+}
+
+#zhujuan #wb > .wb-register {
+  display: none !important;
+}
+
+#zhujuan #wb .wb-open {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 10px;
+  color: var(--ink);
+  font-family: var(--serif);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+#zhujuan #wb-bar {
+  min-height: 0;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line-red);
+  background: transparent;
+  color: var(--muted);
+}
+
+#zhujuan #wb .wb-paper {
+  width: min(100%, 895px);
+  margin: 0 auto;
+  padding: 0;
+}
+
+#zhujuan #wb .wb-art {
+  display: none;
+}
+
+#zhujuan #wb .wb-intro b {
+  color: var(--cinnabar-deep);
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: .05em;
+}
+
+#zhujuan #wb .wb-stem {
+  color: var(--ink);
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: .02em;
+}
+
+#zhujuan #wb .btn.primary {
+  background: var(--cinnabar);
+  border-color: var(--cinnabar-deep);
+  color: var(--cream);
+}
+
+#zhujuan #wb .btn.primary:hover:not(:disabled) {
+  background: var(--cinnabar-deep);
+  color: var(--cream);
+}
+
+#zhujuan #wb .btn.white,
+#zhujuan #wb .btn.soft {
+  background: var(--paper-light);
+  border-color: var(--line-strong);
+  color: var(--ink);
+}
+
+#zhujuan #wb .option {
+  border-radius: 0;
+  border-color: var(--line-strong);
+  background: rgba(255, 252, 240, .5);
+  color: var(--ink);
+}
+
+#zhujuan #wb .option:is(.selected, .good) {
+  background: var(--wb-selected);
+  border-color: var(--cinnabar-deep);
+  color: var(--ink);
+}
+
+#zhujuan #wb .option.bad {
+  background: var(--wb-coral);
+  border-color: var(--cinnabar);
+  color: var(--cinnabar-deep);
+}
+
+#zhujuan #wb .option .q-letter {
+  border-radius: 0;
+  background: var(--paper-deep);
+  color: var(--ink);
+}
+
+#zhujuan #wb .option:is(.good, .selected) .q-letter {
+  background: var(--ink);
+  color: var(--cream);
+}
+
+#zhujuan #wb .option.bad .q-letter {
+  background: var(--cinnabar);
+  color: var(--cream);
+}
+
+#zhujuan #wb .wb-feedback,
+#zhujuan #wb .q-answer {
+  border-left-color: var(--ink);
+  background: var(--wb-tint);
+}
+
+#zhujuan #wb .wb-feedback.incorrect {
+  border-left-color: var(--cinnabar);
+  background: var(--wb-coral);
+}
+
+#zhujuan #wb .wb-feedback strong {
+  color: var(--ink);
+}
+
+#zhujuan #wb .wb-feedback.incorrect strong {
+  color: var(--cinnabar-deep);
+}
+
+#zhujuan #wb .wb-drawer {
+  background: var(--paper-light);
+  color: var(--ink);
+  border-left: 1px solid var(--line-strong);
+}
+
+#zhujuan #wb .wb-drawer .wb-register {
+  background: var(--paper-bright);
+}
+
+/* 潮信邮局 · 收信台（#inbox）与编目室（#catalog） */
+/* shell.css 在窄屏会隐藏 .file-row 的直接 span；这里的序号仍是移动端网格的第一列。 */
+#tidepost .file-row > .file-row__no {
+  display: block;
+}
+
+#tidepost .zp-ledger-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 15px 0 6px;
+}
+
+#tidepost .zp-ledger-tools .search {
+  flex: 1 1 240px;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+}
+
+#tidepost .zp-ledger-tools select {
+  min-height: 44px;
+  max-width: 240px;
+  padding: 9px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  background: rgba(250, 246, 232, .72);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.4;
+}
+
+#tidepost .zp-ledger-tools select:focus-visible {
+  outline: 2px solid var(--seal);
+  outline-offset: 3px;
+}
+
+#tidepost .ledger__list {
+  max-height: min(66vh, 720px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 4px;
+  scrollbar-width: thin;
+}
+
+#tidepost .zp-empty {
+  margin: 16px 0;
+  padding: 26px 18px;
+  border: 1px dashed var(--line-2);
+  background: rgba(250, 246, 232, .36);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.8;
+  text-align: center;
+}
+
+#tidepost .zp-empty .btn {
+  margin-top: 14px;
+}
+
+#tidepost .zp-more {
+  margin: 18px 0 0;
+}
+
+#tidepost .zp-more .text-link {
+  font-size: 13px;
+}
+
+#tidepost .zp-full-link {
+  font-size: 13px;
+}
+
+#tidepost .zp-course-hint {
+  max-width: 24em;
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  line-height: 1.7;
+}
+
+@media (max-width: 680px) {
+  #tidepost .zp-ledger-tools {
+    align-items: stretch;
+  }
+
+  #tidepost .zp-ledger-tools .search {
+    flex-basis: 100%;
+  }
+
+  #tidepost .zp-ledger-tools select {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  #tidepost .ledger__list {
+    max-height: 55vh;
+  }
+}

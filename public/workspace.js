@@ -1,5 +1,5 @@
 'use strict';
-const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭',lobby:'海难法庭'};
+const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',pack:'拆信',inbox:'我的资料',catalog:'知屿',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭',lobby:'海难法庭'};
 const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',game:'shipwreck'};
 const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享',game:'利维坦的法庭'};
 const pref=(key,value)=>{
