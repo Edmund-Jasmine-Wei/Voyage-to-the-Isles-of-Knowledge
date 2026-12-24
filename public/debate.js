@@ -263,33 +263,75 @@ if (typeof document !== 'undefined') {
     }
   });
 }
-/* 海难法庭 · 入口页：选一条线索开庭。空线索灰着装不上膛。 */
+/* 海难法庭 · 入口页：满幅夜海 + 浮出的利维坦 + 卷宗牌，对齐样稿 35 的场面。 */
+function lbDefs() {
+  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+   <linearGradient id="leviG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16283f"/><stop offset="1" stop-color="#0a1424"/></linearGradient>
+   <radialGradient id="eyeG" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#eef8ff"/><stop offset=".55" stop-color="#c8e4ff"/><stop offset="1" stop-color="#c8e4ff" stop-opacity="0"/></radialGradient>
+   <symbol id="lb-levi" viewBox="0 0 56 46">
+    <path d="M6 44 C2 36 5 26 13 24 C10 17 15 10 22 11 C20 5 27 2 32 6 C38 3 45 8 43 15 C50 17 52 27 47 33 C52 37 52 41 50 44 Z" fill="url(#leviG)" stroke="#3d5570" stroke-width="1"/>
+    <path d="M10 30 C4 27 3 19 8 16 C11.5 14 14.5 16.5 13.5 19.5 C12.6 22 9 21.6 9.6 19" fill="none" stroke="#16283f" stroke-width="3.4" stroke-linecap="round"/>
+    <path d="M46 28 C52 26 54 19 49 15.5 C46 13.5 43 15.5 44 18.3 C44.8 20.6 48 20.4 47.4 18" fill="none" stroke="#16283f" stroke-width="3.4" stroke-linecap="round"/>
+    <ellipse cx="28" cy="27" rx="10.5" ry="6.4" fill="#0b1728" stroke="#5f7fa3" stroke-width="1.2"/>
+    <circle cx="28" cy="27" r="6.5" fill="url(#eyeG)" class="lb-eye"/><circle cx="28" cy="27" r="4.1" fill="#c8e4ff"/>
+    <rect x="27.1" y="22.6" width="1.9" height="8.8" rx=".95" fill="#061020"/>
+    <circle cx="26.2" cy="25.4" r="1" fill="#eef8ff" opacity=".9"/>
+    <circle cx="17" cy="38" r=".8" fill="#7fd3ff" opacity=".55"/><circle cx="38" cy="39" r=".9" fill="#7fd3ff" opacity=".5"/><circle cx="24" cy="16" r=".7" fill="#7fd3ff" opacity=".45"/>
+   </symbol>
+   <symbol id="lb-boat" viewBox="0 0 90 82">
+    <path d="M44 6 L44 45 L20 45 Q31 26 44 6 Z" fill="#060e1c" stroke="#c8e4ff" stroke-opacity=".26"/>
+    <path d="M48 14 L48 45 L70 45 Q58 31 48 14 Z" fill="#060e1c" stroke="#c8e4ff" stroke-opacity=".2"/>
+    <path d="M14 47 L76 47 L64 58 Q45 63 26 58 Z" fill="#060e1c" stroke="#c8e4ff" stroke-opacity=".24"/>
+   </symbol>
+   <symbol id="lb-moon" viewBox="0 0 60 60">
+    <circle cx="30" cy="30" r="24" fill="#bcdcf5" opacity=".07"/>
+    <circle cx="30" cy="30" r="16" fill="#16283f" stroke="#a6bdda" stroke-opacity=".62"/>
+    <path d="M30 14 A16 16 0 0 1 30 46 A12.5 16 0 0 0 30 14 Z" fill="#cfe6ff" opacity=".22"/>
+    <circle cx="24" cy="25" r="3" fill="#101f34"/><circle cx="35" cy="34" r="2" fill="#101f34"/>
+   </symbol>
+  </defs></svg>`;
+}
 function lobbyView() {
   const ts = state.threads || [];
-  const cards = ts.map(t => {
+  const armed = ts.filter(t => threadMembers(t).length).length;
+  const cards = ts.map((t, i) => {
     const ammo = threadMembers(t).length;
     const last = (t.debates || [])[0];
-    return `<div class="lb-card${ammo ? '' : ' dry'}">
-     <div class="lb-kraken" aria-hidden="true"><svg viewBox="0 0 120 96" width="84" height="67"><path d="M18 88q-10-18 4-30t2-30" fill="none" stroke="#27405f" stroke-width="7" stroke-linecap="round"/><path d="M102 88q10-18-4-30t-2-30" fill="none" stroke="#27405f" stroke-width="7" stroke-linecap="round"/><ellipse cx="60" cy="52" rx="26" ry="22" fill="#31507a"/><circle cx="60" cy="48" r="7" fill="#0c1625"/><circle cx="60" cy="48" r="3" fill="${ammo ? '#e7c991' : '#41586f'}"/></svg></div>
-     <div class="lb-main"><h3>${h(t.title)}</h3>
-      <p class="dim">${h(t.claim || '还没写下主张——先回线索页补一句，子弹才有针对性。')}</p>
-      <div class="lb-meta"><span class="lb-ammo">弹匣 ×${ammo}</span>${last ? `<span class="lb-last">上次开庭 · ${h(last.outcome)}</span>` : '<span class="lb-last">从未开庭</span>'}</div>
+    return `<div class="lb-file${ammo ? '' : ' dry'}">
+     <span class="lb-no">卷宗 ${String(i + 1).padStart(2, '0')}</span>
+     <div class="lb-body">
+      <h3>${h(t.title)}</h3>
+      <p class="lb-claim">${h(t.claim || '还没写下主张——先回线索页补一句，子弹才有针对性。')}</p>
+      <div class="lb-gauge" aria-label="弹匣 ${ammo} 发">${Array.from({ length: Math.min(ammo, 8) }, () => '<i></i>').join('') || '<i class="empty"></i>'}<span>弹匣 ×${ammo}</span></div>
      </div>
-     ${ammo ? `<button type="button" class="db-fire" data-do="open-debate" data-t="${h(t.id)}">开庭 ▸</button>`
-       : '<span class="lb-dry">无弹药</span>'}
+     <div class="lb-side">
+      ${last ? `<span class="lb-stamp ${last.outcome === '休庭待考' ? 'lose' : ''}">${h(last.outcome)}</span>` : '<span class="lb-untried">从未开庭</span>'}
+      ${ammo ? `<button type="button" class="lb-open" data-do="open-debate" data-t="${h(t.id)}">开庭 ▸</button>` : '<span class="lb-dry">无弹药</span>'}
+     </div>
     </div>`;
   }).join('');
   return `<div class="db-court lobby" id="kraken">
+   ${lbDefs()}
+   <div class="lb-scene" aria-hidden="true">
+    <svg class="lb-moon" viewBox="0 0 60 60" width="120" height="120"><use href="#lb-moon"/></svg>
+    <div class="lb-shaft"></div>
+    <svg class="lb-levi" viewBox="0 0 56 46"><use href="#lb-levi"/></svg>
+    <svg class="lb-boat" viewBox="0 0 90 82" width="64" height="58"><use href="#lb-boat"/></svg>
+    <div class="lb-waves"><i></i><i></i><i></i></div>
+   </div>
    <header class="db-bar">
     <a class="db-quit" href="#threads">◀ 回线索页</a>
-    <span class="db-rt">GAME · 01</span>
+    <span class="db-rt">GAME · 01 · ADMIRALTY COURT</span>
     <h1 class="db-title">海难法庭<span class="db-badge">利维坦的法庭</span></h1>
-    <div class="cd-stat"></div>
    </header>
    <main class="lb-main-wrap">
-    <p class="lb-intro">你的每一次「串成线索」，都是装进弹匣的一颗子弹。<b>线索越厚，利维坦越难把你问倒。</b>选一条战线，开庭。</p>
-    ${cards || '<div class="lb-none"><p>还没有线索。</p><p class="dim">先去资料里拾取碎片，把它们串成一条线——法庭随时为你亮灯。</p><a class="db-fire" href="#threads">去串线索 ▸</a></div>'}
-    ${ts.length && !ts.some(t => threadMembers(t).length) ? '<p class="lb-hint">所有弹匣都是空的——点开任意一条线索，把碎片串进来才能开庭。</p>' : ''}
+    <div class="lb-hero">
+     <h2>沉船之上，<em>只剩你的嘴替你辩护。</em></h2>
+     <p>你的每一次「串成线索」，都是装进弹匣的一颗子弹。<b>线索越厚，利维坦越难把你问倒。</b></p>
+     <span class="lb-count">在册战线 ${ts.length} 条 · 有弹药 ${armed} 条</span>
+    </div>
+    ${cards || `<div class="lb-none"><p>港口空着——还没有线索。</p><p class="dim">先去资料里拾取碎片，把它们串成一条线，法庭随时为你亮灯。</p><a class="lb-open" href="#threads">去串线索 ▸</a></div>`}
+    ${ts.length && !armed ? '<p class="lb-hint">所有弹匣都是空的——点开任意一条卷宗，把碎片串进来才能开庭。</p>' : ''}
    </main>
   </div>`;
 }
