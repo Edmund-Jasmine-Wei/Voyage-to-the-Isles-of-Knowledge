@@ -127,7 +127,7 @@ class JobExecutionTest {
     void mapCallsEachChunkOnceThenCacheHits() throws Exception {
         List<String> calls = new ArrayList<>();
         Generator generator = new Generator(store, standardProvider(calls, null));
-        Map<String, Object> state = generator.createJob("c1", false);
+        Map<String, Object> state = generator.createJob("c1");
         waitDone((String) state.get("id"), 15);
         state = generator.jobState((String) state.get("id"));
         assertEquals("done", state.get("status"), state.toString());
@@ -141,7 +141,7 @@ class JobExecutionTest {
 
         List<String> callsTwo = new ArrayList<>(calls);
         Generator second = new Generator(store, standardProvider(callsTwo, null));
-        Map<String, Object> state2 = second.createJob("c1", false);
+        Map<String, Object> state2 = second.createJob("c1");
         waitDone((String) state2.get("id"), 15);
         state2 = second.jobState((String) state2.get("id"));
         assertEquals("done", state2.get("status"));
@@ -152,7 +152,7 @@ class JobExecutionTest {
         // new model -> cache miss -> regenerated, old AI content kept as a version
         List<String> callsThree = new ArrayList<>(calls);
         Generator third = new Generator(store, standardProvider(callsThree, null), "other-model", true);
-        Map<String, Object> state3 = third.createJob("c1", true);
+        Map<String, Object> state3 = third.createJob("c1");
         waitDone((String) state3.get("id"), 15);
         assertEquals(calls.size() * 2, callsThree.size());
         assertEquals(true, third.jobState((String) state3.get("id")).get("hasPreviousVersion"));
@@ -171,7 +171,7 @@ class JobExecutionTest {
             return data;
         };
         Generator generator = new Generator(store, standardProvider(calls, override));
-        Map<String, Object> state = generator.createJob("c1", false);
+        Map<String, Object> state = generator.createJob("c1");
         waitDone((String) state.get("id"), 15);
         state = generator.jobState((String) state.get("id"));
         assertEquals("done", state.get("status"));
@@ -202,7 +202,7 @@ class JobExecutionTest {
             return data;
         };
         Generator generator = new Generator(store, standardProvider(calls, override));
-        Map<String, Object> state = generator.createJob("c1", false);
+        Map<String, Object> state = generator.createJob("c1");
         waitDone((String) state.get("id"), 15);
         state = generator.jobState((String) state.get("id"));
         assertEquals("done", state.get("status"));
@@ -234,11 +234,33 @@ class JobExecutionTest {
             throw fatal;
         };
         Generator generator = new Generator(store, provider);
-        Map<String, Object> state = generator.createJob("c1", false);
+        Map<String, Object> state = generator.createJob("c1");
         Map<String, Object> job = waitDone((String) state.get("id"), 15);
         assertEquals("failed", job.get("status"));
         assertEquals("模型账户余额不足。", job.get("error"));
         assertEquals(1, calls.size());
+    }
+
+    @Test
+    void interruptedJobParksAsPausedWhenNoModelConfigured() throws Exception {
+        List<String> calls = new ArrayList<>();
+        Generator first = new Generator(store, standardProvider(calls, null));
+        Map<String, Object> job = store.createJob("c1", "custom");
+        store.addStep((String) job.get("id"), "summarize:chunk", "summarize", 0L, "");
+        store.updateJob((String) job.get("id"), map("status", "running"));
+        // restart without a model: the job must never stay "running"
+        Generator offline = new Generator(store, standardProvider(calls, null), "custom", false);
+        assertEquals(List.of(), offline.resume());
+        Map<String, Object> parked = store.getJob((String) job.get("id"));
+        assertEquals("paused", parked.get("status"));
+        assertTrue(String.valueOf(parked.get("error")).contains("未接入模型"));
+        Map<String, Object> state = offline.jobState((String) job.get("id"));
+        assertEquals("paused", state.get("status"));
+        // configuring a model and restarting revives it
+        Generator back = new Generator(store, standardProvider(calls, null), "custom", true);
+        assertEquals(List.of(job.get("id")), back.resume());
+        String after = String.valueOf(store.getJob((String) job.get("id")).get("status"));
+        assertTrue(List.of("pending", "running", "done").contains(after), after);
     }
 
     @Test
@@ -293,7 +315,7 @@ class JobExecutionTest {
             return inner.complete(system, prompt);
         };
         Generator generator = new Generator(store, provider);
-        Map<String, Object> state = generator.createJob("c1", false);
+        Map<String, Object> state = generator.createJob("c1");
         assertTrue(reached.await(5, TimeUnit.SECONDS), "provider was never called twice");
         Map<String, Object> running = generator.jobState((String) state.get("id"));
         assertEquals("running", running.get("status"));

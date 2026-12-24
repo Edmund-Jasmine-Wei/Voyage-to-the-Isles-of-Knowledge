@@ -214,7 +214,7 @@ class CrossImplementationParityTest {
         // second click on the finished course: pure cache, zero calls
         List<String> calls2 = new ArrayList<>();
         Generator second = new Generator(store, longProvider(calls2));
-        Map<String, Object> state = second.createJob("c-int", true);
+        Map<String, Object> state = second.createJob("c-int");
         deadline = System.currentTimeMillis() + 15000;
         while (System.currentTimeMillis() < deadline) {
             state = second.jobState((String) state.get("id"));

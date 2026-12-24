@@ -96,6 +96,30 @@ class StoreTest {
                 "sourceId", "s9", "page", 0, "priority", 3);
     }
 
+    @Test
+    void snapshotIsRestorableAndPruned() throws Exception {
+        Store s = makeStore();
+        s.createCourse(m("id", "c-snap", "name", "快照课"));
+        Path first = s.snapshot(2);
+        assertNotNull(first);
+        assertTrue(Files.exists(first));
+        // the snapshot is a complete, readable database on its own
+        Store reopened = new Store(first);
+        assertEquals("快照课", ((Map<?, ?>) reopened.courseWorkspace("c-snap")).get("name"));
+        // retention keeps only the newest N
+        for (int i = 0; i < 3; i++) {
+            Thread.sleep(20);
+            assertNotNull(s.snapshot(2));
+        }
+        try (var files = Files.list(first.getParent())) {
+            assertTrue(files.filter(f -> f.getFileName().toString().startsWith("zhiyu-")).count() <= 2);
+        }
+        // checkpoint leaves no WAL backlog behind for naive file copies
+        s.close();
+        Path wal = s.getPath().resolveSibling("zhiyu.db3-wal");
+        assertTrue(!Files.exists(wal) || Files.size(wal) == 0, "wal not folded back");
+    }
+
     // ----------------------------------------------------------------- Schema
 
     @Test
@@ -434,5 +458,40 @@ class StoreTest {
         points = (List<Map<String, Object>>) restored.get("points");
         assertEquals(List.of("甲概念", "基础"), points.stream().map(p -> p.get("title")).toList());
         assertEquals(list(points.get(1).get("id")), points.get(0).get("prerequisites"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void legacyDatabaseGainsClaimColumnsWithoutDataLoss() throws Exception {
+        Path dir = Files.createTempDirectory("zhiyu-legacy-threads");
+        Path db = dir.resolve("zhiyu.db3");
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + db); Statement st = conn.createStatement()) {
+            st.execute("CREATE TABLE threads (id TEXT PRIMARY KEY, title TEXT NOT NULL, "
+                    + "note TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL DEFAULT 0, "
+                    + "updated INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0)");
+            st.execute("CREATE TABLE thread_fragments (thread_id TEXT NOT NULL, fragment_id TEXT NOT NULL, "
+                    + "position INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (thread_id, fragment_id))");
+            st.execute("INSERT INTO threads(id,title,created,updated,position) VALUES('t1','旧线索',1,1,0)");
+            st.execute("INSERT INTO thread_fragments(thread_id,fragment_id,position) VALUES('t1','f1',0)");
+        }
+        Store store = new Store(db);
+        Map<String, Object> workspace = store.workspace();
+        List<Map<String, Object>> threads = (List<Map<String, Object>>) workspace.get("threads");
+        assertEquals(1, threads.size());
+        assertEquals("旧线索", threads.get(0).get("title"));
+        assertEquals("", threads.get(0).get("claim"));
+        assertEquals(List.of(), threads.get(0).get("open"));
+        assertEquals(List.of("f1"), threads.get(0).get("fragmentIds"));
+        List<Map<String, Object>> members = (List<Map<String, Object>>) threads.get(0).get("members");
+        assertEquals("", members.get(0).get("role"));
+        assertEquals("", members.get(0).get("why"));
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + db);
+             ResultSet rs = conn.createStatement().executeQuery("PRAGMA table_info(threads)")) {
+            boolean hasClaim = false;
+            while (rs.next()) {
+                hasClaim |= "claim".equals(rs.getString("name"));
+            }
+            assertTrue(hasClaim, "启动后 threads 应已补上 claim 列");
+        }
     }
 }

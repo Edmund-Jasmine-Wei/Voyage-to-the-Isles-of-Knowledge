@@ -105,7 +105,7 @@ class ConfigureCliTest {
         reader.secrets.add("   ");
         ConfigureCli.Invalid error = assertThrows(ConfigureCli.Invalid.class,
                 () -> ConfigureCli.run(reader, new PrintStream(new ByteArrayOutputStream())));
-        assertEquals("外部模型需要 API 密钥。无需模型时，请直接运行「启动知屿」。", error.getMessage());
+        assertEquals("外部模型需要 API 密钥。无需模型时，请直接运行「启动知屿行海」。", error.getMessage());
     }
 
     @Test
@@ -129,7 +129,7 @@ class ConfigureCliTest {
 
     @Test
     void batchFilesAreUtf8CrlfWithChineseGuidanceAndJavaLaunchers() throws Exception {
-        for (String name : List.of("启动知屿.cmd", "接入模型.cmd")) {
+        for (String name : List.of("启动知屿行海.cmd", "接入模型.cmd")) {
             Path path = Path.of("..", name);
             if (!Files.exists(path)) {
                 path = Path.of(name);

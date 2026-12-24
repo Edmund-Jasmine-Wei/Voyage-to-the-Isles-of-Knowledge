@@ -60,8 +60,14 @@ class RoutesTest {
         assertEquals(200, ok.status());
         assertEquals("OK", ok.body());
         assertEquals(GuardFilter.CSP, ok.conn().getHeaderField("Content-Security-Policy"));
-        assertEquals("no-store", ok.conn().getHeaderField("Cache-Control"));
+        assertEquals("no-cache", ok.conn().getHeaderField("Cache-Control"));
         assertEquals("nosniff", ok.conn().getHeaderField("X-Content-Type-Options"));
+        String etag = ok.conn().getHeaderField("ETag");
+        assertNotNull(etag);
+        Resp revalidated = request("GET", "/", "If-None-Match", etag);
+        assertEquals(304, revalidated.status());
+        assertEquals("", revalidated.body());
+        assertEquals("no-store", request("GET", "/api/status").conn().getHeaderField("Cache-Control"));
 
         Resp head = request("HEAD", "/");
         assertEquals(200, head.status());
