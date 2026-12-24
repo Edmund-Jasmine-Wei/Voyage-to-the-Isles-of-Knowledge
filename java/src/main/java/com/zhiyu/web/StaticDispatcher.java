@@ -27,7 +27,37 @@ public class StaticDispatcher {
     private final Path root;
 
     public StaticDispatcher(@Value("${zhiyu.public:public}") String folder) {
-        this.root = Paths.get(folder).toAbsolutePath().normalize();
+        this.root = resolvePublic(folder);
+    }
+
+    public Path rootPath() {
+        return root;
+    }
+
+    /**
+     * The launcher scripts pushd into the project, but a bare `java -jar` from
+     * elsewhere would otherwise 404 everything. Fall back to the jar's own
+     * directory (and its parent) before giving up on the plain relative path.
+     */
+    static Path resolvePublic(String folder) {
+        Path plain = Paths.get(folder).toAbsolutePath().normalize();
+        if (Files.isDirectory(plain)) {
+            return plain;
+        }
+        try {
+            Path jar = Paths.get(StaticDispatcher.class.getProtectionDomain()
+                    .getCodeSource().getLocation().toURI());
+            // jar dir, project dir (java/), repo root; or classes dir chain when
+            // running via spring-boot:run (target/classes -> java -> repo root).
+            for (Path base : new Path[]{jar.getParent(), jar.getParent().getParent(),
+                    jar.getParent().getParent().getParent()}) {
+                if (base != null && Files.isDirectory(base.resolve(folder))) {
+                    return base.resolve(folder).toAbsolutePath().normalize();
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return plain;
     }
 
     @RequestMapping(value = "/**", method = {
@@ -95,6 +125,17 @@ public class StaticDispatcher {
             GuardFilter.writeJson(request, response, 404, "找不到文件。");
             return;
         }
+        // Conditional GET: strong ETag over the bytes + file mtime.
+        String etag = etag(content);
+        response.setHeader("ETag", etag);
+        try {
+            response.setDateHeader("Last-Modified", Files.getLastModifiedTime(file).toMillis());
+        } catch (IOException ignored) {
+        }
+        if (etag.equals(request.getHeader("If-None-Match"))) {
+            response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
+            return;
+        }
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         int dot = name.lastIndexOf('.');
         String kind = dot >= 0 ? MIME.getOrDefault(name.substring(dot + 1), "application/octet-stream")
@@ -104,6 +145,20 @@ public class StaticDispatcher {
         response.setHeader("Content-Length", String.valueOf(content.length));
         if (body) {
             response.getOutputStream().write(content);
+        }
+    }
+
+    private static String etag(byte[] content) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(content);
+            StringBuilder hex = new StringBuilder("\"");
+            for (int i = 0; i < 8; i++) {
+                hex.append(Character.forDigit((digest[i] >> 4) & 0xF, 16))
+                        .append(Character.forDigit(digest[i] & 0xF, 16));
+            }
+            return hex.append('"').toString();
+        } catch (java.security.NoSuchAlgorithmException e) {
+            return "\"" + Integer.toHexString(java.util.Arrays.hashCode(content)) + "\"";
         }
     }
 

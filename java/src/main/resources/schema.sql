@@ -165,3 +165,52 @@ CREATE TABLE IF NOT EXISTS cache_entries (
   result_json TEXT NOT NULL,
   created INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS fragments (
+  id TEXT PRIMARY KEY,
+  course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  source_id TEXT NOT NULL,
+  page INTEGER NOT NULL DEFAULT 0,
+  quote TEXT NOT NULL,
+  start_offset INTEGER NOT NULL DEFAULT 0,
+  end_offset INTEGER NOT NULL DEFAULT 0,
+  note TEXT NOT NULL DEFAULT '',
+  tags_json TEXT NOT NULL DEFAULT '[]',
+  self_ok INTEGER NOT NULL DEFAULT 0,
+  self_next INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0,
+  FOREIGN KEY (course_id, source_id) REFERENCES sources(course_id, id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_fragments_course ON fragments(course_id, position);
+CREATE INDEX IF NOT EXISTS idx_fragments_source ON fragments(course_id, source_id);
+
+CREATE TABLE IF NOT EXISTS threads (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT '',
+  claim TEXT NOT NULL DEFAULT '',
+  open_json TEXT NOT NULL DEFAULT '[]',
+  created INTEGER NOT NULL DEFAULT 0,
+  updated INTEGER NOT NULL DEFAULT 0,
+  position INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS thread_fragments (
+  thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+  fragment_id TEXT NOT NULL REFERENCES fragments(id) ON DELETE CASCADE,
+  role TEXT NOT NULL DEFAULT '',
+  why TEXT NOT NULL DEFAULT '',
+  position INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (thread_id, fragment_id)
+);
+CREATE INDEX IF NOT EXISTS idx_thread_fragments_fragment ON thread_fragments(fragment_id);
+
+CREATE TABLE IF NOT EXISTS debates (
+  id TEXT PRIMARY KEY,
+  thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+  created INTEGER NOT NULL DEFAULT 0,
+  rounds_json TEXT NOT NULL DEFAULT '[]',
+  outcome TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_debates_thread ON debates(thread_id, created DESC);

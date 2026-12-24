@@ -111,6 +111,38 @@ public class Store {
         }
     }
 
+    /**
+     * Multi-statement reads run inside one deferred transaction so a background
+     * writer cannot interleave changes between the SELECTs (WAL snapshot).
+     */
+    private <T> T readTx(Query<T> query) {
+        try (Connection conn = connect()) {
+            conn.setAutoCommit(false);
+            try {
+                T out = query.run(conn);
+                conn.commit();
+                return out;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException ignored) {
+                }
+                throw e instanceof Problem p ? p : new Problem(e.getMessage(), 500);
+            }
+        } catch (SQLException e) {
+            throw new Problem("本机服务处理失败，请稍后重试。", 500);
+        }
+    }
+
+    private static String metaValue(Connection conn, String key, String def) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT value FROM meta WHERE key=?")) {
+            ps.setString(1, key);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : def;
+            }
+        }
+    }
+
     private void init() {
         lock.lock();
         try (Connection conn = connect(); Statement st = conn.createStatement()) {
@@ -121,6 +153,13 @@ public class Store {
                     st.execute(statement);
                 }
             }
+            // 存量库补列：schema.sql 只负责建表，新增字段在这里幂等补齐。
+            ensureColumn(conn, "threads", "claim", "ALTER TABLE threads ADD COLUMN claim TEXT NOT NULL DEFAULT ''");
+            ensureColumn(conn, "threads", "open_json", "ALTER TABLE threads ADD COLUMN open_json TEXT NOT NULL DEFAULT '[]'");
+            ensureColumn(conn, "thread_fragments", "role", "ALTER TABLE thread_fragments ADD COLUMN role TEXT NOT NULL DEFAULT ''");
+            ensureColumn(conn, "thread_fragments", "why", "ALTER TABLE thread_fragments ADD COLUMN why TEXT NOT NULL DEFAULT ''");
+            ensureColumn(conn, "fragments", "self_ok", "ALTER TABLE fragments ADD COLUMN self_ok INTEGER NOT NULL DEFAULT 0");
+            ensureColumn(conn, "fragments", "self_next", "ALTER TABLE fragments ADD COLUMN self_next INTEGER NOT NULL DEFAULT 0");
         } catch (SQLException | IOException e) {
             throw new Problem("数据库初始化失败。", 500);
         } finally {
@@ -134,6 +173,42 @@ public class Store {
                 throw new IOException("schema.sql missing");
             }
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+
+    /** 幂等加列：列已存在或旧库无法升级时都不阻断启动，页面按缺字段回退渲染。 */
+    private static void ensureColumn(Connection conn, String table, String column, String ddl) {
+        try (Statement st = conn.createStatement()) {
+            boolean has = false;
+            try (ResultSet rs = st.executeQuery("PRAGMA table_info(" + table + ")")) {
+                while (rs.next()) {
+                    has |= column.equalsIgnoreCase(rs.getString("name"));
+                }
+            }
+            if (!has) {
+                st.execute(ddl);
+            }
+        } catch (SQLException ignored) {
+        }
+    }
+
+    /** 读列失败按默认值回退，兼容迁移未完成前的旧库。 */
+    private static String text(ResultSet rs, String column, String def) throws SQLException {
+        try {
+            String value = rs.getString(column);
+            return value == null ? def : value;
+        } catch (SQLException e) {
+            return def;
+        }
+    }
+
+    /** 读数值列失败按默认值回退，兼容迁移未完成前的旧库。 */
+    private static long number(ResultSet rs, String column, long def) throws SQLException {
+        try {
+            long value = rs.getLong(column);
+            return rs.wasNull() ? def : value;
+        } catch (SQLException e) {
+            return def;
         }
     }
 
@@ -211,7 +286,7 @@ public class Store {
 
 
     public Map<String, Object> workspace() {
-        return read(conn -> {
+        return readTx(conn -> {
             List<Map<String, Object>> courses = new ArrayList<>();
             try (Statement st = conn.createStatement();
                  ResultSet rs = st.executeQuery("SELECT * FROM courses ORDER BY position, rowid")) {
@@ -221,15 +296,23 @@ public class Store {
             }
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("version", 2);
-            out.put("name", getName());
-            out.put("initialized", isInitialized());
+            out.put("name", metaValue(conn, "name", "同学"));
+            out.put("initialized", "1".equals(metaValue(conn, "initialized", "")));
             out.put("courses", courses);
+            List<Map<String, Object>> fragments = fragments(conn);
+            if (!fragments.isEmpty()) {
+                out.put("fragments", fragments);
+            }
+            List<Map<String, Object>> threads = threads(conn);
+            if (!threads.isEmpty()) {
+                out.put("threads", threads);
+            }
             return out;
         });
     }
 
     public Map<String, Object> courseWorkspace(String id) {
-        return read(conn -> {
+        return readTx(conn -> {
             Map<String, Object> row = fetchCourse(conn, id);
             Check.check(row != null, "课程不存在。");
             return courseDict(conn, row);
@@ -379,6 +462,607 @@ public class Store {
         }
         course.put("history", history);
         return course;
+    }
+
+    // ------------------------------------------------------------ fragments & threads
+
+    private List<Map<String, Object>> fragments(Connection conn) throws SQLException {
+        List<Map<String, Object>> out = new ArrayList<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT * FROM fragments ORDER BY position, rowid")) {
+            while (rs.next()) {
+                out.add(fragmentDict(rs));
+            }
+        }
+        return out;
+    }
+
+    private static Map<String, Object> fragmentDict(ResultSet rs) throws SQLException {
+        Map<String, Object> fragment = new LinkedHashMap<>();
+        fragment.put("id", rs.getString("id"));
+        fragment.put("courseId", rs.getString("course_id"));
+        fragment.put("sourceId", rs.getString("source_id"));
+        fragment.put("page", rs.getInt("page"));
+        fragment.put("quote", rs.getString("quote"));
+        fragment.put("start", rs.getLong("start_offset"));
+        fragment.put("end", rs.getLong("end_offset"));
+        fragment.put("note", rs.getString("note"));
+        fragment.put("tags", Json.decoded(rs.getString("tags_json"), new ArrayList<>()));
+        fragment.put("selfOk", (int) number(rs, "self_ok", 0));
+        fragment.put("selfNext", number(rs, "self_next", 0));
+        fragment.put("created", rs.getLong("created"));
+        return fragment;
+    }
+
+    private Map<String, Object> fragment(Connection conn, String id) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM fragments WHERE id=?")) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? fragmentDict(rs) : null;
+            }
+        }
+    }
+
+    private List<Map<String, Object>> threads(Connection conn) throws SQLException {
+        List<Map<String, Object>> out = new ArrayList<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT * FROM threads ORDER BY position, rowid")) {
+            while (rs.next()) {
+                out.add(threadDict(conn, rs));
+            }
+        }
+        return out;
+    }
+
+    private Map<String, Object> threadDict(Connection conn, ResultSet rs) throws SQLException {
+        Map<String, Object> thread = new LinkedHashMap<>();
+        thread.put("id", rs.getString("id"));
+        thread.put("title", rs.getString("title"));
+        thread.put("note", rs.getString("note"));
+        thread.put("claim", text(rs, "claim", ""));
+        Object open = Json.decoded(text(rs, "open_json", "[]"), new ArrayList<>());
+        List<Object> questions = new ArrayList<>();
+        if (open instanceof List<?> list) {
+            for (Object item : list) {
+                if (item instanceof String s && !s.isBlank()) {
+                    questions.add(s);
+                }
+            }
+        }
+        thread.put("open", questions);
+        thread.put("created", rs.getLong("created"));
+        thread.put("updated", rs.getLong("updated"));
+        List<Object> fragmentIds = new ArrayList<>();
+        List<Object> members = new ArrayList<>();
+        String orderSql = " FROM thread_fragments WHERE thread_id=? ORDER BY position, rowid";
+        try (PreparedStatement ps = conn.prepareStatement("SELECT fragment_id, role, why" + orderSql)) {
+            ps.setString(1, rs.getString("id"));
+            try (ResultSet links = ps.executeQuery()) {
+                while (links.next()) {
+                    fragmentIds.add(links.getString(1));
+                    members.add(order("id", links.getString(1),
+                            "role", text(links, "role", ""), "why", text(links, "why", "")));
+                }
+            }
+        } catch (SQLException legacy) {
+            // 迁移未完成前的旧库：按无角色/理由的旧形状读取
+            fragmentIds.clear();
+            members.clear();
+            try (PreparedStatement ps = conn.prepareStatement("SELECT fragment_id" + orderSql)) {
+                ps.setString(1, rs.getString("id"));
+                try (ResultSet links = ps.executeQuery()) {
+                    while (links.next()) {
+                        fragmentIds.add(links.getString(1));
+                        members.add(order("id", links.getString(1), "role", "", "why", ""));
+                    }
+                }
+            }
+        }
+        thread.put("fragmentIds", fragmentIds);
+        thread.put("members", members);
+        thread.put("debates", debates(conn, rs.getString("id")));
+        return thread;
+    }
+
+    private static final Set<String> DEBATE_OUTCOMES = Set.of("胜", "险胜", "休庭待考");
+
+    private static List<Object> debates(Connection conn, String threadId) throws SQLException {
+        List<Object> out = new ArrayList<>();
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT created, rounds_json, outcome FROM debates WHERE thread_id=? ORDER BY created DESC LIMIT 5")) {
+            ps.setString(1, threadId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Object rounds = Json.decoded(rs.getString("rounds_json"), new ArrayList<>());
+                    out.add(order("created", rs.getLong("created"), "rounds", rounds, "outcome", rs.getString("outcome")));
+                }
+            }
+        } catch (SQLException legacy) {
+            // 旧库尚未建表时按无记录处理
+        }
+        return out;
+    }
+
+    private static List<Map<String, Object>> cleanRounds(Object value) {
+        List<Map<String, Object>> rounds = new ArrayList<>();
+        if (value == null) {
+            return rounds;
+        }
+        for (Object raw : Check.array(value, 8, 0, "答辩记录最多 8 个回合。")) {
+            rounds.add(Check.record(raw));
+        }
+        return rounds;
+    }
+
+    public Map<String, Object> addDebate(String threadId, Object roundsValue, Object outcomeValue) {
+        List<Map<String, Object>> rounds = cleanRounds(roundsValue);
+        String outcome = Check.text(outcomeValue, 16, "请给出答辩结果。");
+        Check.check(DEBATE_OUTCOMES.contains(outcome), "答辩结果只能是胜、险胜或休庭待考。");
+        Check.check(!rounds.isEmpty(), "答辩记录至少需要一个回合。");
+        tx(conn -> {
+            Check.check(thread(conn, threadId) != null, "线索不存在。");
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO debates(id,thread_id,created,rounds_json,outcome) VALUES(?,?,?,?,?)")) {
+                ps.setString(1, newId("d"));
+                ps.setString(2, threadId);
+                ps.setLong(3, nowMs());
+                ps.setString(4, Json.dumps(rounds));
+                ps.setString(5, outcome);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement("UPDATE threads SET updated=? WHERE id=?")) {
+                ps.setLong(1, nowMs());
+                ps.setString(2, threadId);
+                ps.executeUpdate();
+            }
+        });
+        return read(conn -> thread(conn, threadId));
+    }
+
+    private Map<String, Object> thread(Connection conn, String id) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT * FROM threads WHERE id=?")) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? threadDict(conn, rs) : null;
+            }
+        }
+    }
+
+    private static String sourcePagesJson(Connection conn, String courseId, String sourceId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT pages_json FROM sources WHERE course_id=? AND id=?")) {
+            ps.setString(1, courseId);
+            ps.setString(2, sourceId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        }
+    }
+
+    private static List<Object> cleanTags(Object value) {
+        List<Object> tags = new ArrayList<>();
+        if (value == null) {
+            return tags;
+        }
+        for (Object raw : Check.array(value, 12, 0, "标签最多 12 个。")) {
+            String tag = Check.text(raw, 32, "标签过长。").trim();
+            Check.check(!tag.isEmpty(), "标签不能为空。");
+            if (!tags.contains(tag)) {
+                tags.add(tag);
+            }
+        }
+        return tags;
+    }
+
+    private static int[] fragmentRange(Map<String, Object> data, String pageText, String quote) {
+        boolean hasStart = data.get("start") != null;
+        boolean hasEnd = data.get("end") != null;
+        Check.check(hasStart == hasEnd, "碎片位置不完整。");
+        if (hasStart) {
+            int start = (int) Check.num(data.get("start"), 0, pageText.length(), "碎片位置无效。");
+            int end = (int) Check.num(data.get("end"), 0, pageText.length(), "碎片位置无效。");
+            Check.check(start < end && end - start == quote.length(), "碎片位置与原文不一致。");
+            Check.check(pageText.substring(start, end).equals(quote), "碎片摘录不是原文的一部分。");
+            return new int[]{start, end};
+        }
+        int at = pageText.indexOf(quote);
+        Check.check(at >= 0, "碎片摘录不是原文的一部分。");
+        return new int[]{at, at + quote.length()};
+    }
+
+    private static void insertFragment(Connection conn, Map<String, Object> f, long position) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO fragments(id,course_id,source_id,page,quote,start_offset,end_offset,note,tags_json,self_ok,self_next,created,position) "
+                        + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+            ps.setString(1, (String) f.get("id"));
+            ps.setString(2, (String) f.get("courseId"));
+            ps.setString(3, (String) f.get("sourceId"));
+            ps.setLong(4, ((Number) f.get("page")).longValue());
+            ps.setString(5, (String) f.get("quote"));
+            ps.setLong(6, ((Number) f.get("start")).longValue());
+            ps.setLong(7, ((Number) f.get("end")).longValue());
+            ps.setString(8, (String) f.get("note"));
+            ps.setString(9, Json.dumps(f.get("tags")));
+            ps.setLong(10, f.get("selfOk") instanceof Number n ? n.longValue() : 0);
+            ps.setLong(11, f.get("selfNext") instanceof Number n ? n.longValue() : 0);
+            ps.setLong(12, ((Number) f.get("created")).longValue());
+            ps.setLong(13, position);
+            ps.executeUpdate();
+        }
+    }
+
+    private static final Set<String> THREAD_ROLES = Set.of("定义", "例子", "结论", "支持", "限制", "反例");
+
+    /** 成员元素兼容两种形状：纯碎片 id（旧）或 {id, role, why} 对象（新）。非法角色按未定处理。 */
+    private static List<Map<String, Object>> memberList(Object value) {
+        List<Map<String, Object>> members = new ArrayList<>();
+        Set<String> seen = new java.util.HashSet<>();
+        for (Object raw : Check.array(value == null ? List.of() : value, 200, 0,
+                "一条线索最多放入 200 条碎片。")) {
+            String id;
+            String role = "";
+            String why = "";
+            if (raw instanceof Map<?, ?> row) {
+                id = Check.id(row.get("id"));
+                String rawRole = row.get("role") == null ? "" : String.valueOf(row.get("role"));
+                role = THREAD_ROLES.contains(rawRole) ? rawRole : "";
+                why = row.get("why") == null ? "" : Check.text(row.get("why"), 500, true, "连线理由过长。").trim();
+            } else {
+                id = Check.id(raw);
+                Map<String, Object> bare = order("id", id, "role", role, "why", why);
+                bare.put("bare", true);
+                members.add(bare);
+                Check.check(seen.add(id), "线索里有重复的碎片。");
+                continue;
+            }
+            Check.check(seen.add(id), "线索里有重复的碎片。");
+            members.add(order("id", id, "role", role, "why", why));
+        }
+        return members;
+    }
+
+    private static List<Object> memberIds(List<Map<String, Object>> members) {
+        List<Object> ids = new ArrayList<>();
+        for (Map<String, Object> member : members) {
+            ids.add(member.get("id"));
+        }
+        return ids;
+    }
+
+    private static List<Object> openQuestions(Object value) {
+        List<Object> out = new ArrayList<>();
+        if (value == null) {
+            return out;
+        }
+        for (Object raw : Check.array(value, 20, 0, "未解决问题最多 20 条。")) {
+            String question = Check.text(raw, 300, "未解决问题不能为空。").trim();
+            if (!question.isEmpty()) {
+                out.add(question);
+            }
+        }
+        return out;
+    }
+
+    private static void insertThread(Connection conn, Map<String, Object> t, long position) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT INTO threads(id,title,note,claim,open_json,created,updated,position) VALUES(?,?,?,?,?,?,?,?)")) {
+            Object claim = t.get("claim");
+            ps.setString(1, (String) t.get("id"));
+            ps.setString(2, (String) t.get("title"));
+            ps.setString(3, (String) t.get("note"));
+            ps.setString(4, claim == null ? "" : (String) claim);
+            ps.setString(5, Json.dumps(t.getOrDefault("open", List.of())));
+            ps.setLong(6, ((Number) t.get("created")).longValue());
+            ps.setLong(7, ((Number) t.get("updated")).longValue());
+            ps.setLong(8, position);
+            ps.executeUpdate();
+        }
+        int i = 0;
+        Object source = t.get("members") != null ? t.get("members") : t.get("fragmentIds");
+        for (Map<String, Object> member : memberList(source)) {
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT OR IGNORE INTO thread_fragments(thread_id,fragment_id,role,why,position) VALUES(?,?,?,?,?)")) {
+                ps.setString(1, (String) t.get("id"));
+                ps.setString(2, (String) member.get("id"));
+                ps.setString(3, (String) member.get("role"));
+                ps.setString(4, (String) member.get("why"));
+                ps.setLong(5, i++);
+                ps.executeUpdate();
+            }
+        }
+        if (t.get("debates") instanceof List<?> records) {
+            for (Object raw : records) {
+                Map<String, Object> record = Check.record(raw);
+                String outcome = String.valueOf(record.getOrDefault("outcome", ""));
+                if (!DEBATE_OUTCOMES.contains(outcome)) {
+                    continue;
+                }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO debates(id,thread_id,created,rounds_json,outcome) VALUES(?,?,?,?,?)")) {
+                    ps.setString(1, newId("d"));
+                    ps.setString(2, (String) t.get("id"));
+                    ps.setLong(3, record.get("created") instanceof Number n ? n.longValue() : 0);
+                    ps.setString(4, Json.dumps(cleanRounds(record.get("rounds"))));
+                    ps.setString(5, outcome);
+                    ps.executeUpdate();
+                }
+            }
+        }
+    }
+
+    public Map<String, Object> addFragment(Map<String, Object> data) {
+        Check.record(data);
+        String courseId = Check.id(data.get("courseId"));
+        String sourceId = Check.id(data.get("sourceId"));
+        int page = (int) Check.num(data.get("page"), 0, Integer.MAX_VALUE, "页码无效。");
+        String quote = Check.text(data.get("quote"), 8000, "请先选择要收藏的文字。");
+        Check.check(!quote.trim().isEmpty(), "请先选择要收藏的文字。");
+        String note = Check.text(data.getOrDefault("note", ""), 4000, true, "碎片笔记过长。");
+        List<Object> tags = cleanTags(data.get("tags"));
+        long created = data.get("created") != null ? Check.num(data.get("created")) : nowMs();
+        String id = newId("f");
+        tx(conn -> {
+            Check.check(fetchCourse(conn, courseId) != null, "课程不存在。");
+            String pagesJson = sourcePagesJson(conn, courseId, sourceId);
+            Check.check(pagesJson != null, "资料不存在。");
+            List<Map<String, Object>> pages = Json.decoded(pagesJson, new ArrayList<>());
+            Check.check(page < pages.size(), "页码无效。");
+            String pageText = String.valueOf(pages.get(page).get("text"));
+            int[] range = fragmentRange(data, pageText, quote);
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT 1 FROM fragments WHERE course_id=? AND source_id=? AND page=? "
+                            + "AND start_offset=? AND end_offset=?")) {
+                ps.setString(1, courseId);
+                ps.setString(2, sourceId);
+                ps.setLong(3, page);
+                ps.setLong(4, range[0]);
+                ps.setLong(5, range[1]);
+                try (ResultSet rs = ps.executeQuery()) {
+                    Check.check(!rs.next(), "这段文字已经收藏过了。");
+                }
+            }
+            long position;
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(position)+1,0) FROM fragments")) {
+                rs.next();
+                position = rs.getLong(1);
+            }
+            insertFragment(conn, order("id", id, "courseId", courseId, "sourceId", sourceId,
+                    "page", page, "quote", quote, "start", range[0], "end", range[1],
+                    "note", note, "tags", tags, "created", created), position);
+            touchCourse(conn, courseId);
+        });
+        return read(conn -> fragment(conn, id));
+    }
+
+    public Map<String, Object> updateFragment(String id, Map<String, Object> data) {
+        Check.record(data);
+        String note = data.containsKey("note")
+                ? Check.text(data.get("note"), 4000, true, "碎片笔记过长。") : null;
+        List<Object> tags = data.containsKey("tags") ? cleanTags(data.get("tags")) : null;
+        tx(conn -> {
+            Map<String, Object> existing = fragment(conn, id);
+            Check.check(existing != null, "碎片不存在。");
+            if (note == null && tags == null) {
+                return;
+            }
+            List<String> sets = new ArrayList<>();
+            List<Object> values = new ArrayList<>();
+            if (note != null) {
+                sets.add("note=?");
+                values.add(note);
+            }
+            if (tags != null) {
+                sets.add("tags_json=?");
+                values.add(Json.dumps(tags));
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE fragments SET " + String.join(",", sets) + " WHERE id=?")) {
+                for (int i = 0; i < values.size(); i++) {
+                    ps.setObject(i + 1, values.get(i));
+                }
+                ps.setString(values.size() + 1, id);
+                ps.executeUpdate();
+            }
+            touchCourse(conn, (String) existing.get("courseId"));
+        });
+        return read(conn -> {
+            Map<String, Object> fragment = fragment(conn, id);
+            Check.check(fragment != null, "碎片不存在。");
+            return fragment;
+        });
+    }
+
+    public boolean deleteFragment(String id) {
+        boolean[] deleted = {false};
+        tx(conn -> {
+            Map<String, Object> existing = fragment(conn, id);
+            if (existing == null) {
+                return;
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM fragments WHERE id=?")) {
+                ps.setString(1, id);
+                ps.executeUpdate();
+            }
+            touchCourse(conn, (String) existing.get("courseId"));
+            deleted[0] = true;
+        });
+        return deleted[0];
+    }
+
+    /** 碎片自测自评：记住了 +3 天再来，还需练 +1 天再来。规则只有这两条，且对用户可见。 */
+    public Map<String, Object> selftestFragment(String id, boolean ok) {
+        tx(conn -> {
+            Map<String, Object> existing = fragment(conn, id);
+            if (existing == null) {
+                throw new Problem("碎片不存在。", 404);
+            }
+            long next = nowMs() + (ok ? 3 : 1) * 86_400_000L;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "UPDATE fragments SET self_ok=?, self_next=? WHERE id=?")) {
+                ps.setInt(1, ok ? 1 : 2);
+                ps.setLong(2, next);
+                ps.setString(3, id);
+                ps.executeUpdate();
+            }
+            touchCourse(conn, (String) existing.get("courseId"));
+        });
+        return read(conn -> fragment(conn, id));
+    }
+
+    /** 捞起：把考点的下次复习排到指定日（幂等）。潮汐页"排进今日"与后续手工排期共用。 */
+    public void schedulePoint(String pointId, String day) {
+        Check.check(day != null && day.matches("\\d{4}-\\d{2}-\\d{2}"), "排期日期格式应为 YYYY-MM-DD。");
+        tx(conn -> {
+            String courseId;
+            try (PreparedStatement ps = conn.prepareStatement("SELECT course_id FROM points WHERE id=?")) {
+                ps.setString(1, pointId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new Problem("考点不存在。", 404);
+                    }
+                    courseId = rs.getString(1);
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO point_progress(point_id,tries,correct,miss,streak,day,next) VALUES(?,0,0,0,0,'',?) "
+                            + "ON CONFLICT(point_id) DO UPDATE SET next=excluded.next")) {
+                ps.setString(1, pointId);
+                ps.setString(2, day);
+                ps.executeUpdate();
+            }
+            touchCourse(conn, courseId);
+        });
+    }
+
+    public Map<String, Object> createThread(Map<String, Object> data) {
+        Check.record(data);
+        String title = Check.text(data.get("title"), 200, "请填写线索标题。");
+        String note = Check.text(data.getOrDefault("note", ""), 4000, true, "线索说明过长。");
+        String claim = Check.text(data.getOrDefault("claim", ""), 500, true, "主张过长。");
+        List<Object> open = openQuestions(data.get("open"));
+        List<Map<String, Object>> members = memberList(data.get("fragmentIds"));
+        List<String> ids = new ArrayList<>();
+        for (Map<String, Object> member : members) {
+            ids.add((String) member.get("id"));
+        }
+        long now = nowMs();
+        String id = newId("t");
+        tx(conn -> {
+            for (String fragmentId : ids) {
+                Check.check(fragment(conn, fragmentId) != null, "线索引用了不存在的碎片。");
+            }
+            long position;
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery("SELECT COALESCE(MAX(position)+1,0) FROM threads")) {
+                rs.next();
+                position = rs.getLong(1);
+            }
+            insertThread(conn, order("id", id, "title", title, "note", note, "claim", claim, "open", open,
+                    "created", now, "updated", now, "members", members), position);
+        });
+        return read(conn -> thread(conn, id));
+    }
+
+    public Map<String, Object> updateThread(String id, Map<String, Object> data) {
+        Check.record(data);
+        String title = data.containsKey("title")
+                ? Check.text(data.get("title"), 200, "请填写线索标题。") : null;
+        String note = data.containsKey("note")
+                ? Check.text(data.get("note"), 4000, true, "线索说明过长。") : null;
+        String claim = data.containsKey("claim")
+                ? Check.text(data.get("claim"), 500, true, "主张过长。") : null;
+        List<Object> open = data.containsKey("open") ? openQuestions(data.get("open")) : null;
+        List<Map<String, Object>> members = data.containsKey("fragmentIds")
+                ? memberList(data.get("fragmentIds")) : null;
+        tx(conn -> {
+            Map<String, Object> existing = thread(conn, id);
+            Check.check(existing != null, "线索不存在。");
+            if (members != null) {
+                // 纯 id 元素（旧客户端/仅重排）沿用原有角色与理由，排序不会抹掉论证字段
+                Map<String, Map<String, Object>> prior = new java.util.HashMap<>();
+                for (Object raw : (List<?>) existing.get("members")) {
+                    Map<String, Object> member = Check.record(raw);
+                    prior.put((String) member.get("id"), member);
+                }
+                for (Map<String, Object> member : members) {
+                    Map<String, Object> old = prior.get((String) member.get("id"));
+                    if (old != null && Boolean.TRUE.equals(member.get("bare"))) {
+                        member.put("role", old.get("role"));
+                        member.put("why", old.get("why"));
+                    }
+                }
+                for (Map<String, Object> member : members) {
+                    Check.check(fragment(conn, (String) member.get("id")) != null, "线索引用了不存在的碎片。");
+                }
+            }
+            if (title != null || note != null || claim != null || open != null) {
+                StringBuilder sql = new StringBuilder("UPDATE threads SET ");
+                List<Object> values = new ArrayList<>();
+                if (title != null) {
+                    sql.append("title=?,");
+                    values.add(title);
+                }
+                if (note != null) {
+                    sql.append("note=?,");
+                    values.add(note);
+                }
+                if (claim != null) {
+                    sql.append("claim=?,");
+                    values.add(claim);
+                }
+                if (open != null) {
+                    sql.append("open_json=?,");
+                    values.add(Json.dumps(open));
+                }
+                sql.append("updated=? WHERE id=?");
+                values.add(nowMs());
+                values.add(id);
+                try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+                    for (int i = 0; i < values.size(); i++) {
+                        ps.setObject(i + 1, values.get(i));
+                    }
+                    ps.executeUpdate();
+                }
+            }
+            if (members != null) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "DELETE FROM thread_fragments WHERE thread_id=?")) {
+                    ps.setString(1, id);
+                    ps.executeUpdate();
+                }
+                int i = 0;
+                for (Map<String, Object> member : members) {
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "INSERT OR IGNORE INTO thread_fragments(thread_id,fragment_id,role,why,position) VALUES(?,?,?,?,?)")) {
+                        ps.setString(1, id);
+                        ps.setString(2, (String) member.get("id"));
+                        ps.setString(3, (String) member.get("role"));
+                        ps.setString(4, (String) member.get("why"));
+                        ps.setLong(5, i++);
+                        ps.executeUpdate();
+                    }
+                }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE threads SET updated=? WHERE id=?")) {
+                    ps.setLong(1, nowMs());
+                    ps.setString(2, id);
+                    ps.executeUpdate();
+                }
+            }
+        });
+        return read(conn -> thread(conn, id));
+    }
+
+    public boolean deleteThread(String id) {
+        boolean[] deleted = {false};
+        tx(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM threads WHERE id=?")) {
+                ps.setString(1, id);
+                deleted[0] = ps.executeUpdate() > 0;
+            }
+        });
+        return deleted[0];
     }
 
     @SuppressWarnings("unchecked")
@@ -675,7 +1359,21 @@ public class Store {
         }
         Map<String, Object> cleanSource = order("id", sid, "name", name, "type", type, "pages", pages);
 
-        List<Map<String, Object>> cards = studyContentFromCards(payload.get("cards"), sid, pages.size());
+        // Preserve the original cards contract. Only an explicit, empty-card
+        // source upload may defer generation until after the material is saved.
+        boolean sourceOnly = Boolean.TRUE.equals(payload.get("sourceOnly"));
+        List<Map<String, Object>> cards;
+        if (sourceOnly) {
+            Check.array(payload.get("cards"), 0, 0, "仅保存资料时不能同时提交考点。");
+            cards = List.of();
+        } else {
+            cards = studyContentFromCards(payload.get("cards"), sid, pages.size());
+        }
+        String content = sourceOnly ? sourceContent(pages) : "";
+        if (sourceOnly) {
+            Check.check(content.indexOf('\0') < 0 && content.codePoints().anyMatch(Character::isLetterOrDigit),
+                    "未读到有效文字，请改用可复制的文档或粘贴文字。");
+        }
         for (Map<String, Object> c : cards) {
             int page = (Integer) c.get("page");
             Check.check(pages.get(page).get("text").toString().contains((String) c.get("quote")),
@@ -693,11 +1391,26 @@ public class Store {
                 }
             }
             Set<String> existingBodies = new java.util.HashSet<>();
-            try (PreparedStatement ps = conn.prepareStatement("SELECT body FROM points WHERE course_id=?")) {
-                ps.setString(1, courseId);
-                try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        existingBodies.add(rs.getString(1));
+            if (sourceOnly) {
+                // Compare page text inside the write transaction, ignoring names,
+                // page labels and layout whitespace. Retain original pages below.
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT pages_json FROM sources WHERE course_id=?")) {
+                    ps.setString(1, courseId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            List<Map<String, Object>> prior = Json.decoded(rs.getString(1), List.of());
+                            Check.check(!content.equals(sourceContent(prior)), "这份资料已在课程中。");
+                        }
+                    }
+                }
+            } else {
+                try (PreparedStatement ps = conn.prepareStatement("SELECT body FROM points WHERE course_id=?")) {
+                    ps.setString(1, courseId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            existingBodies.add(rs.getString(1));
+                        }
                     }
                 }
             }
@@ -731,6 +1444,14 @@ public class Store {
         out.put("added", added.size());
         out.put("pointIds", new ArrayList<>(added));
         return out;
+    }
+
+    private static String sourceContent(List<Map<String, Object>> pages) {
+        StringBuilder text = new StringBuilder();
+        for (Map<String, Object> page : pages) {
+            text.append(page.get("text")).append('\n');
+        }
+        return text.toString().replaceAll("(?U)[\\s\\x{FEFF}\\x{200B}\\x{2060}]+", " ").strip();
     }
 
     private void insertLocalPoint(Connection conn, String courseId, String pid, Map<String, Object> card,
@@ -1336,6 +2057,7 @@ public class Store {
         Set<String> allQuestions = new java.util.HashSet<>();
         Set<String> allFlashcards = new java.util.HashSet<>();
         List<Map<String, Object>> courses = new ArrayList<>();
+        Map<String, Map<String, Map<String, Object>>> sourcesByCourse = new LinkedHashMap<>();
         for (Object cRaw : Check.array(data.get("courses"), 2000)) {
             Map<String, Object> c = Check.record(cRaw);
             Map<String, Object> course = new LinkedHashMap<>();
@@ -1360,6 +2082,7 @@ public class Store {
             for (Map<String, Object> s : sources) {
                 byId.put((String) s.get("id"), s);
             }
+            sourcesByCourse.put((String) course.get("id"), byId);
             List<Object> rawPoints = Check.array(c.get("points"), 10000);
             Set<String> pointIds = new java.util.HashSet<>();
             for (Object p : rawPoints) {
@@ -1391,7 +2114,80 @@ public class Store {
             course.put("history", history);
             courses.add(course);
         }
-        return order("version", 2, "name", name, "courses", courses);
+        Set<String> fragmentIds = new java.util.HashSet<>();
+        List<Map<String, Object>> fragments = new ArrayList<>();
+        if (data.get("fragments") != null) {
+            for (Object fRaw : Check.array(data.get("fragments"), 10000)) {
+                fragments.add(validateV2Fragment(Check.record(fRaw), sourcesByCourse, fragmentIds));
+            }
+        }
+        Set<String> threadIds = new java.util.HashSet<>();
+        List<Map<String, Object>> threads = new ArrayList<>();
+        if (data.get("threads") != null) {
+            for (Object tRaw : Check.array(data.get("threads"), 2000)) {
+                threads.add(validateV2Thread(Check.record(tRaw), fragmentIds, threadIds));
+            }
+        }
+        if (fragments.isEmpty() && threads.isEmpty()) {
+            return order("version", 2, "name", name, "courses", courses);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("version", 2);
+        out.put("name", name);
+        out.put("courses", courses);
+        if (!fragments.isEmpty()) {
+            out.put("fragments", fragments);
+        }
+        if (!threads.isEmpty()) {
+            out.put("threads", threads);
+        }
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> validateV2Fragment(Map<String, Object> f,
+                                                          Map<String, Map<String, Map<String, Object>>> sourcesByCourse,
+                                                          Set<String> fragmentIds) {
+        String id = Check.id(f.get("id"), fragmentIds);
+        String courseId = Check.id(f.get("courseId"));
+        Map<String, Map<String, Object>> bySource = sourcesByCourse.get(courseId);
+        Check.check(bySource != null, "碎片缺少对应的课程。");
+        String sourceId = Check.id(f.get("sourceId"));
+        Map<String, Object> source = bySource.get(sourceId);
+        Check.check(source != null, "碎片缺少对应的资料。");
+        List<Map<String, Object>> pages = (List<Map<String, Object>>) source.get("pages");
+        int page = (int) Check.num(f.get("page"), 0, pages.size() - 1);
+        String quote = Check.text(f.get("quote"), 8000, false, "碎片摘录不能为空。");
+        Check.check(!quote.trim().isEmpty(), "碎片摘录不能为空。");
+        int[] range = fragmentRange(f, String.valueOf(pages.get(page).get("text")), quote);
+        String note = Check.text(f.getOrDefault("note", ""), 4000, true, "碎片笔记过长。");
+        List<Object> tags = cleanTags(f.get("tags"));
+        long created = f.get("created") == null ? 0 : Check.num(f.get("created"));
+        return order("id", id, "courseId", courseId, "sourceId", sourceId, "page", page,
+                "quote", quote, "start", range[0], "end", range[1],
+                "note", note, "tags", tags, "created", created,
+                "selfOk", (int) (f.get("selfOk") instanceof Number n ? n.longValue() : 0),
+                "selfNext", f.get("selfNext") instanceof Number n ? n.longValue() : 0);
+    }
+
+    private static Map<String, Object> validateV2Thread(Map<String, Object> t, Set<String> fragmentIds,
+                                                        Set<String> threadIds) {
+        String id = Check.id(t.get("id"), threadIds);
+        String title = Check.text(t.get("title"), 200, "线索标题不能为空。");
+        String note = Check.text(t.getOrDefault("note", ""), 4000, true, "线索说明过长。");
+        long created = t.get("created") == null ? 0 : Check.num(t.get("created"));
+        long updated = t.get("updated") == null ? created : Check.num(t.get("updated"));
+        String claim = Check.text(t.getOrDefault("claim", ""), 500, true, "主张过长。");
+        List<Object> open = openQuestions(t.get("open"));
+        Object memberSource = t.get("members") != null ? t.get("members") : t.getOrDefault("fragmentIds", List.of());
+        List<Map<String, Object>> members = memberList(memberSource);
+        for (Map<String, Object> member : members) {
+            Check.check(fragmentIds.contains((String) member.get("id")), "线索引用了不存在的碎片。");
+        }
+        return order("id", id, "title", title, "note", note, "claim", claim, "open", open,
+                "created", created, "updated", updated, "members", members,
+                "fragmentIds", memberIds(members), "debates",
+                t.get("debates") instanceof List<?> ? t.get("debates") : List.of());
     }
 
     private static List<Map<String, Object>> studyContentFromCards(Object value, String sourceId,
@@ -1414,6 +2210,10 @@ public class Store {
 
     private void clearAll(Connection conn) throws SQLException {
         try (Statement st = conn.createStatement()) {
+            st.execute("DELETE FROM debates");
+            st.execute("DELETE FROM thread_fragments");
+            st.execute("DELETE FROM threads");
+            st.execute("DELETE FROM fragments");
             st.execute("DELETE FROM citations");
             st.execute("DELETE FROM courses");
             st.execute("DELETE FROM meta");
@@ -1541,6 +2341,14 @@ public class Store {
             long position = 0;
             for (Map<String, Object> course : (List<Map<String, Object>>) validated.get("courses")) {
                 insertV2Course(conn, course, position++);
+            }
+            long fragmentPosition = 0;
+            for (Object fRaw : (List<?>) validated.getOrDefault("fragments", List.of())) {
+                insertFragment(conn, (Map<String, Object>) fRaw, fragmentPosition++);
+            }
+            long threadPosition = 0;
+            for (Object tRaw : (List<?>) validated.getOrDefault("threads", List.of())) {
+                insertThread(conn, (Map<String, Object>) tRaw, threadPosition++);
             }
         });
         return workspace();
@@ -1717,7 +2525,16 @@ public class Store {
 
     public Map<String, Object> exportBackup() {
         Map<String, Object> ws = workspace();
-        Map<String, Object> data = order("version", 2, "name", ws.get("name"), "courses", ws.get("courses"));
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("version", 2);
+        data.put("name", ws.get("name"));
+        data.put("courses", ws.get("courses"));
+        if (ws.containsKey("fragments")) {
+            data.put("fragments", ws.get("fragments"));
+        }
+        if (ws.containsKey("threads")) {
+            data.put("threads", ws.get("threads"));
+        }
         return order("kind", "zhiyu-backup", "version", 2, "data", data);
     }
 
@@ -1727,10 +2544,10 @@ public class Store {
         Object version = data.get("version");
         Check.check(("zhiyu-backup".equals(kind) || "zhiyu-course".equals(kind))
                         && version instanceof Number v && (v.intValue() == 1 || v.intValue() == 2),
-                "请使用知屿导出的个人备份或课程包。");
+                "请使用知屿行海导出的个人备份或课程包。");
         Object inner = data.get("data");
         if ("zhiyu-course".equals(kind)) {
-            Check.check(((Number) version).intValue() == 1, "请使用知屿导出的个人备份或课程包。");
+            Check.check(((Number) version).intValue() == 1, "请使用知屿行海导出的个人备份或课程包。");
             return importCoursePackage(Check.record(inner));
         }
         if (((Number) version).intValue() == 1) {
@@ -1959,6 +2776,85 @@ public class Store {
             lock.unlock();
         }
         return pending;
+    }
+
+    /** Parked-by-resume jobs become pending again once a model is configured. */
+    public List<String> revivePaused() {
+        List<String> ids = new ArrayList<>();
+        lock.lock();
+        try (Connection conn = connect()) {
+            conn.setAutoCommit(false);
+            try (Statement st = conn.createStatement();
+                 ResultSet rs = st.executeQuery(
+                         "SELECT id FROM generation_jobs WHERE status='paused' ORDER BY created, rowid")) {
+                while (rs.next()) {
+                    ids.add(rs.getString(1));
+                }
+            }
+            try (Statement st = conn.createStatement()) {
+                st.executeUpdate("UPDATE generation_jobs SET status='pending', error='', updated=" + nowMs()
+                        + " WHERE status='paused'");
+            }
+            conn.commit();
+        } catch (SQLException e) {
+            throw new Problem("本机服务处理失败，请稍后重试。", 500);
+        } finally {
+            lock.unlock();
+        }
+        return ids;
+    }
+
+    /** Fold the WAL back into the main db file so copying it is safe again. */
+    public void checkpoint() {
+        if (path.toString().equals(":memory:")) {
+            return;
+        }
+        lock.lock();
+        try (Connection conn = connect(); Statement st = conn.createStatement()) {
+            st.execute("PRAGMA wal_checkpoint(TRUNCATE)");
+        } catch (SQLException ignored) {
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * Consistent snapshot via VACUUM INTO (safe while the service runs), kept in
+     * data/backups. Only the newest {@code keep} snapshots survive.
+     */
+    public Path snapshot(int keep) {
+        if (path.toString().equals(":memory:")) {
+            return null;
+        }
+        Path dir = path.toAbsolutePath().getParent().resolve("backups");
+        String stamp = java.time.LocalDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmssSSS"));
+        Path dest = dir.resolve("zhiyu-" + stamp + ".db3");
+        lock.lock();
+        try {
+            Files.createDirectories(dir);
+            try (Connection conn = connect(); Statement st = conn.createStatement()) {
+                st.execute("VACUUM INTO '" + dest.toString().replace("'", "''") + "'");
+            }
+            try (var list = Files.list(dir)) {
+                List<Path> old = list.filter(f -> f.getFileName().toString().startsWith("zhiyu-")
+                                && f.getFileName().toString().endsWith(".db3"))
+                        .sorted(java.util.Comparator.comparing(f -> f.getFileName().toString())).toList();
+                for (int i = 0; i < old.size() - keep; i++) {
+                    Files.deleteIfExists(old.get(i));
+                }
+            }
+            return dest;
+        } catch (SQLException | IOException e) {
+            return null;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** Spring destroy hook: fold WAL to disk so a plain file copy after exit is complete. */
+    public void close() {
+        checkpoint();
     }
 
     public Object cacheGet(String cacheKey) {

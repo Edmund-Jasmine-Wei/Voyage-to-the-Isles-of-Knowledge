@@ -35,6 +35,12 @@ public class AiProxy {
 
     private static final long RESPONSE_LIMIT = 4L * 1024 * 1024;
 
+    /** Shared client keeps connection pooling across the generator's serial calls. */
+    private static final HttpClient CLIENT = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NEVER)
+            .connectTimeout(Duration.ofSeconds(30))
+            .build();
+
     private final ConfigHolder holder;
 
     public AiProxy(ConfigHolder holder) {
@@ -80,10 +86,6 @@ public class AiProxy {
         String scheme = config.https ? "https" : "http";
         int port = config.port == -1 ? (config.https ? 443 : 80) : config.port;
         URI uri = URI.create(scheme + "://" + config.host + ":" + port + config.path);
-        HttpClient client = HttpClient.newBuilder()
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .connectTimeout(Duration.ofSeconds(30))
-                .build();
         HttpRequest.Builder builder = HttpRequest.newBuilder(uri)
                 .timeout(Duration.ofSeconds(150))
                 .header("Content-Type", "application/json")
@@ -93,7 +95,7 @@ public class AiProxy {
         }
         HttpResponse<InputStream> response;
         try {
-            response = client.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
+            response = CLIENT.send(builder.build(), HttpResponse.BodyHandlers.ofInputStream());
         } catch (HttpTimeoutException e) {
             throw new Problem("模型响应超时，请缩小材料范围后重试。", 504);
         } catch (IOException e) {

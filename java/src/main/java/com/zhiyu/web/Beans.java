@@ -14,11 +14,15 @@ import java.nio.file.Paths;
 @Configuration
 public class Beans {
 
-    @Bean
+    @Bean(destroyMethod = "close")
     public Store store(@Value("${zhiyu.data-dir:}") String dataDir) {
         Path db = dataDir == null || dataDir.isBlank()
                 ? Store.defaultDbPath() : Paths.get(dataDir).resolve("zhiyu.db3");
-        return new Store(db);
+        Store store = new Store(db);
+        // Startup snapshot keeps recent restorable copies without user action;
+        // WAL is folded back on shutdown (close) so plain file copies stay valid.
+        store.snapshot(5);
+        return store;
     }
 
     @Bean

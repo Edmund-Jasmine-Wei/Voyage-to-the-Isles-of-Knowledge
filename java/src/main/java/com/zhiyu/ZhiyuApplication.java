@@ -70,11 +70,11 @@ public class ZhiyuApplication {
         String address = "http://127.0.0.1:" + port + "/";
         if (running(port)) {
             if (configure) {
-                System.out.println("知屿已在运行。请先在原服务窗口按 Ctrl+C 关闭服务，再重新运行「接入模型」。");
+                System.out.println("知屿行海已在运行。请先在原服务窗口按 Ctrl+C 关闭服务，再重新运行「接入模型」。");
                 System.exit(1);
                 return;
             }
-            System.out.println("知屿已启动  " + address);
+            System.out.println("知屿行海已启动  " + address);
             if (!openBrowser(address)) {
                 System.out.println("请复制上方地址，在浏览器中打开。");
                 System.exit(1);
@@ -108,10 +108,15 @@ public class ZhiyuApplication {
         if (presetConfig != null && presetConfig.enabled) {
             System.out.println("模型已配置，首次使用 AI 功能时连接 " + presetConfig.provider + "。");
         }
+        java.nio.file.Path publicRoot = context.getBean(com.zhiyu.web.StaticDispatcher.class).rootPath();
+        if (!java.nio.file.Files.isDirectory(publicRoot)) {
+            System.out.println("未找到前端文件目录（" + publicRoot + "）。页面会 404。");
+            System.out.println("请双击项目目录下的「启动知屿行海.cmd」启动，或在项目根目录运行本命令。");
+        }
         int actual = Integer.parseInt(context.getEnvironment().getProperty("local.server.port",
                 String.valueOf(port)));
         String actualAddress = "http://127.0.0.1:" + actual + "/";
-        System.out.println("知屿已启动  " + actualAddress);
+        System.out.println("知屿行海已启动  " + actualAddress);
         System.out.println("使用期间请保留此窗口。按 Ctrl+C 退出。");
         if (open && !openBrowser(actualAddress)) {
             System.out.println("请复制上方地址，在浏览器中打开。");

@@ -36,13 +36,17 @@ public class GuardFilter extends OncePerRequestFilter {
             writeJson(request, response, problem.status, problem.getMessage());
             return;
         }
-        applyHeaders(response);
+        applyHeaders(request, response);
         chain.doFilter(request, response);
     }
 
-    private void applyHeaders(HttpServletResponse response) {
-        // The exact header set of server.LocalHandler.reply().
-        response.setHeader("Cache-Control", "no-store");
+    private void applyHeaders(HttpServletRequest request, HttpServletResponse response) {
+        // The exact header set of server.LocalHandler.reply(), relaxed for static
+        // assets: API payloads must never be cached, while files revalidate via
+        // ETag/If-None-Match (StaticDispatcher), so reloads answer 304 instead of
+        // re-downloading the bundle.
+        boolean api = request.getRequestURI().startsWith("/api/");
+        response.setHeader("Cache-Control", api ? "no-store" : "no-cache");
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
         response.setHeader("Referrer-Policy", "no-referrer");

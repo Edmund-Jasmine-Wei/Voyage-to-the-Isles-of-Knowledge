@@ -123,8 +123,12 @@ public class Generator {
 
     // ------------------------------------------------------------ public api
 
+    /**
+     * Starts (or joins) the generation job for a course. Cache reuse is decided
+     * by content hash + model, so there is deliberately no "force" bypass.
+     */
     @SuppressWarnings("unchecked")
-    public Map<String, Object> createJob(String courseId, boolean force) {
+    public Map<String, Object> createJob(String courseId) {
         if (!enabled) {
             throw new Pipeline.ModelUnavailable(Pipeline.NOT_MODEL);
         }
@@ -167,11 +171,30 @@ public class Generator {
         return jobState(jobId);
     }
 
+    /**
+     * Startup resume: interrupted (running) jobs are always reset so the UI can
+     * never poll a dead job. With a model configured, paused jobs from an earlier
+     * resume are revived and every pending job restarts; without one, they are
+     * parked as "paused" with a reason the panel can show.
+     */
     public List<String> resume() {
+        List<String> pending = store.resetInterrupted();
         if (!enabled) {
+            for (String jobId : pending) {
+                Map<String, Object> job = store.getJob(jobId);
+                if (job != null && "pending".equals(job.get("status"))) {
+                    store.updateJob(jobId, Map.of("status", "paused",
+                            "error", "未接入模型，任务已暂停。接入模型并重启服务后会自动继续。"));
+                }
+            }
             return new ArrayList<>();
         }
-        List<String> pending = store.resetInterrupted();
+        List<String> revived = store.revivePaused();
+        for (String jobId : revived) {
+            if (!pending.contains(jobId)) {
+                pending.add(jobId);
+            }
+        }
         for (String jobId : pending) {
             Map<String, Object> job = store.getJob(jobId);
             if (job != null && "pending".equals(job.get("status"))) {

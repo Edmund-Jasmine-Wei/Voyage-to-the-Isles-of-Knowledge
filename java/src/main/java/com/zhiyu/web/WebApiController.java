@@ -86,6 +86,72 @@ public class WebApiController {
         ApiController.write(response, request, store.recordReview(id, Req.jsonObject(request, MIB)));
     }
 
+    @PostMapping("/api/fragments")
+    public void addFragment(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        ApiController.write(response, request, store.addFragment(Req.jsonObject(request, MIB)));
+    }
+
+    @PatchMapping("/api/fragments/{id}")
+    public void updateFragment(@PathVariable("id") String id, HttpServletRequest request,
+                               HttpServletResponse response) throws IOException {
+        ApiController.write(response, request, store.updateFragment(id, Req.jsonObject(request, MIB)));
+    }
+
+    @PostMapping("/api/fragments/{id}/selftest")
+    public void selftestFragment(@PathVariable("id") String id, HttpServletRequest request,
+                                 HttpServletResponse response) throws IOException {
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        Object ok = body.get("ok");
+        if (!(ok instanceof Boolean)) {
+            throw new Problem("请回答 ok（true 或 false）。", 400);
+        }
+        ApiController.write(response, request, store.selftestFragment(id, (Boolean) ok));
+    }
+
+    @DeleteMapping("/api/fragments/{id}")
+    public void deleteFragment(@PathVariable("id") String id, HttpServletRequest request,
+                               HttpServletResponse response) throws IOException {
+        if (!store.deleteFragment(id)) {
+            throw new Problem("碎片不存在。", 404);
+        }
+        ApiController.write(response, request, Map.of("ok", true));
+    }
+
+    @PostMapping("/api/threads")
+    public void createThread(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        ApiController.write(response, request, store.createThread(Req.jsonObject(request, MIB)));
+    }
+
+    @PatchMapping("/api/threads/{id}")
+    public void updateThread(@PathVariable("id") String id, HttpServletRequest request,
+                             HttpServletResponse response) throws IOException {
+        ApiController.write(response, request, store.updateThread(id, Req.jsonObject(request, MIB)));
+    }
+
+    @PostMapping("/api/points/{id}/schedule")
+    public void schedulePoint(@PathVariable("id") String id, HttpServletRequest request,
+                              HttpServletResponse response) throws IOException {
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        store.schedulePoint(id, String.valueOf(body.getOrDefault("day", "")));
+        ApiController.write(response, request, Map.of("ok", true));
+    }
+
+    @PostMapping("/api/threads/{id}/debates")
+    public void addDebate(@PathVariable("id") String id, HttpServletRequest request,
+                          HttpServletResponse response) throws IOException {
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        ApiController.write(response, request, store.addDebate(id, body.get("rounds"), body.get("outcome")));
+    }
+
+    @DeleteMapping("/api/threads/{id}")
+    public void deleteThread(@PathVariable("id") String id, HttpServletRequest request,
+                             HttpServletResponse response) throws IOException {
+        if (!store.deleteThread(id)) {
+            throw new Problem("线索不存在。", 404);
+        }
+        ApiController.write(response, request, Map.of("ok", true));
+    }
+
     @PatchMapping("/api/points/{id}")
     public void patchPoint(@PathVariable("id") String id, HttpServletRequest request,
                            HttpServletResponse response) throws IOException {
@@ -122,8 +188,7 @@ public class WebApiController {
         requireCourse(id);
         Map<String, Object> body = Req.jsonObject(request, MIB);
         try {
-            ApiController.write(response, request,
-                    generator.createJob(id, Boolean.TRUE.equals(body.get("force"))));
+            ApiController.write(response, request, generator.createJob(id));
         } catch (Pipeline.ModelUnavailable unavailable) {
             throw new Problem(unavailable.getMessage(), 503);
         }
