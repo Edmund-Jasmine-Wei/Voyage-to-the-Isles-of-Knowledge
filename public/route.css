@@ -45,3 +45,41 @@
  #route-card,#route-card *{visibility:visible}
  #route-card{position:absolute;inset:0;box-shadow:none;border:0}
 }
+/* ---------- 航线合并对比（样稿 33 状态③）：三栏矩阵 + 逐站人工确认 ---------- */
+.rm-pick select{flex:1;min-width:220px;border:1px solid var(--line);border-radius:9px;padding:8px 12px;
+ font:inherit;font-size:13.5px;background:var(--bg);color:var(--text)}
+.rm-head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;border-bottom:2px dashed #c9b98f;padding-bottom:8px}
+.rm-side{font:600 14.5px/1.5 var(--serif);color:var(--ink)}
+.rm-side small{color:var(--muted);font-weight:400;margin-left:6px}
+.rm-side.r{margin-left:auto;text-align:right}
+.rm-x{color:var(--warm);font:700 15px var(--mono,monospace)}
+.rm-matrix{display:flex;flex-direction:column;gap:10px}
+.rm-row{display:grid;grid-template-columns:minmax(0,1fr) 168px minmax(0,1fr) 122px;gap:10px;align-items:stretch;
+ border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:11px 13px}
+.rm-row.rm-done{opacity:.66}
+.rm-cell{min-width:0}
+.rm-cell blockquote{margin:0;font:14px/1.75 var(--serif);color:var(--ink)}
+.rm-pag{display:inline-block;margin-top:5px;font:600 11px/1.6 var(--mono,monospace);color:#9e522e;
+ background:#fffef9;border:1px solid #e3d9c4;border-radius:6px;padding:1px 7px}
+.rm-void{border:1.4px dashed #b9c4cb;border-radius:10px;padding:9px 11px;font-size:12.5px;line-height:1.7;color:var(--muted)}
+.rm-mid{display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;text-align:center;
+ border-left:1px dashed var(--line);border-right:1px dashed var(--line);padding:0 8px}
+.rm-chip{font:600 11.5px/1.5 var(--sans);border-radius:999px;padding:3px 10px;max-width:100%;line-height:1.6}
+.rm-chip.rm-ok{background:#eef6f1;color:#1c6b52;border:1px solid #bcd6ca}
+.rm-chip.rm-cand{background:#fbf3e4;color:#7d5a1c;border:1px solid #e6d3a8}
+.rm-chip.rm-mine{background:#eef1f6;color:#39536e;border:1px solid #cdd7e4}
+.rm-chip.rm-miss{background:#f7ede9;color:#8c4a32;border:1px solid #e6cfc5}
+.rm-detail{margin:0;font-size:11.5px;line-height:1.65;color:var(--muted);word-break:break-all}
+.rm-acts{display:flex;flex-direction:column;gap:6px;justify-content:center;align-items:stretch}
+.rm-seal{font:600 12px/1.5 var(--sans);color:var(--accent);border:1.4px solid currentColor;border-radius:8px;
+ padding:5px 8px;text-align:center}
+.rm-honest{font-size:12.5px;line-height:1.8;color:var(--muted);background:var(--bg);border:1px dashed var(--line);
+ border-radius:10px;padding:10px 13px}
+.rm-honest b{color:var(--danger)}
+/* 合并弹窗内的可点控件：触达目标 ≥44px（覆盖全局 .btn/.small 的 34–41px） */
+.rm-view .btn,.rm-view select{min-height:44px}
+@media (max-width:760px){
+ .rm-row{grid-template-columns:1fr}
+ .rm-mid{border:0;flex-direction:row;flex-wrap:wrap;justify-content:flex-start;padding:0}
+ .rm-acts{flex-direction:row}
+}

@@ -93,7 +93,7 @@ function renderRouteCard() {
     </div>
     ${ok ? '' : '<p class="dim rc-why-not">先勾前两项，导出才会解锁。</p>'}
    </section>
-   <div class="actions">${btn('close', '关闭', '', 'white')}</div>
+   <div class="actions">${btn('close', '关闭', '', 'white')}${btn('route-merge', '与另一条航线对比', 'book', 'white')}</div>
   </div>`, 'wide');
 }
 function routeAuthor() { return ($('#rc-author')?.value ?? state.name ?? '').trim(); }
@@ -142,21 +142,26 @@ function routeShared(q, quote) {
   return n;
 }
 function routeFindLocal(quote) {
+  // 先扫完全部原文找精确命中；相似句候选只留一个，避免前面的候选页遮住后面的精确页。
+  let cand = null;
   for (const c of state.courses || []) {
     for (const s of c.sources || []) {
       for (let pi = 0; pi < (s.pages || []).length; pi++) {
         const text = String(s.pages[pi].text || '');
         if (text.includes(quote)) return { exact: true, courseId: c.id, sourceId: s.id, page: pi, sentence: quote };
-        for (const sent of prismSplit(text)) {
-          const q = sent.trim();
-          if (q.length >= 6 && q !== quote && routeShared(q, quote) >= 2) {
-            return { exact: false, courseId: c.id, sourceId: s.id, page: pi, sentence: q };
+        if (!cand) {
+          for (const sent of prismSplit(text)) {
+            const q = sent.trim();
+            if (q.length >= 6 && q !== quote && routeShared(q, quote) >= 2) {
+              cand = { exact: false, courseId: c.id, sourceId: s.id, page: pi, sentence: q };
+              break;
+            }
           }
         }
       }
     }
   }
-  return null;
+  return cand;
 }
 function openRouteImport() {
   routeImport = { payload: null, choices: {} };
@@ -245,12 +250,212 @@ async function routeBuild() {
     openThread(saved.id);
   } catch (e) { notify(e.message || '建线索失败。', 5000); }
 }
+// ---------------- 航线合并对比（样稿 33 状态③） ----------------
+// 对齐只是文本层面的候选：同名并排、相似标注、缺站留白。每一步都由人点头才写库。
+let routeMerge = null; // {tid, mode:'thread'|'paste', theirName, rows, picked}
+
+/** 站名键：引文前 12 字，去空白与标点后的归一化串。 */
+function routeNormKey(quote) {
+  return String(quote || '').replace(/[\p{P}\p{S}\s]/gu, '').slice(0, 12);
+}
+/** 第一个不同字的下标；两句相同返回 -1。 */
+function routeFirstDiff(a, b) {
+  const n = Math.min(a.length, b.length);
+  for (let i = 0; i < n; i++) if (a[i] !== b[i]) return i;
+  return a.length === b.length ? -1 : n;
+}
+/** 差异位置前后各 6 字，用 │ 标出分歧点——不写相似度百分比。 */
+function routeCtx(s, i) {
+  const pre = s.slice(Math.max(0, i - 6), i), post = s.slice(i, i + 6);
+  return (i > 6 ? '…' : '') + pre + '│' + post + (i + 6 < s.length ? '…' : '');
+}
+function routeSameNote(m, t) {
+  if (m.quote === t.quote) {
+    return (m.source === t.source && m.page === t.page) ? '同句 · 同出处' : '同句 · 出处不同';
+  }
+  const i = routeFirstDiff(m.quote, t.quote);
+  const parts = [`措辞不同 · 核对：第 ${i + 1} 字起，我「${routeCtx(m.quote, i)}」／对方「${routeCtx(t.quote, i)}」`];
+  if (m.source !== t.source || m.page !== t.page) parts.push('出处也不同');
+  return parts.join('；');
+}
+/** 纯函数：把两条航线按站名对齐成矩阵行。kind: same|similar|only-mine|only-theirs */
+function routeAlign(mine, theirs) {
+  const rows = [], taken = new Set();
+  for (const m of mine) {
+    const key = routeNormKey(m.quote);
+    let hit = -1, best = 0, exact = false;
+    for (let j = 0; j < theirs.length; j++) {
+      if (taken.has(j)) continue;
+      if (routeNormKey(theirs[j].quote) === key) { hit = j; exact = true; break; }
+      const sc = routeShared(m.quote, theirs[j].quote);
+      if (sc >= 2 && sc > best) { hit = j; best = sc; }
+    }
+    if (hit >= 0) {
+      taken.add(hit);
+      const t = theirs[hit];
+      rows.push(exact
+        ? { mine: m, theirs: t, kind: 'same', note: routeSameNote(m, t) }
+        : { mine: m, theirs: t, kind: 'similar', note: '文本相似候选 · 逐站由你确认' });
+    } else {
+      rows.push({ mine: m, theirs: null, kind: 'only-mine', note: '对方缺这一站' });
+    }
+  }
+  theirs.forEach((t, j) => { if (!taken.has(j)) rows.push({ mine: null, theirs: t, kind: 'only-theirs', note: '我缺这一站' }); });
+  return rows;
+}
+function openRouteMerge(tid) {
+  const t = threadById(tid);
+  if (!t) { notify('先打开一条线索，再找对比对象。', 5000); return; }
+  routeMerge = { tid, mode: 'thread', rows: null, picked: {} };
+  renderRouteMergePick();
+}
+function routeOthers(tid) { return (state.threads || []).filter(x => x.id !== tid); }
+function renderRouteMergePick() {
+  const others = routeOthers(routeMerge.tid);
+  const opts = others.map(x => `<option value="${h(x.id)}">${h(x.title || '（无标题）')} · ${threadMembers(x).length} 站</option>`).join('');
+  const paste = routeMerge.mode === 'paste';
+  pop('航线合并 · 选择对比对象', `<div class="stack route-view rm-view">
+   <p class="dim">与你自己的另一条航线（或对方发来的 .zyroute）逐站对齐。对比全在本机进行，不上传任何内容。</p>
+   ${paste
+    ? `<textarea id="rm-paste" rows="6" placeholder='{"v":1,"claim":"…","stations":[…]}' aria-label="对方 .zyroute 内容"></textarea>
+       <div class="actions">${btn('route-merge-go', '解析并对比', 'search')}${btn('route-merge-mode', '改选我的线索', '', 'white')}</div>`
+    : others.length
+      ? `<div class="inline rm-pick">
+          <select id="rm-target" aria-label="选择另一条线索">${opts}</select>
+          <button type="button" class="btn primary" data-do="route-merge-go">开始对比</button>
+          <button type="button" class="btn white" data-do="route-merge-mode">粘贴 .zyroute</button>
+        </div>`
+      : `<p class="dim">你还没有第二条线索。可以让对方把航线卡（.zyroute）发过来，切到粘贴模式对比。</p>
+         <div class="actions">${btn('route-merge-mode', '粘贴 .zyroute', 'search', 'white')}</div>`}
+   <div class="actions">${btn('close', '取消', '', 'white')}</div>
+  </div>`, 'wide');
+}
+function routeMergeGo(rawOverride) {
+  const m = routeMerge;
+  const t = threadById(m.tid);
+  if (!t) return;
+  let theirs = null, theirName = '';
+  if (m.mode === 'paste') {
+    const res = routeValidate(rawOverride ?? $('#rm-paste')?.value ?? '');
+    if (res.error) { notify(res.error, 5000); return; }
+    theirs = res.payload.stations.map(s => ({ ...s, pageLabel: `第 ${s.page + 1} 页` }));
+    theirName = res.payload.author || '外部航线卡';
+    m.payload = res.payload;
+  } else {
+    const other = threadById($('#rm-target')?.value);
+    if (!other) { notify('先选择另一条线索。', 4000); return; }
+    theirs = routeStations(other);
+    theirName = other.title || '另一条线索';
+  }
+  if (!theirs.length) { notify('对方那条线一个站都没有，没有可对比的内容。', 5000); return; }
+  m.theirName = theirName;
+  m.rows = routeAlign(routeStations(t), theirs);
+  m.picked = {};
+  renderRouteMerge();
+}
+function renderRouteMerge() {
+  const m = routeMerge;
+  const t = threadById(m.tid);
+  const done = Object.keys(m.picked).length;
+  const cell = (s, voidText) => s
+    ? `<div class="rm-cell"><blockquote>${h(s.quote)}</blockquote><span class="rm-pag">${h(s.source)} · ${h(s.pageLabel || `第 ${Number(s.page) + 1} 页`)}</span></div>`
+    : `<div class="rm-cell rm-void">${voidText}</div>`;
+  const rows = m.rows.map((r, i) => {
+    const p = m.picked[i];
+    const cut = r.note.indexOf('：');
+    const chip = cut >= 0 ? r.note.slice(0, cut) : r.note;
+    const detail = cut >= 0 ? r.note.slice(cut + 1) : '';
+    const chipCls = { same: 'rm-ok', similar: 'rm-cand', 'only-mine': 'rm-mine', 'only-theirs': 'rm-miss' }[r.kind];
+    const acts = p
+      ? `<span class="rm-seal">${{ take: '已并入', keep: '已保留我方', skip: '已跳过' }[p.mode]}${p.mode === 'take' ? (p.wrote === 'note' ? '（写入说明）' : '（建了碎片）') : ''}</span>`
+      : `${r.theirs ? `<button type="button" class="btn white small" data-do="route-merge-take" data-i="${i}">并入对方这站</button>` : ''}
+         ${r.mine ? `<button type="button" class="btn white small" data-do="route-merge-keep" data-i="${i}">保留我方</button>` : ''}
+         <button type="button" class="btn white small" data-do="route-merge-skip" data-i="${i}">跳过</button>`;
+    return `<div class="rm-row ${p ? 'rm-done' : ''}">
+     ${cell(r.mine, '你的航线尚未收这一站。')}
+     <div class="rm-mid"><span class="rm-chip ${chipCls}">${h(chip)}</span>${detail ? `<p class="rm-detail">${h(detail)}</p>` : ''}</div>
+     ${cell(r.theirs, '对方的卡上没有这一站。TA 的资料里读过什么，这张卡看不到，也不替你猜。')}
+     <div class="rm-acts">${acts}</div>
+    </div>`;
+  }).join('');
+  pop('航线合并 · 逐站确认', `<div class="stack route-view rm-view">
+   <div class="rm-head">
+    <div class="rm-side">我方 · ${h(t.title || '（无标题）')}<small>${routeStations(t).length} 站</small></div>
+    <span class="rm-x">×</span>
+    <div class="rm-side r">对方 · ${h(m.theirName)}<small>${m.rows.filter(r => r.theirs).length} 站</small></div>
+   </div>
+   <div class="rm-matrix">${rows}</div>
+   <p class="rm-honest">对齐按站名文本匹配得出，是<b>候选</b>，逐站由你确认；合并不会替你补写引文，并入时最多留一句来源草稿，连线理由要你自己写。<span class="dim">已处理 ${done} / ${m.rows.length} 行。</span></p>
+   <div class="actions">${btn('route-merge-back', '换对比对象', '', 'white')}${btn('close', '完成', '', 'white')}</div>
+  </div>`, 'wide');
+}
+async function routeMergeTake(i) {
+  const m = routeMerge;
+  const row = m.rows && m.rows[i];
+  if (!row || !row.theirs || m.picked[i]) return;
+  const t = threadById(m.tid);
+  if (!t) return;
+  const s = row.theirs;
+  const local = routeFindLocal(s.quote);
+  try {
+    if (local && local.exact) {
+      const f = await api('/api/fragments', { courseId: local.courseId, sourceId: local.sourceId, page: local.page, quote: local.sentence });
+      const members = threadMembers(t).map(({ id, role, why }) => ({ id, role, why })).concat([{ id: f.id, role: '', why: `航线合并：来自${m.theirName}` }]);
+      const saved = await apiSend('PATCH', '/api/threads/' + t.id, { fragmentIds: members });
+      state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
+      state.fragments = [...(state.fragments || []), f];
+      m.picked[i] = { mode: 'take', wrote: 'fragment' };
+      notify('对方这句在本机原文精确命中——已建碎片并挂进线索。理由是草稿，记得改成你的人话。', 6000);
+    } else {
+      const line = `外部引文（航线合并，来自${m.theirName}）：${s.quote}（${s.source} · 第 ${s.page + 1} 页）`;
+      const note = [(t.note || '').trim(), line].filter(Boolean).join('\n');
+      const saved = await apiSend('PATCH', '/api/threads/' + t.id, { note });
+      state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
+      m.picked[i] = { mode: 'take', wrote: 'note' };
+      notify('本机原文没有精确命中——没有替你建碎片，已把这条外部引文原样写进线索说明。', 6000);
+    }
+    renderRouteMerge();
+  } catch (e) { notify(e.message || '并入失败。', 5000); }
+}
+function routeMergeMark(i, mode) {
+  if (!routeMerge || !routeMerge.rows || routeMerge.picked[i]) return;
+  routeMerge.picked[i] = { mode };
+  renderRouteMerge();
+}
 if (typeof document !== 'undefined') {
+  // 线索详情弹窗动作区注入同款对比入口：锚点是 fragments.js 生成的 route-open 按钮，
+  // 不动 fragments.js 本体；无真实 DOM 的环境（测试）里静默跳过。
+  const origPop = pop;
+  pop = function (title, html, cls) {
+    origPop(title, html, cls);
+    try {
+      const anchor = modal.querySelector('.claim-actions [data-do="route-open"]');
+      if (anchor && !modal.querySelector('[data-do="route-merge"]') && typeof state !== 'undefined' && state) {
+        anchor.insertAdjacentHTML('afterend', btn('route-merge', '与另一条航线对比', 'book', 'white small', `data-t="${h(anchor.dataset.t || '')}"`));
+      }
+    } catch (e) { /* 桩 DOM 没有 querySelector，忽略 */ }
+  };
   document.addEventListener('change', e => {
     const g = e.target.closest ? e.target.closest('[data-gate]') : null;
     if (!g || !routeState) return;
     routeState.author = routeAuthor();
     routeState.gate[g.dataset.gate] = g.checked;
     renderRouteCard();
+  });
+  // app.js 的大 switch 没有 route-merge 分支（也不许动它），合并相关的动作在本文件自接线。
+  document.addEventListener('click', e => {
+    const el = e.target.closest ? e.target.closest('button[data-do]') : null;
+    if (!el || el.disabled) return;
+    const d = el.dataset, act = d.do;
+    if (act === 'route-merge') return openRouteMerge(d.t || routeState?.tid);
+    if (!routeMerge) return;
+    if (act === 'route-merge-mode') { routeMerge.mode = routeMerge.mode === 'paste' ? 'thread' : 'paste'; return renderRouteMergePick(); }
+    if (act === 'route-merge-go') return routeMergeGo();
+    if (act === 'route-merge-back') { routeMerge.rows = null; return renderRouteMergePick(); }
+    if (!routeMerge.rows) return;
+    const i = Number(d.i);
+    if (act === 'route-merge-take') return routeMergeTake(i);
+    if (act === 'route-merge-keep') return routeMergeMark(i, 'keep');
+    if (act === 'route-merge-skip') return routeMergeMark(i, 'skip');
   });
 }
