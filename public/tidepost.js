@@ -391,7 +391,8 @@
         if (!prompt) continue;
         return {
           kind: 'choice', point: p, pointIndex: i, questionId: q.id == null ? null : q.id,
-          mode: type === 'judge' ? 'judge' : 'single',
+          // review API practice modes include single, not judge; the eyebrow still labels judgment
+          mode: 'single',
           eyebrow: type === 'judge' ? '随信一问 · 判断' : '随信一问 · 单选',
           prompt: prompt, options: v.options, answer: v.answer, correctIndex: v.correctIndex,
           explanation: firstText([q.explanation, q.analysis], '')
