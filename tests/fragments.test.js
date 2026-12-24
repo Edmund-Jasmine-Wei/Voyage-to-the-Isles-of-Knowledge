@@ -373,7 +373,7 @@ test('记忆潮汐：三信号深度公式、空态与排进今日幂等显示',
   assert.match(html, /排进今日 → 复习计划/);
   assert.ok(!html.includes('%'), '无百分比伪精确');
   // 已排项显示金印而非消失
-  run('state.courses=[{id:"c1",name:"课",points:[{id:"p9",title:"已捞",track:{next:"2026-12-24",miss:5}}]}];');
+  run('state.courses=[{id:"c1",name:"课",points:[{id:"p9",title:"已捞",track:{next:dateKey(),miss:5}}]}];');
   const done = run('tideView()');
   assert.match(done, /已排进今日 ✓/);
   assert.match(done, /td-seal/);

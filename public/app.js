@@ -37,6 +37,7 @@ function render(scroll=true){
  if(route[0]!=='debate')debate=null;
  if(route[0]==='study'&&(!practice||practice.c.id!==route[1]))route[0]='course';
  if(route[0]==='debate'&&!threadById(route[1]))route[0]='threads';
+ if(route[0]==='game'){const ts=state.threads||[];route=ts.length&&dbCanFight(ts[0])?['debate',ts[0].id]:['threads'];}
  const page=route[0],learning=page==='course'||page==='sea';
  if(learning&&!current())route=[page,selectedCourse()?.id];
  const changed=prior.join('/')!==route.join('/');

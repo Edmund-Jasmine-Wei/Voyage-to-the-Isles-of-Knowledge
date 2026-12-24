@@ -1,7 +1,7 @@
 'use strict';
-const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐'};
-const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong'};
-const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享'};
+const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭'};
+const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',game:'shipwreck'};
+const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享',game:'利维坦的法庭'};
 const pref=(key,value)=>{
  try{
   if(value===undefined)return localStorage.getItem('zhiyu.'+key);
@@ -52,6 +52,8 @@ function header(){
   ${['home','course','sea','threads','shelf'].map(navLink).join('')}</nav>
  <nav aria-labelledby="nav-review"><div class="nav-title" id="nav-review">温故</div>
   ${navLink('plan')}${navLink('wrong')}</nav>
+ <nav aria-labelledby="nav-game"><div class="nav-title" id="nav-game">游戏</div>
+  ${navLink('game')}</nav>
  <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${volatile?'临时模式':bootError?'服务异常':'本机工作区'}</small></span>${ico('gear')}</button></div></div>
  <div class="mobile-top"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行海</a>${iconBtn('search-all','search','搜索全部资料')}${iconBtn('menu','menu','更多功能')}</div>
  ${slot?'':tools}`;
@@ -59,7 +61,7 @@ function header(){
 }
 function mobileMenu(){
  const dark=document.documentElement.dataset.theme==='dark';
- pop('学习与设置',`<nav class="aux-nav">${navLink('threads')}${navLink('plan')}${navLink('wrong')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}</nav>`,'compact');
+ pop('学习与设置',`<nav class="aux-nav">${navLink('threads')}${navLink('plan')}${navLink('wrong')}${navLink('game')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}</nav>`,'compact');
 }
 function searchAll(){
  pop('搜索课程、资料、考点、碎片与线索',`<label class="search">${ico('search')}<input id="omni-query" type="search" autofocus placeholder="输入课程、文件、原文、碎片或线索关键词"></label><div id="results" aria-label="搜索结果"></div>`);

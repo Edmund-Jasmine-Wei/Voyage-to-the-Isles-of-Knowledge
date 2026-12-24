@@ -38,6 +38,7 @@ function ico(name,size=19){
 }
 
 Object.assign(paths,{
+ shipwreck:'M12 3v18M12 21L4 9m8 12 8-12M6 13h12M8 17q4 2 8 0M3 21h18',
  island:'M3 18q8-10 18 0H3ZM12 14q3-6-1-10M5 7q2-4 6-3-5 2-4 6M11 4q6-4 9 2-6-2-7 1M3 21h18',
  compass:'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0ZM16.5 7.5l-3 6-6 3 3-6Z',
  waves:'M2 7q2 2 5 0t5 0 5 0 5 0M2 12q2 2 5 0t5 0 5 0 5 0M2 17q2 2 5 0t5 0 5 0 5 0',
