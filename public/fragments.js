@@ -125,7 +125,7 @@ function threadCard(t){
   <div class="inline">${iconBtn('edit-thread','edit','编辑线索',`data-t="${h(t.id)}"`)}${iconBtn('delete-thread','trash','删除线索',`data-t="${h(t.id)}"`)}</div></div>
   ${t.note?`<p class="thread-note">${h(t.note)}</p>`:''}
   ${items.length?`<div class="thread-chain">${items.slice(0,3).map((f,i)=>threadChainItem(f,i)).join('')}${items.length>3?`<p class="dim chain-more">还有 ${items.length-3} 条碎片，打开查看全部</p>`:''}</div>`:'<p class="muted">这条线索还没有碎片。</p>'}
-  <div class="thread-card-actions">${btn('open-thread','展开全文','book','white small',`data-t="${h(t.id)}"`)}</div>
+  <div class="thread-card-actions">${btn('open-thread','展开全文','book','white small',`data-t="${h(t.id)}"`)}${btn('open-debate',(t.debates||[]).length?'再辩一场':'挑战','flag','warm small',`data-t="${h(t.id)}"`)}</div>
  </article>`;
 }
 function threadsView(){
@@ -202,6 +202,7 @@ function renderThreadModal(t){
    <span class="claim-label">这条线索的主张</span>
    ${threadDraft.editClaim?`<div class="why-edit"><textarea id="claim-input" rows="2" maxlength="500" placeholder="用一句你自己的话，写下这条线想证明什么">${h(t.claim||'')}</textarea><div class="inline">${btn('thread-claim-save','保存主张','check','small',`data-t="${h(t.id)}"`)}${btn('thread-claim-cancel','取消','','white small')}</div></div>`
     :`<p class="claim-text${t.claim?'':' claim-none'}" tabindex="0" role="button" data-do="thread-claim-edit" data-t="${h(t.id)}">${h(t.claim||'还没写下主张——点开写一句，说清你相信什么。')}</p>`}
+   <button type="button" class="btn claim-challenge" data-do="open-debate" data-t="${h(t.id)}">${ico('flag',17)}${(t.debates||[]).length?'再辩一场':'挑战这条主张'}<i class="cc-sub">利维坦用你自己的资料反驳你</i></button>
   </section>
   ${(t.debates||[]).length?`<p class="debate-peek">${ico('flag',13)}上次答辩 ${fragmentWhen(t.debates[0].created)} · ${h(t.debates[0].outcome)} · 说清 ${t.debates[0].rounds.filter(x=>x.ok).length}/${t.debates[0].rounds.length}</p>`:''}
   ${t.note?`<p class="thread-note">${h(t.note)}</p>`:''}
@@ -215,7 +216,6 @@ function renderThreadModal(t){
   <div class="actions claim-actions">
    <button type="button" class="btn white small" data-do="route-open" data-t="${h(t.id)}" title="把这条线打包成可分享的航线卡">${ico('flag',14)}生成航线卡</button>
    <button type="button" class="btn white small" data-do="recite-open" data-t="${h(t.id)}" title="按链序逐环回忆，检验说不说得出">${ico('book',14)}复述本线</button>
-   <button type="button" class="btn white small" data-do="open-debate" data-t="${h(t.id)}" title="用你自己的资料反驳你">${ico('flag',14)}挑战这条主张</button>
    <button type="button" class="btn white small" data-do="open-prism" data-t="${h(t.id)}" title="同一概念在各资料里的说法对照">${ico('link',14)}从棱镜找对照</button>
    ${btn('close','关闭','','white')}
   </div>
