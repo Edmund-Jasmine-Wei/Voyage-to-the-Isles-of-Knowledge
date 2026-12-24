@@ -7,7 +7,7 @@ function settings(){
  <p class="dim">每次启动会自动在数据目录的 backups 文件夹保留最近 5 份快照；关闭服务后可用它手动恢复，日常仍建议使用“导出备份”。</p>
  ${state.courses.some(c=>c.sample!=null)?btn('clean','移除示例课及其记录','trash','clear-danger small'):''}
  <h3>模型接入</h3><div class="note">${ai.ai?`当前配置为 ${h(ai.model)}（${h(ai.provider)}）。AI 生成、答疑与出题会把所选资料发送给该服务，可能产生费用；相同资料再次生成会命中缓存，不重复调用。`:'当前使用本地整理和检索，不会产生任何模型请求。需要「AI 生成」、AI 答疑与出题时，请先关闭本机服务，再双击项目内的「接入模型.cmd」。支持 DeepSeek、Ollama 和兼容服务。'}</div>
- <p class="dim">知屿行海 Web　数据保存在本机服务，资料默认私有，无广告，无需注册。</p></div>`);
+ <p class="dim">知屿行舟 Web　数据保存在本机服务，资料默认私有，无广告，无需注册。</p></div>`);
  $('#profile').onsubmit=async e=>{
   e.preventDefault();
   try{
@@ -20,7 +20,7 @@ function settings(){
 // honestly labelled as temporary; a server error must never let the user think their writes are saved.
 function bootBanner(){
  const retry='<button type="button" class="btn white small boot-retry" data-do="retry-boot">重试连接</button>';
- if(volatile)return '<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行海.cmd」打开。'+retry+'</div>';
+ if(volatile)return '<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行舟.cmd」打开。'+retry+'</div>';
  if(bootError)return `<div class="note error">本机服务异常：${h(bootError)}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。${retry}</div>`;
  return '';
 }
@@ -52,7 +52,7 @@ function render(scroll=true){
  }else if(page==='course'&&route[2]==='from'&&c?.sources.some(s=>s.id===route[3])){
   ui.src=route[3];ui.panel='points';
  }
- document.title=(c?c.name+' · ':'')+(sections[page]||'练习')+' · 知屿行海';
+ document.title=(c?c.name+' · ':'')+(sections[page]||'练习')+' · 知屿行舟';
  main.className='wrap '+(page==='home'?'home':'inner');
  main.innerHTML=bootBanner()+
  (learning&&!c?empty('book','先添加一份学习资料','上传文件或从观澜添加示例课。',btn('import','上传资料','upload')):

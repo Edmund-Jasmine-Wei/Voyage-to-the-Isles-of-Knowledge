@@ -65,14 +65,14 @@ function initial(){return {version:1,name:'同学',courses:SAMPLES.map((s,i)=>sa
 // Only offline may switch the app into volatile mode; a server error must surface its reason instead of hiding data loss.
 async function request(method,url,body,raw=false){
  if(location.protocol==='file:'){
-  const e=Error('请使用「启动知屿行海.cmd」打开完整版。');e.offline=true;throw e;
+  const e=Error('请使用「启动知屿行舟.cmd」打开完整版。');e.offline=true;throw e;
  }
  const opts={method,headers:{}};
  if(body!==undefined){opts.headers['Content-Type']=raw?'application/octet-stream':'application/json';opts.body=raw?body:JSON.stringify(body)}
  let r;
  try{r=await fetch(url,opts)}
  catch(e){
-  const err=Error('连不上本机服务。请双击「启动知屿行海.cmd」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。');
+  const err=Error('连不上本机服务。请双击「启动知屿行舟.cmd」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。');
   err.offline=true;err.cause=e;throw err;
  }
  if(!r.ok){
@@ -120,7 +120,7 @@ async function initDB(){
   if(!ws.courses.length&&!ws.initialized){
    const legacy=await readLegacy();
    if(legacy){
-    try{download('知屿行海-迁移前备份-'+dateKey(),{kind:'zhiyu-backup',version:1,data:legacy})}catch{}
+    try{download('知屿行舟-迁移前备份-'+dateKey(),{kind:'zhiyu-backup',version:1,data:legacy})}catch{}
     ws=await api('/api/migrate',legacy);
    }else ws=await api('/api/migrate',initial());
   }

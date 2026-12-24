@@ -114,7 +114,7 @@ public final class ConfigureCli {
         }
         ZhiyuConfig config = new ZhiyuConfig(settings);
         if (!config.enabled) {
-            throw new Invalid("外部模型需要 API 密钥。无需模型时，请直接运行「启动知屿行海」。");
+            throw new Invalid("外部模型需要 API 密钥。无需模型时，请直接运行「启动知屿行舟」。");
         }
         return config;
     }

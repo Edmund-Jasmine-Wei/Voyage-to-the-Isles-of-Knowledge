@@ -120,7 +120,7 @@ function seaView(c){
  const wrongAll=state.courses.reduce((a,x)=>a+stats(x).wrong,0);
  return `<div id="voyager">
  <header class="v-nav">
-  <a class="v-mark" href="#home"><svg viewBox="0 0 42 46" aria-hidden="true"><path d="M20 4 3 30l17-4Z" fill="#dbeafe"/><path d="m23 13 14 17-14-4z" fill="#91b4da"/><path d="M1 32q20 6 40 0l-8 9H10z" fill="#eacc9a"/><path d="M32 1q.6 7.2 8 8-7.4.8-8 8-.8-7.2-8-8 7.2-.8 8-8" fill="#f3d89e"/></svg>知屿行海</a>
+  <a class="v-mark" href="#home"><svg viewBox="0 0 42 46" aria-hidden="true"><path d="M20 4 3 30l17-4Z" fill="#dbeafe"/><path d="m23 13 14 17-14-4z" fill="#91b4da"/><path d="M1 32q20 6 40 0l-8 9H10z" fill="#eacc9a"/><path d="M32 1q.6 7.2 8 8-7.4.8-8 8-.8-7.2-8-8 7.2-.8 8-8" fill="#f3d89e"/></svg>知屿行舟</a>
   <div class="v-navlist" id="v-navlist">
    <nav aria-label="知新"><span>知新</span><a href="#home">我的资料</a><a href="#course/${h(c.id)}">知屿</a><a href="#sea/${h(c.id)}" aria-current="page">行海</a><a href="#threads">线索</a><a href="#shelf">观澜</a></nav>
    <nav aria-label="温故"><span>温故</span><a href="#plan">复习计划</a><a href="#wrong">错题本${wrongAll?` <em>${wrongAll}</em>`:''}</a></nav>

@@ -27,7 +27,7 @@ function routePayload(t, author) {
 }
 function routeGateOk(g) { return !!(g && g.a && g.b); }
 function routeText(p) {
-  const lines = [`知屿行海 · 知识航线卡`, `主张：${p.claim}`, p.why ? `连线理由：${p.why}` : ''];
+  const lines = [`知屿行舟 · 知识航线卡`, `主张：${p.claim}`, p.why ? `连线理由：${p.why}` : ''];
   p.stations.forEach((s, i) => lines.push(`${i + 1}. ${s.quote}（${s.source} · 第 ${s.page + 1} 页${s.role ? ' · ' + s.role : ''}）`));
   lines.push(p.author ? `作者：${p.author}` : '作者：（未署名）');
   lines.push('导出物只含引文与页码，不含原文文件、笔记与学习记录。');
@@ -64,7 +64,7 @@ function renderRouteCard() {
   const g = routeState.gate, ok = routeGateOk(g);
   pop('知识航线卡 · 导出预览', `<div class="stack route-view">
    <div class="route-card" id="route-card">
-    <div class="rc-eyebrow">知屿行海 · ROUTE NO.${h(t.id.slice(-4).toUpperCase())} · ${fragmentWhen(Date.now())}</div>
+    <div class="rc-eyebrow">知屿行舟 · ROUTE NO.${h(t.id.slice(-4).toUpperCase())} · ${fragmentWhen(Date.now())}</div>
     <h2 class="rc-claim">${h(payload.claim)}</h2>
     ${payload.why ? `<p class="rc-why">连线理由：${h(payload.why)}</p>` : ''}
     ${routeMapSVG(st)}

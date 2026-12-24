@@ -1,4 +1,4 @@
-/* 知屿行海 · 资料碎片与线索 */
+/* 知屿行舟 · 资料碎片与线索 */
 .fragment-hint{margin:12px 0 0;line-height:1.7}
 .selection-bar{position:sticky;bottom:0;z-index:4;margin-top:12px;padding:10px 0 2px;display:flex;align-items:center;gap:12px;background:var(--surface);border-top:1px solid var(--line)}
 .selection-preview{flex:1;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.65;color:var(--text)}

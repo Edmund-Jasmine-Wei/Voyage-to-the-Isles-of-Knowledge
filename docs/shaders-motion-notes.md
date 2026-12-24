@@ -1,7 +1,7 @@
 # 动效课程要点（Gavin《如何 Vibe Coding 网站里的动效》）
 
 来源：https://shaders.work/experiments/02/ （文字版）与 https://shaders.work/motion/ （动效案例/下载页）。
-本文是 2026-12-24 抓取的提炼版，供实现「知屿行海」四个签名交互时对照。方法论：**找素材 → Vibe Coding → 人工校准**；给 Coding Agent 当参考时，HTML 文件比图片/视频准确得多。
+本文是 2026-12-24 抓取的提炼版，供实现「知屿行舟」四个签名交互时对照。方法论：**找素材 → Vibe Coding → 人工校准**；给 Coding Agent 当参考时，HTML 文件比图片/视频准确得多。
 
 ## 1. 翻书（行海翻页 · 纸面必须平直）
 

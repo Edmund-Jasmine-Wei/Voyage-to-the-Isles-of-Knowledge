@@ -2544,10 +2544,10 @@ public class Store {
         Object version = data.get("version");
         Check.check(("zhiyu-backup".equals(kind) || "zhiyu-course".equals(kind))
                         && version instanceof Number v && (v.intValue() == 1 || v.intValue() == 2),
-                "请使用知屿行海导出的个人备份或课程包。");
+                "请使用知屿行舟导出的个人备份或课程包。");
         Object inner = data.get("data");
         if ("zhiyu-course".equals(kind)) {
-            Check.check(((Number) version).intValue() == 1, "请使用知屿行海导出的个人备份或课程包。");
+            Check.check(((Number) version).intValue() == 1, "请使用知屿行舟导出的个人备份或课程包。");
             return importCoursePackage(Check.record(inner));
         }
         if (((Number) version).intValue() == 1) {

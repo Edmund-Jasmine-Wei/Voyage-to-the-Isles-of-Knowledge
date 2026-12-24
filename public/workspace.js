@@ -46,7 +46,7 @@ function header(){
  ${iconBtn('theme',dark?'sun':'moon',dark?'切换浅色':'切换深色')}${btn('ai','学习助手','ai','white small')}</div>`;
  if(slot)slot.innerHTML=tools;
  const tasking=['course','sea','study'].includes(route[0]);
- $('#header').innerHTML=`<div class="rail"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行海</a>
+ $('#header').innerHTML=`<div class="rail"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行舟</a>
  <div class="upload-pair${tasking?' minor':''}">${btn('import','上传资料','upload','primary','title="上传资料" aria-label="上传资料"')}${iconBtn('paste','paste','粘贴文本')}</div>
  <nav aria-labelledby="nav-learn"><div class="nav-title" id="nav-learn">知新</div>
   ${['home','course','sea','threads','shelf'].map(navLink).join('')}</nav>
@@ -55,7 +55,7 @@ function header(){
  <nav aria-labelledby="nav-game"><div class="nav-title" id="nav-game">游戏</div>
   ${navLink('game')}</nav>
  <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${volatile?'临时模式':bootError?'服务异常':'本机工作区'}</small></span>${ico('gear')}</button></div></div>
- <div class="mobile-top"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行海</a>${iconBtn('search-all','search','搜索全部资料')}${iconBtn('menu','menu','更多功能')}</div>
+ <div class="mobile-top"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行舟</a>${iconBtn('search-all','search','搜索全部资料')}${iconBtn('menu','menu','更多功能')}</div>
  ${slot?'':tools}`;
  $('#foot').innerHTML=`<nav aria-label="主导航">${navLink('home')}${navLink('course')}${iconBtn('import','plus','上传资料','', 'mobile-add')}${navLink('sea')}${navLink('shelf')}</nav>`;
 }
