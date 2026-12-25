@@ -59,7 +59,8 @@ public class GuardFilter extends OncePerRequestFilter {
             checkOrigin(request, localPort(request), allowedHost);
         } catch (Problem problem) {
             if (problem.status == 401) {
-                response.setHeader("WWW-Authenticate", "Basic realm=\"知屿行舟\", charset=\"UTF-8\"");
+                // realm 必须纯 ASCII：Tomcat 会静默丢弃含非 Latin-1 字符的响应头
+                response.setHeader("WWW-Authenticate", "Basic realm=\"zhiyu\", charset=\"UTF-8\"");
             }
             writeJson(request, response, problem.status, problem.getMessage());
             return;

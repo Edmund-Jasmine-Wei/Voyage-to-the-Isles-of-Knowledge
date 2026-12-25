@@ -59,6 +59,14 @@ class CloudProfileTest {
 
     @Test
     void protectedRoutesRequirePassword() throws Exception {
+        HttpURLConnection anon = (HttpURLConnection) URI.create("http://127.0.0.1:" + port + "/api/status")
+                .toURL().openConnection();
+        anon.setRequestProperty("Host", "127.0.0.1:" + port);
+        assertEquals(401, anon.getResponseCode());
+        String challenge = anon.getHeaderField("WWW-Authenticate");
+        assertNotNull(challenge, "401 必须带挑战头，否则浏览器不弹登录框");
+        assertTrue(challenge.startsWith("Basic "), challenge);
+        assertTrue(challenge.matches(".*realm=\"[\\x20-\\x7e]+\".*"), "realm 必须纯 ASCII（Tomcat 丢非 Latin-1 头）");
         assertEquals(401, call("/api/status", "127.0.0.1:" + port, null), "无口令必须 401");
         assertEquals(401, call("/api/status", "127.0.0.1:" + port, "Basic !!!!"), "坏 Base64 必须 401");
         assertEquals(401, call("/api/status", "127.0.0.1:" + port,
