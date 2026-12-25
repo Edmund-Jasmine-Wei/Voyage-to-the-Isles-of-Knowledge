@@ -99,6 +99,8 @@ tests/                   Node 测试（engine.js、前端纯函数与界面接�
 scripts/                 对拍夹具再生脚本（仅维护者、需要 python）
 openspec/                规格与变更档案（spec-driven）
 docs/java-parity-map.md  Python→Java 测试映射与已保留偏差
+docs/practice-rooms-review.md  练习三室与主线的数据闭环评估
+docs/deploy.md  上云部署手册（云档案/注册模式/备份/邮件找回）
 ```
 
 ## 接口一览
