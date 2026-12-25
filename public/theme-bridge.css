@@ -370,3 +370,20 @@ body:has(.ae-modal-open) {
     display: none;
   }
 }
+
+/* 综合练习 / 限时测验 / 错题重练（练习三境已接入生产）
+   页面主体在 Shadow DOM 内部，由 practice-room.js 挂载。 */
+body:has(#pr-room) #header,
+body:has(#pr-room) #foot {
+  display: none !important;
+}
+body:has(#pr-room) #app {
+  margin-left: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+  min-height: 100vh;
+}
+body:has(#pr-room) #app > * {
+  max-width: none !important;
+  margin-inline: 0 !important;
+}

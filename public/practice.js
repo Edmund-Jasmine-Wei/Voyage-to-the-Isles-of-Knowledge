@@ -173,7 +173,7 @@ function quizView(){
  </div>`;
 }
 // 罗盘串联用同一状态机，只换皮肤；无 compass 模块时自动退回普通练习页。
-function studyView(){return practice?.compass&&typeof compassView==='function'?compassView():quizView()}
+function studyView(){return practice?.compass&&typeof compassView==='function'?compassView():(typeof practiceRoomView==='function'&&practiceRoomView())||quizView()}
 function redrawQuiz(){
  if(practice?.compass&&typeof compassView==='function'){
   main.innerHTML=compassView();

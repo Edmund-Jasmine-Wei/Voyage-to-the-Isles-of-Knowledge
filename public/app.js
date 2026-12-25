@@ -68,6 +68,7 @@ function render(scroll=true){
  if(page==='wrong'){workbookMount();zhujuanMount();}
  if(page==='sea')initVoyager();
  if(page==='study'&&practice?.compass&&typeof bindCompass==='function')bindCompass();
+ if(page==='study'&&typeof practiceRoomMount==='function')practiceRoomMount();
  if(page==='debate'){if(!debate||debate.tid!==route[1])debate=dbInit(threadById(route[1]));renderDebate();}
  if(scroll&&!(page==='sea'&&prior[0]==='sea'&&prior[1]===route[1]))window.scrollTo(0,0);
  if(page==='course'&&route[2]&&scroll){
