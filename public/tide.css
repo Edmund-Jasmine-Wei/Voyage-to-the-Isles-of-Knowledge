@@ -204,3 +204,16 @@ body:has(#tidemap) #app{margin-left:0;padding:0;max-width:none;width:100%}
 .td-abyssl{font:italic 12px Georgia,"Songti SC",serif;fill:#b0956a}
 
 .td-chip{font-size:15px !important}
+
+/* ===== 窄屏收纳补丁（沿用本文件既有的 700 断点；写在末尾，以免被后段"艾宾浩斯版"同名规则压回） =====
+   海图 svg 可视框由 viewBox 定死（窄屏 40 60 960 640），而漂移浪路径画到 -1440..2880、
+   底部注记按整幅宽排——几何盒天然越框，历来只靠 svg 视口裁切。这里把裁切写成显式收纳，
+   并把注记字号收到可视框以内（24px 时两头各被切掉约 30px，读不全）。 */
+@media (max-width:700px){
+ .td-chartwrap{max-width:100%;overflow:hidden}
+ .td-frame{max-width:100%}
+ #tidemap .td-chart{max-width:100%;overflow:hidden}
+ .td-annot{font-size:19px}
+ /* 描边光晕随字号同比收，否则小字会被晕糊（选择器需带 #tidemap 才压得住后段的 text 规则） */
+ #tidemap .td-chart .td-annot{stroke-width:2.8px}
+}

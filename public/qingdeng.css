@@ -2343,6 +2343,13 @@ body:has(#qingdeng) { scroll-padding-top: 126px; }
 #qingdeng .study-step small { font-size: 10px; }
 #qingdeng .paper__foot { align-items: flex-start; }
 #qingdeng .site-foot__nav { gap: 8px 14px; }
+/* 窄屏触点：文字型链接抬高到 36px（只加高点击区，不改字色字号） */
+#qingdeng .site-nav a { display: inline-flex; align-items: center; min-height: 36px; }
+#qingdeng .brand { min-height: 36px; }
+#qingdeng .site-foot__nav a { display: inline-flex; align-items: center; min-height: 36px; }
+#qingdeng .text-link { min-height: 36px; }
+#qingdeng .quiet-link { display: inline-flex; align-items: center; min-height: 36px; }
+#qingdeng .task__go { display: inline-flex; align-items: center; min-height: 36px; }
 }
 @media (max-width: 430px) {
 #qingdeng .brand__disc { width: 32px; height: 32px; }

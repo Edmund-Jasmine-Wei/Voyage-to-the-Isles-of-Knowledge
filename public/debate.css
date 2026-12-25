@@ -457,3 +457,26 @@ body:has(#kraken) #app{margin-left:0;padding:0;max-width:none;width:100%}
 @media (prefers-reduced-motion:reduce){
  .lb-levi,.lb-levi .lb-eye{animation:none}
 }
+
+/* ===== 窄屏收纳补丁（沿用本文件既有的 560 断点；写在末尾，才能盖过后面"入口页"一节的规则） =====
+   1) 大厅浪层左右各外扩 10% 出血带（360 档实测 i 元素 right=396、414 档 right=455）：
+      #kraken 本就 overflow:hidden，这两条只是把出血收回框内并给场景层显式裁切——观感不变，
+      溢出源归零。
+   2) 法庭细带 / 按钮行：360 档只调 gap 与左右 padding，字号、颜色、装饰一概不动。
+   3) 作答框 16px 起，iOS 聚焦不再触发缩放。 */
+@media (max-width:560px){
+ .lb-scene{overflow:hidden}
+ .lb-waves i{left:0;right:0}
+ .db-roundline{gap:8px}
+ .db-rl-l{gap:7px}
+ .db-rl-r{gap:6px 10px}
+ .db-hintrow{gap:9px 10px}
+ .db-qbtns{gap:9px 10px}
+ /* 判决书底行三枚按钮原是行内流（挨到只剩 5px 白隙）——按 .db-final 本来的 justify-content 意图
+    立成可换行的弹性行，间距交给 gap，桌面档不动 */
+ .db-acts{display:flex;align-items:center;flex-wrap:wrap;gap:9px 10px}
+ .db-qbtns .db-rulehint{max-width:100%}
+ .db-fire{padding:11px 18px}
+ .db-skipbtn,.db-badgebtn,.db-bad{padding:10px 14px}
+ #kraken textarea{font-size:16px}
+}

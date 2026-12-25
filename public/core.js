@@ -272,3 +272,8 @@ document.addEventListener('selectionchange',()=>{if(modal.open)updateFragmentDra
 function download(name,obj){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj)],{type:'application/json'}));a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
 }
+
+// PWA 地基：注册服务线程（仅浏览器 http/https；file:// 与无 navigator 的沙箱环境跳过）。失败静默——它只是加速器，不是依赖。
+if(typeof navigator!=='undefined' && typeof location!=='undefined' && 'serviceWorker' in navigator && location.protocol.startsWith('http')){
+ addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}

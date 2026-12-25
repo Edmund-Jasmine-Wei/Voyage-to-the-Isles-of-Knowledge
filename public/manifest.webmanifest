@@ -1,0 +1,17 @@
+{
+  "name": "知屿行舟",
+  "short_name": "知屿行舟",
+  "description": "把资料读成一条能被你辩护的航线：本地优先的大学生期末复习舱。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "zh-CN",
+  "background_color": "#0e1c26",
+  "theme_color": "#0e1c26",
+  "icons": [
+    { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -167,7 +167,7 @@ select option{background:var(--surface);color:var(--text)}
  #header{position:sticky;top:0;z-index:6;background:var(--surface);box-shadow:0 1px 0 var(--line)}
  .mobile-top,#foot{display:flex;background:var(--surface);z-index:6;position:sticky;top:0}
  .mobile-top{gap:7px;padding:10px 14px;border-bottom:1px solid var(--line)}
- .mobile-top .brand{font-size:18px;margin-right:auto;gap:7px;padding-left:0}
+ .mobile-top .brand{font-size:18px;margin-right:auto;gap:7px;padding-left:0;min-height:36px}
  .mobile-top img{width:30px}
  #foot{position:fixed;top:auto;inset:auto 0 0;padding:7px 8px max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
  #foot nav{display:flex;justify-content:space-around;align-items:center;width:100%}
@@ -200,7 +200,7 @@ select option{background:var(--surface);color:var(--text)}
  .section-head{margin:21px 0 12px;gap:5px}
  .section-head h2{font-size:17px}.count{padding:2px 6px;font-size:11px}
  .toolbox{gap:8px}
- .sort select{font-size:12px;padding:4px 13px 4px 0}
+ .sort select{font-size:16px;padding:6px 13px 6px 0}
  .sort svg:first-child{display:none}
  .switch .icon{width:28px;height:26px}
  .switch svg{width:16px}
@@ -230,7 +230,7 @@ select option{background:var(--surface);color:var(--text)}
 }
 @media(max-width:395px){
  .section-head .count{display:none}
- .sort select{width:24px;color:transparent}
+ .sort select{width:34px;min-height:36px;color:transparent}
  .sort svg:first-child{display:block}.sort svg:last-child{display:none}
  .books{--book:19vw;gap:8px}
  .activity{grid-template-columns:43% 1fr;column-gap:10px;padding:13px}

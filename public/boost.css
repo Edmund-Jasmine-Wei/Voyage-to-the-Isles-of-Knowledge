@@ -8,3 +8,11 @@
 .db-chip.model{border-style:dashed;border-color:#5fb3c966;color:#bfe6f0;background:#5fb3c90c}
 .db-chip.model:before{content:"◈";color:#5fb3c9}
 .db-chip.model:hover{border-color:#8fd4e8;color:#dff3f9;background:#5fb3c922}
+
+/* 窄屏触点下限：这三枚胶囊在法庭里本就被 #kraken button{min-height:44px} 抬高（后写不改观感），
+   此处只保证脱离 #kraken 复用时也够按；桌面档与字号一概不动。 */
+@media (max-width:520px){
+ .db-boost{min-height:36px}
+ .db-boostback{min-height:36px;display:flex;align-items:center}
+ .db-chip.model{min-height:36px}
+}

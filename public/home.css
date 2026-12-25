@@ -69,3 +69,5 @@
  .ah-shortcut{width:31px;height:31px}
 }
 @media(max-width:420px){.ah-shortcut{display:none}.ah-prog{width:34%}.ah-subject b{font-size:15px}}
+
+@media(max-width:700px){.ah-browse,.ah-link{min-height:36px}}

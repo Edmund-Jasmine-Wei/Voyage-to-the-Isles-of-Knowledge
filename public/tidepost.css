@@ -2362,7 +2362,7 @@ top: 55px; right: 43px; width: 80px;
 right: -10px; bottom: 36px; width: 53px; height: 53px; font-size: 17px;
 }
   #tidepost .hero__postmark {
-width: 88vw; right: -180px; top: 62%;
+width: min(78vw, 340px); right: 0; top: 60%;
 }
   #tidepost .section-head h2 {
 font-size: 34px;
@@ -2531,6 +2531,19 @@ align-items: flex-start; flex-direction: column;
 }
   #tidepost .excerpt-panel__foot .btn {
 width: 100%;
+}
+  /* 窄屏：输入控件防 iOS 聚焦缩放 + 触点抬高到 36px */
+  #tidepost .search input {
+font-size: 16px;
+}
+  #tidepost .zp-ledger-tools select {
+font-size: 16px;
+}
+  #tidepost .brand {
+min-height: 36px;
+}
+  #tidepost .site-footer__nav a {
+display: inline-flex; align-items: center; min-height: 36px;
 }
 
 }
@@ -2935,6 +2948,7 @@ body:has(#tidepost) #app > #tidepost { width: 100%; max-width: none; margin: 0; 
   #tidepost .reply-fill__row .btn { width: 100%; }
   #tidepost .cover__actions { width: 100%; }
   #tidepost .cover__actions .btn { width: 100%; min-width: 0; }
+  #tidepost .reply-fill__input { font-size: 16px; }
 }
 @media (max-width: 420px) {
   #tidepost .post-header__actions .btn svg { flex: none; }
@@ -2989,6 +3003,6 @@ body:has(#tidepost) #app > #tidepost { width: 100%; max-width: none; margin: 0; 
 }
 @media (max-width: 420px) {
   #tidepost .post-nav { column-gap: 14px; }
-  #tidepost .post-nav a { min-height: 34px; font-size: 12.5px; }
+  #tidepost .post-nav a { min-height: 36px; font-size: 12.5px; }
   #tidepost .post-nav a::after { bottom: 2px; }
 }

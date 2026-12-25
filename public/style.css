@@ -134,6 +134,7 @@ dialog.wide{width:min(820px,94vw)}dialog.compact{width:min(440px,94vw)}
 #results small{display:block;color:var(--muted);margin-top:3px}
 @media(max-width:700px){
  :root{--round:15px}
+ input,select,textarea{font-size:16px}
  h1{font-size:22px}h2{font-size:17px}
  .panel{padding:16px}
  .btn{min-height:39px;padding:8px 12px;font-size:13px}
@@ -151,6 +152,8 @@ dialog.wide{width:min(820px,94vw)}dialog.compact{width:min(440px,94vw)}
  summary{gap:5px}
  .icon{position:relative}
  .icon:after{content:"";position:absolute;inset:-5px}
+ .textlink,.source-link,.back,.chain-source{min-height:36px}
+ .chip{min-height:32px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 
