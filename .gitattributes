@@ -1,0 +1,3 @@
+# Windows launchers must stay CRLF in every checkout (ConfigureCliTest enforces it)
+*.cmd text eol=crlf
+*.bat text eol=crlf

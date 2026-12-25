@@ -27,4 +27,4 @@ jobs:
         with:
           node-version: "24"
       - name: Frontend logic tests
-        run: node --test tests/
+        run: node --test "tests/*.test.js"
