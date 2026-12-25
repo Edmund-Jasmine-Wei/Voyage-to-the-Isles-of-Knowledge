@@ -202,3 +202,5 @@ body:has(#tidemap) #app{margin-left:0;padding:0;max-width:none;width:100%}
 }
 
 .td-abyssl{font:italic 12px Georgia,"Songti SC",serif;fill:#b0956a}
+
+.td-chip{font-size:15px !important}

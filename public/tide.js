@@ -111,35 +111,27 @@ function tideChart(data, today) {
   });
   /* 考点：骑在自己的 (t, R) 上；同 t 桶错开 */
   let nodes = '', drawn = 0;
-  /* R<5% 一律收进底部单行深渊槽（固定槽位永不叠字）；5%~60% 按真实 (t,R) 落位，最多 8 个 */
-  const abyss = data.sunken.filter(r => r.R < 0.05);
-  const rest = data.sunken.filter(r => r.R >= 0.05).slice(0, MOB ? 4 : 8);
-  const mk = (r, x, y, kind) => {
-    const raw = r.p.title, disp = raw.length > (MOB ? 6 : 7) ? raw.slice(0, (MOB ? 6 : 7) - 1) + '…' : raw;
-    const op = Math.max(0.95 - r.depth * 0.16, 0.3).toFixed(2);
+  /* 所有沉没点一律进固定槽位带（两行 × 7 槽）：自由落位在密集数据下必叠，
+     曲线与参考浪脊承担"位置"叙事，槽位承担"点名"——保持率仍按深浅排序与着色。 */
+  const SL = { cols: MOB ? 4 : 7, x0: 80, y0: SAFE + 86, dy: 52 };
+  const dx = (W - 170) / SL.cols;
+  const CAP = SL.cols * 2;
+  data.sunken.slice(0, CAP).forEach((r, i) => {
+    const x = SL.x0 + dx * ((i % SL.cols) + 0.5) + ((Math.floor(i / SL.cols) % 2) * dx) / 2;
+    const y = SL.y0 + Math.floor(i / SL.cols) * SL.dy;
+    const ML = MOB ? 4 : 5;
+    const raw = r.p.title, disp = raw.length > ML ? raw.slice(0, ML - 1) + '…' : raw;
+    const op = Math.max(0.95 - r.depth * 0.16, 0.32).toFixed(2);
     const blur = r.depth >= 3 ? ' td-blur2' : r.depth === 2 ? ' td-blur1' : '';
-    const bub = r.R >= 0.05 ? [0, 1, 2].map(j => `<circle class="td-bub" cx="${x + 16 + j * 15}" cy="${y + 4}" r="${(2 + j * .7).toFixed(1)}" fill="none" stroke="#a8d0ec" stroke-width="1" opacity=".6" style="animation-duration:${(5.6 + j * 1.4).toFixed(1)}s;animation-delay:-${(j * 2.1 + 1).toFixed(1)}s"/>`).join('') : '';
-    const note = tideAnnotate ? `<text class="td-note td-cap-${kind}" x="${x}" y="${y + 17}" text-anchor="middle">${Math.round(r.R * 100)}% · ${r.t}天${r.due ? ' · 到期' : ''}</text>` : '';
-    const seal = r.scheduled ? `<circle class="td-seal" cx="${x + (MOB ? 52 : 44)}" cy="${y - 10}" r="8"/><text class="td-sealtxt" x="${x + (MOB ? 52 : 44)}" y="${y - 6.5}" text-anchor="middle">✓</text>` : '';
+    const kind = r.due ? 'due' : r.miss ? 'miss' : 'old';
+    const note = tideAnnotate ? `<text class="td-note td-cap-${kind}" x="${x}" y="${y + 16}" text-anchor="middle">${Math.round(r.R * 100)}% · ${r.t}天${r.due ? '·到期' : ''}</text>` : '';
+    const seal = r.scheduled ? `<circle class="td-seal" cx="${x + 38}" cy="${y - 10}" r="7"/><text class="td-sealtxt" x="${x + 38}" y="${y - 6.5}" text-anchor="middle">✓</text>` : '';
     drawn++;
-    return `<g class="td-node${r.scheduled ? ' sched' : ''}">
-     <g class="td-sunk${blur}" opacity="${op}"><text class="td-sunken" x="${x}" y="${y}" text-anchor="middle">${h(disp)}</text></g>${bub}${note}${seal}</g>`;
-  };
-  const bucket = {};
-  rest.forEach(r => {
-    const k = Math.min(r.t, 30);
-    const off = (bucket[k] = (bucket[k] || 0) + 1);
-    const x = xT(k) + ((off - 1) % 2) * 150 - 75;
-    const y = Math.min(Math.max(yR(r.R), SAFE + 46), BOT - 96);
-    nodes += mk(r, x, y, r.due ? 'due' : r.miss ? 'miss' : 'old');
+    nodes += `<g class="td-node${r.scheduled ? ' sched' : ''}">
+     <g class="td-sunk${blur}" opacity="${op}"><text class="td-sunken td-chip" x="${x}" y="${y}" text-anchor="middle">${h(disp)}</text></g>${note}${seal}</g>`;
   });
-  const AB_N = MOB ? 4 : 7, AB_X0 = 80, AB_DX = (W - 170) / AB_N, AB_Y = BOT - 40;
-  abyss.slice(0, AB_N).forEach((r, i) => {
-    nodes += mk(r, AB_X0 + AB_DX * (i + 0.5), AB_Y, r.due ? 'due' : r.miss ? 'miss' : 'old');
-  });
-  if (abyss.length > AB_N) nodes += `<text class="td-abyssl" x="${W - 66}" y="${AB_Y + 17}" text-anchor="end">+${abyss.length - AB_N} 个更深</text>`;
-  const abyssLab = abyss.length ? `<text class="td-abyssl" x="${AB_X0}" y="${AB_Y - 30}">深渊带 · 保持率 &lt; 5%（槽位不再对应天数 · 共 ${abyss.length} 个）</text>
-     <path d="M${AB_X0 - 14},${AB_Y - 18} L${W - 60},${AB_Y - 18}" stroke="#8a6a2f" stroke-width="1" stroke-dasharray="3 6" opacity=".5"/>` : '';
+  const bandLab = data.sunken.length ? `<text class="td-abyssl" x="${SL.x0}" y="${SAFE + 54}">沉没带 · 保持率 &lt; 60% 或到期（按危险度从左到右 · 共 ${data.sunken.length} 个）</text>
+     <path d="M${SL.x0 - 14},${SAFE + 64} L${W - 60},${SAFE + 64}" stroke="#8a6a2f" stroke-width="1" stroke-dasharray="3 6" opacity=".5"/>` : '';
   /* 浮标：安全线以上的考点，灯在 (t,R) 位置呼吸 */
   let floats = '';
   data.afloat.slice(0, MOB ? 4 : 7).forEach((r, i) => {
@@ -187,11 +179,11 @@ function tideChart(data, today) {
      ${axis}
      ${nodes}
      ${floats}
-      ${abyssLab}
+      ${bandLab}
      <text class="td-annot" x="${W / 2}" y="${H - 8}" text-anchor="middle">月亮/星点为氛围元素，不携带数据；每个沉没点都有注记（可关）；虚线浪脊 = 不同记忆强度 S 的理论衰减</text>
     </svg>
    </div>
-   ${data.sunken.length > drawn ? `<p class="dim td-folded">还有 ${data.sunken.length - drawn} 个没画出（槽位有限，播报始终取最危险的三个）。</p>` : ''}
+   ${data.sunken.length > drawn ? `<p class="dim td-folded">还有 ${Math.max(data.sunken.length - drawn, 0)} 个没画出（槽位有限，播报始终取最危险的三个）。</p>` : ''}
   </div>`;
 }
 function tidePlan(plan, today) {
