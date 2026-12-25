@@ -533,4 +533,222 @@ class WebApiRoutesTest {
             generator.setEnabled(false);
         }
     }
+
+    // ------------------------- workspace-summary-split 后端（任务 1.1–2.4）
+
+    private static final int HEAVY_PAGES = 20;
+    private static final String HEAVY_SENTENCE = "机会成本是被放弃的最佳替代方案的价值，务必牢记。";
+
+    /** 带一份 20 页资料与一个考点的课程，用于摘要形态与原文路由。 */
+    @SuppressWarnings("unchecked")
+    private String seedHeavyCourse(String name) throws Exception {
+        StringBuilder text = new StringBuilder();
+        for (int i = 0; i < 20; i++) {
+            text.append("第 ").append(i + 1).append(" 句：").append(HEAVY_SENTENCE);
+        }
+        List<Map<String, Object>> pages = new ArrayList<>();
+        for (int i = 0; i < HEAVY_PAGES; i++) {
+            pages.add(map("label", "第 " + (i + 1) + " 页", "text", text.toString()));
+        }
+        Resp course = post("/api/courses", map("name", name, "cover", 1, "exam", "2026-12-30", "goal", 80,
+                "minutes", 30));
+        assertEquals(200, course.status());
+        String id = (String) course.json().get("id");
+        Map<String, Object> card = localCard("big");
+        card.put("quote", HEAVY_SENTENCE);
+        card.put("body", HEAVY_SENTENCE);
+        card.put("answer", HEAVY_SENTENCE);
+        Resp added = post("/api/courses/" + id + "/sources",
+                map("source", map("id", "big", "name", "厚资料.md", "type", "notes", "pages", pages),
+                        "cards", List.of(card)));
+        assertEquals(200, added.status());
+        return id;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> courseOf(Map<String, Object> workspace, String id) {
+        return ((List<Map<String, Object>>) workspace.get("courses")).stream()
+                .filter(c -> id.equals(c.get("id"))).findFirst().orElseThrow();
+    }
+
+    private java.net.http.HttpResponse<byte[]> raw(String method, String path, String ifNoneMatch)
+            throws Exception {
+        java.net.http.HttpRequest.Builder builder = java.net.http.HttpRequest
+                .newBuilder(URI.create("http://127.0.0.1:" + port + path))
+                .timeout(java.time.Duration.ofSeconds(15));
+        if ("GET".equals(method)) {
+            builder.GET();
+        } else {
+            builder.method(method, java.net.http.HttpRequest.BodyPublishers.noBody());
+        }
+        if (ifNoneMatch != null) {
+            builder.header("If-None-Match", ifNoneMatch);
+        }
+        return client().send(builder.build(), java.net.http.HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    private static int bytesOf(Resp resp) {
+        return resp.text().getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    @Test
+    @Order(7)
+    @SuppressWarnings("unchecked")
+    void sourceTextRouteServesAndSlicesPages() throws Exception {
+        String id = seedHeavyCourse("原文课");
+        String base = "/api/courses/" + id + "/sources/big/text";
+
+        Resp all = get(base);
+        assertEquals(200, all.status());
+        List<Map<String, Object>> pages = (List<Map<String, Object>>) all.json().get("pages");
+        assertEquals(HEAVY_PAGES, pages.size());
+        assertEquals(HEAVY_PAGES, ((Number) all.json().get("total")).intValue());
+        assertEquals("第 1 页", pages.get(0).get("label"));
+        assertTrue(((String) pages.get(0).get("text")).contains(HEAVY_SENTENCE));
+
+        Resp paged = get(base + "?from=2&count=3");
+        assertEquals(200, paged.status());
+        List<Map<String, Object>> slice = (List<Map<String, Object>>) paged.json().get("pages");
+        assertEquals(List.of("第 3 页", "第 4 页", "第 5 页"),
+                slice.stream().map(p -> (String) p.get("label")).toList());
+        assertEquals(HEAVY_PAGES, ((Number) paged.json().get("total")).intValue());
+
+        assertEquals(HEAVY_PAGES - 19,
+                ((List<Object>) get(base + "?from=19").json().get("pages")).size());
+        assertEquals(List.of(), get(base + "?from=999").json().get("pages"));
+        assertEquals(List.of(), get(base + "?count=0").json().get("pages"));
+        assertEquals("big", get(base + "?from=1").json().get("id"));
+
+        for (String bad : new String[]{"from=abc", "from=-1", "count=2.5", "from=", "count=-3", "from=1234567890"}) {
+            Resp rejected = get(base + "?" + bad);
+            assertEquals(400, rejected.status(), bad);
+            assertTrue(String.valueOf(rejected.json().get("error")).contains("分页"), bad);
+            assertFalse(rejected.text().contains("pages"), bad);
+        }
+
+        Resp noCourse = get("/api/courses/missing/sources/big/text");
+        assertEquals(404, noCourse.status());
+        assertTrue(noCourse.text().contains("课程不存在。"));
+        Resp noSource = get(base.replace("/big/", "/nope/"));
+        assertEquals(404, noSource.status());
+        assertTrue(noSource.text().contains("资料不存在。"));
+    }
+
+    @Test
+    @Order(8)
+    void sourceTextRouteIsRevalidatable() throws Exception {
+        String id = seedHeavyCourse("缓存课");
+        String path = "/api/courses/" + id + "/sources/big/text?from=1&count=2";
+
+        java.net.http.HttpResponse<byte[]> first = raw("GET", path, null);
+        assertEquals(200, first.statusCode());
+        String etag = first.headers().firstValue("ETag").orElse("");
+        // 强 ETag：SHA-256 前 8 字节十六进制，带引号、无 W/ 前缀，与静态文件同一算法
+        assertTrue(etag.matches("\"[0-9a-f]{16}\""), "ETag 形状：" + etag);
+
+        java.net.http.HttpResponse<byte[]> again = raw("GET", path, null);
+        assertEquals(200, again.statusCode());
+        assertEquals(etag, again.headers().firstValue("ETag").orElse(""));
+        assertArrayEquals(first.body(), again.body());
+
+        java.net.http.HttpResponse<byte[]> hit = raw("GET", path, etag);
+        assertEquals(304, hit.statusCode());
+        assertEquals(0, hit.body().length, "304 必须空正文");
+        assertEquals(etag, hit.headers().firstValue("ETag").orElse(""));
+
+        java.net.http.HttpResponse<byte[]> stale = raw("GET", path, "\"0000000000000000\"");
+        assertEquals(200, stale.statusCode());
+        assertArrayEquals(first.body(), stale.body());
+
+        // 不同切片是不同正文，也就不同 ETag
+        java.net.http.HttpResponse<byte[]> other = raw("GET",
+                "/api/courses/" + id + "/sources/big/text?from=3&count=2", null);
+        assertEquals(200, other.statusCode());
+        assertNotEquals(etag, other.headers().firstValue("ETag").orElse(""));
+
+        // 缓存头：仅文本路由放宽为 no-cache，其余 /api/* 与 404/错误路径仍是 no-store
+        assertEquals("no-cache", first.headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("no-store", raw("GET", "/api/workspace", null)
+                .headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("no-store", raw("GET", "/api/workspace?summary=1", null)
+                .headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("no-store", raw("GET", "/api/status", null)
+                .headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("no-store", raw("GET", "/api/courses/" + id + "/sources", null)
+                .headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("no-cache", raw("GET", "/api/courses/missing/sources/big/text", null)
+                .headers().firstValue("Cache-Control").orElse(""), "按 URI 形状判定，路由内不存在也不放宽为可缓存");
+    }
+
+    @Test
+    @Order(9)
+    @SuppressWarnings("unchecked")
+    void workspaceSummaryTrimsOnlyPageTextAndPointBodies() throws Exception {
+        String id = seedHeavyCourse("摘要课");
+
+        Resp full = get("/api/workspace");
+        assertEquals(200, full.status());
+        Map<String, Object> fullCourse = courseOf(full.json(), id);
+        Map<String, Object> fullSource = first((List<Map<String, Object>>) fullCourse.get("sources"));
+        Map<String, Object> fullPage = first((List<Map<String, Object>>) (Object) fullSource.get("pages"));
+        // 默认形态逐字段等于拆分前：只有 id/name/type/pages，页面仍是 label+text
+        assertEquals(List.of("id", "name", "type", "pages"), new ArrayList<>(fullSource.keySet()));
+        assertEquals(List.of("label", "text"), new ArrayList<>(fullPage.keySet()));
+        assertTrue(((String) fullPage.get("text")).length() > 100);
+        Map<String, Object> fullPoint = first((List<Map<String, Object>>) fullCourse.get("points"));
+        assertTrue(fullPoint.containsKey("body") && fullPoint.containsKey("explanation"));
+
+        Resp brief = get("/api/workspace?summary=1");
+        assertEquals(200, brief.status());
+        Map<String, Object> briefCourse = courseOf(brief.json(), id);
+        Map<String, Object> briefSource = first((List<Map<String, Object>>) briefCourse.get("sources"));
+        assertEquals(List.of("id", "name", "type", "pages", "pageCount"),
+                new ArrayList<>(briefSource.keySet()));
+        assertEquals(HEAVY_PAGES, ((Number) briefSource.get("pageCount")).intValue());
+        List<Map<String, Object>> briefPages = (List<Map<String, Object>>) briefSource.get("pages");
+        assertEquals(HEAVY_PAGES, briefPages.size());
+        assertEquals(List.of("label"), new ArrayList<>(briefPages.get(0).keySet()));
+        assertEquals(fullPage.get("label"), briefPages.get(0).get("label"));
+        for (Map<String, Object> p : briefPages) {
+            assertFalse(p.containsKey("text"));
+        }
+        Map<String, Object> briefPoint = first((List<Map<String, Object>>) briefCourse.get("points"));
+        assertFalse(briefPoint.containsKey("body"));
+        assertFalse(briefPoint.containsKey("explanation"));
+        // 除裁剪项外，其余字段（含练习进度、题目与卡片）与全量形态逐字一致
+        assertEquals(without(fullPoint, "body", "explanation"), without(briefPoint));
+        assertEquals(without(fullCourse, "sources", "points"), without(briefCourse, "sources", "points"));
+        assertEquals(without(fullSource, "pages"), without(briefSource, "pages", "pageCount"));
+        // 顶层字段与碎片/线索保持一致
+        assertEquals(without(full.json(), "courses"), without(brief.json(), "courses"));
+
+        // 其余查询参数一律忽略，仍回全量形态
+        Resp ignored = get("/api/workspace?foo=bar&summary=0");
+        assertEquals(full.text().length(), ignored.text().length());
+        assertEquals(full.json(), ignored.json());
+
+        int fullBytes = bytesOf(full);
+        int briefBytes = bytesOf(brief);
+        assertTrue(briefBytes * 4 < fullBytes, "摘要应显著小于全量：" + fullBytes + " -> " + briefBytes);
+
+        // 备份不受摘要影响：导出仍是全量，页面正文与考点 body 一个都不少
+        Resp backup = get("/api/backup");
+        assertEquals(200, backup.status());
+        Map<String, Object> backupCourse = courseOf((Map<String, Object>) backup.json().get("data"), id);
+        Map<String, Object> backupSource = first((List<Map<String, Object>>) backupCourse.get("sources"));
+        assertEquals(HEAVY_PAGES, ((List<Object>) backupSource.get("pages")).size());
+        assertEquals(List.of("id", "name", "type", "pages"), new ArrayList<>(backupSource.keySet()));
+        assertTrue(((String) first((List<Map<String, Object>>) (Object) backupSource.get("pages"))
+                .get("text")).contains(HEAVY_SENTENCE), "备份必须仍含资料原文");
+        assertTrue(first((List<Map<String, Object>>) backupCourse.get("points")).containsKey("body"));
+    }
+
+    /** 去掉若干键后的浅拷贝，用于"摘要 = 全量裁剪"的逐字段对账。 */
+    private static Map<String, Object> without(Map<String, Object> source, String... drop) {
+        Map<String, Object> out = new LinkedHashMap<>(source);
+        for (String key : drop) {
+            out.remove(key);
+        }
+        return out;
+    }
 }

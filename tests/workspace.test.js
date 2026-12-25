@@ -29,7 +29,7 @@ test('知屿与行海共用考点，可回到精确位置并按资料筛选',()=
  const run=app();
  run('const p=c.points[3];route=["sea",c.id,p.id]');
  const html=run('seaView(c)');
- assert.ok(html.includes(run('"#course/"+c.id+"/"+p.id')));
+ assert.ok(html.includes(run('"#atlas/"+c.id+"/"+p.id')));
  assert.ok(html.includes('全组串讲'));
  assert.equal(run('seaVisit.p===p'),true);
  assert.equal(run('ui.src=p.sourceId;pointList(c).split("<details id=").length-1'),run('c.points.filter(x=>x.sourceId===p.sourceId).length'));
@@ -72,7 +72,7 @@ test('知屿与行海不再重复主导航，保留课程选择和操作',()=>{
   }
   for(const key of ['course','sea']){
    const nav=run(`navLink("${key}")`);
-   assert.ok(nav.includes(`href="#${key}/${id}`));
+   assert.ok(nav.includes(`href="#${key==='course'?'atlas':key}/${id}`));
    assert.equal(nav.includes('aria-current="page"'),page===key);
   }
  }

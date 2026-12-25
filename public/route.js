@@ -141,6 +141,12 @@ function routeShared(q, quote) {
   }
   return n;
 }
+/** 全扫消费者前置：摘要启动不带页面正文，先补齐全部资料原文（已缓存则瞬时返回，不打扰）。 */
+async function routeLoadText() {
+  let told = false;
+  const { failed } = await ensureAllText(() => { if (!told) { told = true; notify('正在装载资料…', 8000); } });
+  if (failed) notify(`${failed} 份资料装载失败，其原文暂不参与比对。`, 6000);
+}
 function routeFindLocal(quote) {
   // 先扫完全部原文找精确命中；相似句候选只留一个，避免前面的候选页遮住后面的精确页。
   let cand = null;
@@ -187,7 +193,8 @@ function routeParse() {
   routeImport = { payload: res.payload, choices: {} };
   renderRouteImport();
 }
-function renderRouteImport() {
+async function renderRouteImport() {
+  await routeLoadText();
   const p = routeImport.payload;
   const rows = p.stations.map((s, i) => {
     const local = routeFindLocal(s.quote);
@@ -222,6 +229,7 @@ function routeSrcLabel(local) {
   return `${s?.name || '资料'} · 第 ${local.page + 1} 页`;
 }
 async function routeBuild() {
+  await routeLoadText();
   const p = routeImport.payload;
   const members = [], noteLines = [`导入自 ${p.author || '外部'} 的航线卡（${fragmentWhen(Date.now())}）`];
   for (let i = 0; i < p.stations.length; i++) {
@@ -396,6 +404,7 @@ async function routeMergeTake(i) {
   const t = threadById(m.tid);
   if (!t) return;
   const s = row.theirs;
+  await routeLoadText();
   const local = routeFindLocal(s.quote);
   try {
     if (local && local.exact) {

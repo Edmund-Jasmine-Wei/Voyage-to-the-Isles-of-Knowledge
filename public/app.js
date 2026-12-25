@@ -81,6 +81,7 @@ function render(scroll=true){
 async function removeCourses(cs){
  try{
   for(const c of cs)await apiSend('DELETE','/api/courses/'+c.id);
+  for(const c of cs)dropSourceText(c.id);
   state.courses=state.courses.filter(c=>!cs.includes(c));ui.wrongCourse='all';navigate('home');
  }catch(e){notify(e.message,5000)}
 }
@@ -144,8 +145,12 @@ document.addEventListener('click',e=>{
  case 'paste':return importDialog(true);
  case 'add':return importDialog(false,c);
  case 'open':return navigate('atlas/'+c.id);
- case 'source':return showSource(c,p);
- case 'read':return showSource(c,null,c.sources.find(s=>s.id===d.s),Number(d.page)||0);
+ case 'source':case 'read':{
+  // 原文按需加载要等一次请求：期间禁用按钮，避免等待中重复点击。
+  el.disabled=true;
+  const open=action==='source'?()=>showSource(c,p):()=>showSource(c,null,c.sources.find(s=>s.id===d.s),Number(d.page)||0);
+  return Promise.resolve(open()).finally(()=>{el.disabled=false});
+ }
  case 'capture-fragment':return captureFragment();
  case 'fragment-source':return openFragmentSource(d.f);
  case 'edit-fragment':return editFragment(d.f);

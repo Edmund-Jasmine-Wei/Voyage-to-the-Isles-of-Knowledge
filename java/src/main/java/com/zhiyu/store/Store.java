@@ -286,12 +286,25 @@ public class Store {
 
 
     public Map<String, Object> workspace() {
+        return workspace(false);
+    }
+
+    /**
+     * 首屏摘要形态：与 workspace() 共用同一套投影骨架（courseDict/pointDict），
+     * 只把资料页裁成 label + 页数、把考点正文与讲解去掉，其余字段逐一对全量形态。
+     * 备份、迁移、跨实现对等仍走 workspace() 全量形态，两者永不合并。
+     */
+    public Map<String, Object> workspaceSummary() {
+        return workspace(true);
+    }
+
+    private Map<String, Object> workspace(boolean summary) {
         return readTx(conn -> {
             List<Map<String, Object>> courses = new ArrayList<>();
             try (Statement st = conn.createStatement();
                  ResultSet rs = st.executeQuery("SELECT * FROM courses ORDER BY position, rowid")) {
                 while (rs.next()) {
-                    courses.add(courseDict(conn, snapshot(rs)));
+                    courses.add(courseDict(conn, snapshot(rs), summary));
                 }
             }
             Map<String, Object> out = new LinkedHashMap<>();
@@ -337,6 +350,11 @@ public class Store {
     }
 
     private Map<String, Object> courseDict(Connection conn, Map<String, Object> row) throws SQLException {
+        return courseDict(conn, row, false);
+    }
+
+    private Map<String, Object> courseDict(Connection conn, Map<String, Object> row, boolean summary)
+            throws SQLException {
         String cid = (String) row.get("id");
         Map<String, Object> course = new LinkedHashMap<>();
         course.put("id", cid);
@@ -359,7 +377,13 @@ public class Store {
                     source.put("id", rs.getString("id"));
                     source.put("name", rs.getString("name"));
                     source.put("type", rs.getString("type"));
-                    source.put("pages", Json.decoded(rs.getString("pages_json"), new ArrayList<>()));
+                    List<Object> pages = Json.decoded(rs.getString("pages_json"), new ArrayList<>());
+                    if (summary) {
+                        source.put("pages", pageLabels(pages));
+                        source.put("pageCount", pages.size());
+                    } else {
+                        source.put("pages", pages);
+                    }
                     sources.add(source);
                 }
             }
@@ -439,7 +463,7 @@ public class Store {
                             questionsByPoint.getOrDefault(rs.getString("id"), List.of()),
                             cardsByPoint.getOrDefault(rs.getString("id"), List.of()),
                             relations.getOrDefault(rs.getString("id"), List.of()),
-                            progress.get(rs.getString("id"))));
+                            progress.get(rs.getString("id")), summary));
                 }
             }
         }
@@ -637,6 +661,34 @@ public class Store {
                 return rs.next() ? rs.getString(1) : null;
             }
         }
+    }
+
+    /**
+     * 对外只读取单份资料的 pages_json（原文按需加载用）。
+     * 课程或资料不存在时抛 404 语义的 Problem，与 WebApiController.requireCourse 的文案一致。
+     */
+    public String sourcePagesJson(String courseId, String sourceId) {
+        return readTx(conn -> {
+            if (fetchCourse(conn, courseId) == null) {
+                throw new Problem("课程不存在。", 404);
+            }
+            String pagesJson = sourcePagesJson(conn, courseId, sourceId);
+            if (pagesJson == null) {
+                throw new Problem("资料不存在。", 404);
+            }
+            return pagesJson;
+        });
+    }
+
+    /** 摘要形态的页投影：每页只留 label，正文留给文本路由。 */
+    private static List<Object> pageLabels(List<Object> pages) {
+        List<Object> out = new ArrayList<>();
+        for (Object raw : pages) {
+            Map<String, Object> page = new LinkedHashMap<>();
+            page.put("label", raw instanceof Map<?, ?> map ? map.get("label") : null);
+            out.add(page);
+        }
+        return out;
     }
 
     private static List<Object> cleanTags(Object value) {
@@ -1065,16 +1117,19 @@ public class Store {
         return deleted[0];
     }
 
+    /** 摘要形态（summary=true）跳过 body 与 explanation，其余字段与全量形态逐一对齐。 */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> pointDict(Map<String, Object> row, List<Map<String, Object>> questions,
                                                  List<Map<String, Object>> flashcards, List<Object> prerequisites,
-                                                 Map<String, Object> progress) {
+                                                 Map<String, Object> progress, boolean summary) {
         Map<String, Object> point = new LinkedHashMap<>();
         point.put("id", row.get("id"));
         point.put("section", row.get("section"));
         point.put("title", row.get("title"));
-        point.put("body", row.get("body"));
-        point.put("explanation", row.get("explanation"));
+        if (!summary) {
+            point.put("body", row.get("body"));
+            point.put("explanation", row.get("explanation"));
+        }
         point.put("examples", Json.decoded((String) row.get("examples_json"), new ArrayList<>()));
         point.put("misconceptions", Json.decoded((String) row.get("misconceptions_json"), new ArrayList<>()));
         point.put("importance", row.get("importance"));

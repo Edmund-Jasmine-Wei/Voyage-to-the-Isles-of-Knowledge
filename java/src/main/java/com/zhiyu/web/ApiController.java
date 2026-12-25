@@ -66,4 +66,26 @@ public class ApiController {
             response.getOutputStream().write(payload);
         }
     }
+
+    /**
+     * 可条件复用的 JSON 写出：对最终响应字节算强 ETag（{@link Etag}，与静态文件同一算法），
+     * If-None-Match 命中就回 304 空正文，只省正文传输、不省回源校验。
+     * 供资料原文路由使用；其余接口继续走不缓存的 {@link #write}。
+     */
+    static void writeRevalidatable(HttpServletResponse response, HttpServletRequest request, Object body)
+            throws IOException {
+        byte[] payload = Json.dumps(body).getBytes(StandardCharsets.UTF_8);
+        String etag = Etag.of(payload);
+        response.setContentType("application/json; charset=utf-8");
+        response.setHeader("ETag", etag);
+        if (etag.equals(request.getHeader("If-None-Match"))) {
+            response.setStatus(HttpServletResponse.SC_NOT_MODIFIED);
+            return;
+        }
+        response.setStatus(200);
+        response.setHeader("Content-Length", String.valueOf(payload.length));
+        if (!"HEAD".equalsIgnoreCase(request.getMethod())) {
+            response.getOutputStream().write(payload);
+        }
+    }
 }

@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Port of LocalHandler.check_origin plus the fixed response headers of
@@ -40,13 +41,23 @@ public class GuardFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
+    /**
+     * 资料原文按需取路由的形状（/api/courses/{id}/sources/{sid}/text）。
+     * 它是 /api/* 里唯一的例外：正文不可变、带内容强 ETag，允许浏览器缓存但每次必须回源校验。
+     */
+    private static final Pattern SOURCE_TEXT_ROUTE =
+            Pattern.compile("^/api/courses/[^/]+/sources/[^/]+/text$");
+
     private void applyHeaders(HttpServletRequest request, HttpServletResponse response) {
         // The exact header set of server.LocalHandler.reply(), relaxed for static
         // assets: API payloads must never be cached, while files revalidate via
         // ETag/If-None-Match (StaticDispatcher), so reloads answer 304 instead of
-        // re-downloading the bundle.
-        boolean api = request.getRequestURI().startsWith("/api/");
-        response.setHeader("Cache-Control", api ? "no-store" : "no-cache");
+        // re-downloading the bundle. 资料原文路由同理放宽为 no-cache（仍每次回源校验，
+        // 只省正文传输）；含练习进度的 /api/workspace 保持 no-store，写后即读必须即时可见。
+        String uri = request.getRequestURI();
+        boolean api = uri.startsWith("/api/");
+        boolean revalidatable = SOURCE_TEXT_ROUTE.matcher(uri).matches();
+        response.setHeader("Cache-Control", api && !revalidatable ? "no-store" : "no-cache");
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
         response.setHeader("Referrer-Policy", "no-referrer");

@@ -95,7 +95,47 @@ async function api(url,body,raw=false){
  if(raw)return request('POST',url,body,true);
  return request(body===undefined?'GET':'POST',url,body);
 }
-async function refresh(){state=await apiGet('/api/workspace');return state}
+async function refresh(){state=await apiGet('/api/workspace?summary=1');return state}
+// 资料原文按需取：摘要启动不含页面正文，按 (courseId:sourceId) 取一次、内存缓存 Promise。
+// 并发调用共享同一 Promise（全扫不会重复请求）；失败绝不留在缓存里，下次调用自然重试。
+// 失效依据是"内容变必换 id"：重导入产生新 sourceId（键不同），删课程按前缀清（dropSourceText），
+// 同名 id 被重写时先 drop 再缓存。volatile（无服务/临时模式）直接读内存 state，不发请求也不缓存失败。
+const sourceTextCache=new Map();
+const sourceHasText=s=>(s?.pages||[]).every(p=>p&&typeof p.text==='string');
+function dropSourceText(courseId,sourceId){
+ const prefix=sourceId==null?courseId+':':courseId+':'+sourceId;
+ for(const key of [...sourceTextCache.keys()])if(key.startsWith(prefix))sourceTextCache.delete(key);
+}
+function ensureSourceText(courseId,sourceId){
+ const c=getCourse(courseId),s=c?.sources.find(x=>x.id===sourceId);
+ if(!s)return Promise.resolve([]);
+ if(volatile)return Promise.resolve(s.pages||[]);
+ if(sourceHasText(s))return Promise.resolve(s.pages);
+ const key=courseId+':'+sourceId;
+ let job=sourceTextCache.get(key);
+ if(!job){
+  job=apiGet(`/api/courses/${courseId}/sources/${sourceId}/text`).then(r=>(r&&r.pages)||[]);
+  job.catch(()=>sourceTextCache.delete(key));
+  sourceTextCache.set(key,job);
+ }
+ return job.then(pages=>{if(s.pages!==pages)s.pages=pages;return s.pages});
+}
+// 跨课全扫（棱镜/搜索/航线卡）入口：并行（限 4）补齐全部缺文本的资料，onProgress(已完成,总数)。
+async function ensureAllText(onProgress){
+ const queue=[];
+ for(const c of state?.courses||[])for(const s of c.sources||[])if(!sourceHasText(s))queue.push([c.id,s.id]);
+ const total=queue.length;let done=0,failed=0;
+ if(onProgress&&total)onProgress(0,total);
+ async function worker(){
+  while(queue.length){
+   const [cid,sid]=queue.pop();
+   try{await ensureSourceText(cid,sid)}catch{failed++}
+   done++;if(onProgress)onProgress(done,total);
+  }
+ }
+ await Promise.all(Array.from({length:Math.min(4,total)},worker));
+ return {total,failed};
+}
 // Read-only look at the v0.1 IndexedDB workspace so old browser data can be migrated once.
 function readLegacy(){
  return new Promise(resolve=>{
@@ -116,7 +156,7 @@ function readLegacy(){
 async function initDB(){
  try{
   volatile=false;bootError='';
-  let ws=await apiGet('/api/workspace');
+  let ws=await apiGet('/api/workspace?summary=1');
   if(!ws.courses.length&&!ws.initialized){
    const legacy=await readLegacy();
    if(legacy){
@@ -178,9 +218,14 @@ function reference(c,p){
  const s=sourceOf(c,p);
  return `<button class="source-link" data-do="source" data-c="${c.id}" data-p="${p.id}">${ico('file',15)}<span>${h(s?.name||'资料节选')}　${h(s?.pages[p.page]?.label||'')}</span>${ico('right',14)}</button>`
 }
-function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start=null){
+async function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start=null){
  if(!s)return;
- const pg=s.pages[page],q=p?.quote||highlight;
+ // 懒加载：先补齐该资料正文再弹窗；失败只提示，绝不弹出没有正文的空窗（翻页失败时停留在当前页）。
+ try{await ensureSourceText(c.id,s.id)}
+ catch(e){notify((e&&e.message)||'原文加载失败，请稍后重试。',5000);return}
+ const pg=s.pages?.[page];
+ if(!pg||typeof pg.text!=='string'){notify('这一页的原文缺失。',5000);return}
+ const q=p?.quote||highlight;
  let idx=q?pg.text.indexOf(q):-1;
  // A saved fragment carries the exact offset where it was picked; use it so repeated
  // sentences in the same page don't jump back to the first occurrence.

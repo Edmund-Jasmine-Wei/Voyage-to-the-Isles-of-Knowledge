@@ -413,6 +413,111 @@ class StoreTest {
                 m("kind", "other", "version", 1, "data", m())));
     }
 
+    // ------------------------------------------------ 首屏摘要形态（1.1 / 1.2）
+
+    /** 摘要相对全量允许缺失的字段（裁剪集合）与允许新增的字段，二者之外必须逐字段一致。 */
+    private static final java.util.Set<String> SUMMARY_DROPS = java.util.Set.of(
+            "courses[].sources[].pages[].text", "courses[].points[].body", "courses[].points[].explanation");
+    private static final java.util.Set<String> SUMMARY_ADDS = java.util.Set.of("courses[].sources[].pageCount");
+
+    /**
+     * 同一 fixture 下 summary 与 full 的逐字段对账：这是防"双形态漂移"的关键——
+     * 哪天全量形态加了字段而摘要漏投影、或摘要多塞/少删了东西，这里都会立刻失败。
+     */
+    private static void assertSummaryIsProjection(Object full, Object brief, String path) {
+        if (full instanceof Map<?, ?> fm && brief instanceof Map<?, ?> bm) {
+            for (Map.Entry<?, ?> entry : fm.entrySet()) {
+                String child = path.isEmpty() ? String.valueOf(entry.getKey())
+                        : path + "." + entry.getKey();
+                if (!bm.containsKey(entry.getKey())) {
+                    assertTrue(SUMMARY_DROPS.contains(child), "摘要缺了未列入裁剪的字段：" + child);
+                    continue;
+                }
+                assertSummaryIsProjection(entry.getValue(), bm.get(entry.getKey()), child);
+            }
+            for (Object key : bm.keySet()) {
+                String child = path.isEmpty() ? String.valueOf(key) : path + "." + key;
+                assertTrue(fm.containsKey(key) || SUMMARY_ADDS.contains(child),
+                        "摘要冒出全量形态没有的字段：" + child);
+            }
+        } else if (full instanceof List<?> fl && brief instanceof List<?> bl) {
+            assertEquals(fl.size(), bl.size(), "列表长度不一致：" + path);
+            for (int i = 0; i < fl.size(); i++) {
+                assertSummaryIsProjection(fl.get(i), bl.get(i), path + "[]");
+            }
+        } else {
+            assertEquals(full, brief, "同一字段取值不一致：" + path);
+        }
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void summaryWorkspaceIsFieldByFieldProjectionOfFull() throws Exception {
+        Store s = makeStore();
+        s.migrateV1(v1Workspace());
+        Map<String, Object> fragment = s.addFragment(m("courseId", "c1", "sourceId", "s1", "page", 0,
+                "quote", "机会成本是被放弃的最佳替代方案的价值。", "note", "对比线索", "tags", list("重点")));
+        s.createThread(m("title", "成本对比", "fragmentIds", list(fragment.get("id"))));
+
+        Map<String, Object> full = s.workspace();
+        Map<String, Object> brief = s.workspaceSummary();
+
+        assertSummaryIsProjection(full, brief, "");
+
+        // 裁剪确实生效（防止哪天两边都留全文却仍"对账通过"）
+        List<Map<String, Object>> courses = (List<Map<String, Object>>) full.get("courses");
+        List<Map<String, Object>> briefCourses = (List<Map<String, Object>>) brief.get("courses");
+        Map<String, Object> fullSource = (Map<String, Object>) ((List<Object>) courses.get(0)
+                .get("sources")).get(0);
+        Map<String, Object> briefSource = (Map<String, Object>) ((List<Object>) briefCourses.get(0)
+                .get("sources")).get(0);
+        Map<String, Object> fullPage = (Map<String, Object>) ((List<Object>) fullSource.get("pages")).get(0);
+        Map<String, Object> briefPage = (Map<String, Object>) ((List<Object>) briefSource.get("pages")).get(0);
+        assertEquals(List.of("label", "text"), new ArrayList<>(fullPage.keySet()));
+        assertEquals(List.of("label"), new ArrayList<>(briefPage.keySet()));
+        assertEquals(fullPage.get("label"), briefPage.get("label"));
+        assertEquals(1, num(briefSource.get("pageCount")));
+        Map<String, Object> fullPoint = (Map<String, Object>) ((List<Object>) courses.get(0)
+                .get("points")).get(0);
+        Map<String, Object> briefPoint = (Map<String, Object>) ((List<Object>) briefCourses.get(0)
+                .get("points")).get(0);
+        assertTrue(fullPoint.containsKey("body") && fullPoint.containsKey("explanation"));
+        assertFalse(briefPoint.containsKey("body"));
+        assertFalse(briefPoint.containsKey("explanation"));
+        // 摘要里练习进度与题卡仍在（首屏要显示风险与卡片）
+        assertEquals(fullPoint.get("track"), briefPoint.get("track"));
+        assertEquals(fullPoint.get("questions"), briefPoint.get("questions"));
+        assertEquals(fullPoint.get("flashcards"), briefPoint.get("flashcards"));
+        // 顶层字段与碎片、线索保持全量
+        assertEquals(full.get("version"), brief.get("version"));
+        assertEquals(full.get("name"), brief.get("name"));
+        assertEquals(full.get("initialized"), brief.get("initialized"));
+        assertEquals(full.get("fragments"), brief.get("fragments"));
+        assertEquals(full.get("threads"), brief.get("threads"));
+        // 全量形态未被改动，且同内容重复投影字节稳定（文本路由的 ETag 靠这一点）
+        assertEquals(full, s.workspace());
+        assertEquals(Json.dumps(brief), Json.dumps(s.workspaceSummary()));
+        assertTrue(Json.dumps(brief).length() < Json.dumps(full).length());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void sourcePagesJsonReadsTextAndAnswersNotFound() throws Exception {
+        Store s = makeStore();
+        s.migrateV1(v1Workspace());
+        List<Map<String, Object>> pages = Json.decoded(s.sourcePagesJson("c1", "s1"), new ArrayList<>());
+        assertEquals(1, pages.size());
+        assertEquals("第 1–2 行", pages.get(0).get("label"));
+        assertTrue(String.valueOf(pages.get(0).get("text")).contains("沉没成本"));
+
+        Problem missingSource = assertThrows(Problem.class, () -> s.sourcePagesJson("c1", "nope"));
+        assertEquals(404, missingSource.status);
+        assertEquals("资料不存在。", missingSource.getMessage());
+        Problem missingCourse = assertThrows(Problem.class, () -> s.sourcePagesJson("nope", "s1"));
+        assertEquals(404, missingCourse.status);
+        assertEquals("课程不存在。", missingCourse.getMessage());
+    }
+
     // ------------------------------------------------------ GenerationStorage
 
     private static Map<String, Object> aiPayloadPoint(String title, String key) {

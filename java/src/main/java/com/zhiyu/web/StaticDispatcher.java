@@ -126,7 +126,7 @@ public class StaticDispatcher {
             return;
         }
         // Conditional GET: strong ETag over the bytes + file mtime.
-        String etag = etag(content);
+        String etag = Etag.of(content);
         response.setHeader("ETag", etag);
         try {
             response.setDateHeader("Last-Modified", Files.getLastModifiedTime(file).toMillis());
@@ -145,20 +145,6 @@ public class StaticDispatcher {
         response.setHeader("Content-Length", String.valueOf(content.length));
         if (body) {
             response.getOutputStream().write(content);
-        }
-    }
-
-    private static String etag(byte[] content) {
-        try {
-            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(content);
-            StringBuilder hex = new StringBuilder("\"");
-            for (int i = 0; i < 8; i++) {
-                hex.append(Character.forDigit((digest[i] >> 4) & 0xF, 16))
-                        .append(Character.forDigit(digest[i] & 0xF, 16));
-            }
-            return hex.append('"').toString();
-        } catch (java.security.NoSuchAlgorithmException e) {
-            return "\"" + Integer.toHexString(java.util.Arrays.hashCode(content)) + "\"";
         }
     }
 

@@ -101,7 +101,7 @@ docs/java-parity-map.md  Python→Java 测试映射与已保留偏差
 | 方法 | 路径 | 说明 |
 |---|---|---|
 | GET | `/api/status` | 模型配置状态（不含密钥） |
-| GET | `/api/workspace` | 全量状态：称呼、课程、资料、碎片、线索、知识点、题目、闪卡、进度 |
+| GET | `/api/workspace` | 全量状态：称呼、课程、资料、碎片、线索、知识点、题目、闪卡、进度；`?summary=1` 为首屏摘要形态（页面只留 `label` 与页数、考点不含正文），原文经 `GET /api/courses/{id}/sources/{sid}/text` 按需装载（强 ETag，304 复用） |
 | PUT | `/api/profile` | 保存称呼 |
 | POST / PATCH / DELETE | `/api/courses[/{id}]` | 课程新增 / 修改 / 删除（级联清理资料、碎片与记录） |
 | POST | `/api/courses/{id}/sources` | 提交已解析资料与本机引擎整理的考点（`origin=local`） |

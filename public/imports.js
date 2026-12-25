@@ -45,7 +45,7 @@ function courseSettings(c){
    error.textContent='';
    // A timeout can happen after the server has already created this course.
    let created;
-   if(verifyCreate)created=(await apiGet('/api/workspace')).courses.find(x=>x.id===createId);
+   if(verifyCreate)created=(await apiGet('/api/workspace?summary=1')).courses.find(x=>x.id===createId);
    verifyCreate=!c;
    const result=c||created?await apiSend('PATCH','/api/courses/'+createId,fields):await api('/api/courses',{...fields,id:createId});
    if(c)Object.assign(c,result);
@@ -265,7 +265,7 @@ function importDialog(asText=false,c){
   $('#newFields').hidden=true;
  }
  async function reconcile(){
-  const workspace=await apiGet('/api/workspace');
+  const workspace=await apiGet('/api/workspace?summary=1');
   state=workspace;
   const course=getCourse(destination||draftId);
   if(!course){
@@ -287,6 +287,8 @@ function importDialog(asText=false,c){
   const sources=[];
   // Match Store.sourceContent without changing the text used for citations.
   const content=pages=>pages.map(p=>p.text).join('\n').replace(/[\s\u0085\u200b\u2060]+/gu,' ').trim();
+  // 摘要启动里旧资料只有 label：去重比对前先按需补齐旧资料正文（走文本缓存，不整包重传）。
+  if(old?.sources?.length)await Promise.all(old.sources.map(s=>ensureSourceText(old.id,s.id).catch(()=>{})));
   const seen=new Set((old?.sources||[]).map(s=>content(s.pages)));
   let count=0;
   for(const [i,row] of queue.entries()){
@@ -371,6 +373,7 @@ function importDialog(asText=false,c){
     try{
      const payload=cards.length?{source,cards}:{source,cards,sourceOnly:true};
      const result=await api(`/api/courses/${destination}/sources`,payload);
+     dropSourceText(destination,source.id); // 重试沿用同一 id：让可能的重写覆盖旧缓存
      row.saved=true;
      row.added=result.added;
     }catch(err){row.error=err.message}

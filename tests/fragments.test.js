@@ -173,7 +173,7 @@ test('棱镜：精确命中与共享词候选分区、零命中诚实、并入�
   assert.equal(run('prismSearch("机会成本").hits.length'), 1);
   const none = run('JSON.stringify(prismSearch("量子"))');
   assert.match(none, /"hits":\[\]/);
-  run('openPrism("t1")');
+  await run('openPrism("t1")');
   const [title, html] = run('__pop');
   assert.match(title, /资料棱镜/);
   assert.match(html, /<mark>成本<\/mark>/, '命中句高亮概念词');

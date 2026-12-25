@@ -3,6 +3,7 @@ package com.zhiyu.web;
 import com.zhiyu.Problem;
 import com.zhiyu.gen.Generator;
 import com.zhiyu.gen.Pipeline;
+import com.zhiyu.store.Json;
 import com.zhiyu.store.Store;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -42,7 +45,49 @@ public class WebApiController {
 
     @GetMapping("/api/workspace")
     public void workspace(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.workspace());
+        // ?summary=1 只用于首屏；不带参数仍是全量形态（备份、迁移、对等验收都靠它）。其余参数忽略。
+        boolean summary = "1".equals(request.getParameter("summary"));
+        ApiController.write(response, request, summary ? store.workspaceSummary() : store.workspace());
+    }
+
+    /**
+     * 资料原文按需取：返回该资料 pages（label + text）的一个切片，缺省分页参数即全量。
+     * 响应带内容强 ETag 并支持 If-None-Match → 304，见 {@link ApiController#writeRevalidatable}。
+     */
+    @GetMapping("/api/courses/{id}/sources/{sid}/text")
+    public void sourceText(@PathVariable("id") String id, @PathVariable("sid") String sid,
+                           HttpServletRequest request, HttpServletResponse response) throws IOException {
+        requireCourse(id);
+        List<Object> pages = Json.decoded(store.sourcePagesJson(id, sid), new ArrayList<>());
+        int from = nonNegativeInt(request, "from", 0);
+        int count = nonNegativeInt(request, "count", pages.size());
+        int begin = Math.min(from, pages.size());
+        int end = Math.min(begin + count, pages.size());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", sid);
+        out.put("total", pages.size());
+        out.put("pages", new ArrayList<>(pages.subList(begin, end)));
+        ApiController.writeRevalidatable(response, request, out);
+    }
+
+    /** 分页参数必须是非负整数（纯数字），否则 400 中文错误；缺省时用 fallback。 */
+    private static int nonNegativeInt(HttpServletRequest request, String name, int fallback) {
+        String raw = request.getParameter(name);
+        if (raw == null) {
+            return fallback;
+        }
+        if (raw.isEmpty() || raw.length() > 9) {
+            throw new Problem("分页参数无效，from 与 count 需为非负整数。", 400);
+        }
+        int value = 0;
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c < '0' || c > '9') {
+                throw new Problem("分页参数无效，from 与 count 需为非负整数。", 400);
+            }
+            value = value * 10 + (c - '0');
+        }
+        return value;
     }
 
     @PutMapping("/api/profile")
