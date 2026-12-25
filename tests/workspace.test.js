@@ -107,7 +107,7 @@ test('侧栏以知新、温故、游戏标注入口，分组标题不可点击',
  const groups=[...html.matchAll(/<nav\b[^>]*aria-labelledby="([^"]+)"[^>]*>([\s\S]*?)<\/nav>/g)];
  assert.equal(groups.length,3);
  assert.notEqual(groups[0][1],groups[1][1]);
- const expected=[['知新',['我的资料','知屿','行海','线索','观澜']],['温故',['复习计划','错题本']],['游戏',['海难法庭']]];
+ const expected=[['知新',['我的资料','知屿','行海','线索','观澜']],['温故',['复习计划','错题本','记忆潮汐']],['游戏',['海难法庭']]];
  groups.forEach(([,id,body],i)=>{
   const [title,links]=expected[i];
   assert.ok(body.trimStart().startsWith('<div class="nav-title" id="'+id+'">'+title+'</div>'));

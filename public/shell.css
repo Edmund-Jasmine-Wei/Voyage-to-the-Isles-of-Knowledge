@@ -239,3 +239,5 @@ select option{background:var(--surface);color:var(--text)}
  .study-links span{font-size:11px}
  .book-row .btn{font-size:12px;padding:5px}
 }
+
+.rail nav em.em-risk,.aux-nav em.em-risk{background:var(--warm-bg);color:var(--warm)}

@@ -41,7 +41,7 @@ function tideView() {
     : tideChart(data, today) + tidePlan(plan, today);
   return `<div class="td-page" id="tidemap">
    <header class="td-bar">
-    <a class="td-back" href="#plan">${ico('left', 15)}返回计划</a>
+    <a class="td-back" href="#plan">${ico('left', 15)}返回青灯</a>
     <h1>记忆潮汐 <span class="td-rev">TIDE CHART · 夜航</span></h1>
     <div class="td-tools">
      <button type="button" class="td-toggle" data-do="tide-annot" aria-pressed="${tideAnnotate}">信号注记 · ${tideAnnotate ? '开' : '关'}</button>

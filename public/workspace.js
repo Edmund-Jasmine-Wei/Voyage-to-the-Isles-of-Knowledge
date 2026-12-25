@@ -1,7 +1,7 @@
 'use strict';
 const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',pack:'拆信',inbox:'我的资料',catalog:'知屿',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭',lobby:'海难法庭'};
-const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',game:'shipwreck'};
-const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享',game:'利维坦的法庭'};
+const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',tide:'moon',game:'shipwreck'};
+const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享',game:'利维坦的法庭',tide:'正在丢什么'};
 const pref=(key,value)=>{
  try{
   if(value===undefined)return localStorage.getItem('zhiyu.'+key);
@@ -36,8 +36,9 @@ function rememberCourse(c){
 function navLink(k){
  const view=route[0]==='study'?(practice?.returnTo?'sea':'course'):route[0]==='lobby'?'game':route[0], c=selectedCourse();
  const target=(k==='course'||k==='sea')&&c?k+'/'+c.id:k;
- const n=k==='wrong'&&state.courses.reduce((a,c)=>a+stats(c).wrong,0);
- return `<a href="#${target}" ${view===k?'aria-current="page"':''}>${ico(navIcons[k],21)}<span>${sections[k]}</span>${navNotes[k]?`<small>${navNotes[k]}</small>`:''}${n?`<em>${n}</em>`:''}</a>`;
+ const n=k==='wrong'?state.courses.reduce((a,c)=>a+stats(c).wrong,0)
+  :k==='tide'&&typeof tideSignals==='function'?tideSignals(state.courses,dateKey()).sunken.length:0;
+ return `<a href="#${target}" ${view===k?'aria-current="page"':''}>${ico(navIcons[k],21)}<span>${sections[k]}</span>${navNotes[k]?`<small>${navNotes[k]}</small>`:''}${n?`<em class="${k==='tide'?'em-risk':''}">${n}</em>`:''}</a>`;
 }
 function header(){
  const dark=document.documentElement.dataset.theme==='dark';
@@ -51,7 +52,7 @@ function header(){
  <nav aria-labelledby="nav-learn"><div class="nav-title" id="nav-learn">知新</div>
   ${['home','course','sea','threads','shelf'].map(navLink).join('')}</nav>
  <nav aria-labelledby="nav-review"><div class="nav-title" id="nav-review">温故</div>
-  ${navLink('plan')}${navLink('wrong')}</nav>
+  ${navLink('plan')}${navLink('wrong')}${navLink('tide')}</nav>
  <nav aria-labelledby="nav-game"><div class="nav-title" id="nav-game">游戏</div>
   ${navLink('game')}</nav>
  <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${volatile?'临时模式':bootError?'服务异常':'本机工作区'}</small></span>${ico('gear')}</button></div></div>
