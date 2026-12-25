@@ -38,7 +38,7 @@ function render(scroll=true){
  if(route[0]==='study'&&(!practice||practice.c.id!==route[1]))route[0]='course';
  if(route[0]==='debate'&&!threadById(route[1]))route[0]='threads';
  if(route[0]==='game')route=['lobby'];
- const page=route[0],learning=page==='course'||page==='sea';
+ const page=route[0],learning=page==='course'||page==='sea'||page==='atlas';
  if(learning&&!current())route=[page,selectedCourse()?.id];
  const changed=prior.join('/')!==route.join('/');
  const c=current();
@@ -56,12 +56,14 @@ function render(scroll=true){
  main.className='wrap '+(page==='home'?'home':'inner');
  main.innerHTML=bootBanner()+
  (learning&&!c?empty('book','先添加一份学习资料','上传文件或从观澜添加示例课。',btn('import','上传资料','upload')):
- page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='lobby'?lobbyView():page==='tide'?tideView():page==='plan'?qingdengView():(page==='shelf'||page==='pack')?tidepostView():page==='inbox'?inboxView():page==='catalog'?catalogView(c):page==='wrong'?zhujuanView():home());
+ page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='lobby'?lobbyView():page==='tide'?tideView():page==='plan'?qingdengView():(page==='shelf'||page==='pack')?tidepostView():page==='inbox'?inboxView():page==='catalog'?catalogView(c):page==='atlas'?atlasView():page==='darkroom'?darkroomView():page==='wrong'?zhujuanView():home());
  header();
  if(page==='home')selectBook(selectedCourse(),true);
  if(page==='shelf'||page==='pack')tidepostMount();
  if(page==='inbox')inboxMount();
  if(page==='catalog')catalogMount();
+ if(page==='atlas')atlasMount();
+ if(page==='darkroom')darkroomMount();
  if(page==='plan')qingdengMount();
  if(page==='wrong'){workbookMount();zhujuanMount();}
  if(page==='sea')initVoyager();

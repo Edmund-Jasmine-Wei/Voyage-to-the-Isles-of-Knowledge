@@ -63,7 +63,7 @@ function turnGallery(index){
 }
 function studyTitle(c,sea=false){
  return `<div class="study-title"><h1>${sea?'行海':'知屿'}</h1><label> <select id="choose-course" aria-label="切换课程">${pick(orderedCourses().map(x=>[x.id,x.name]),c.id)}</select>${ico('down',16)}</label>
- <div class="inline study-actions">${btn('generate','AI 生成','ai','white small',`data-c="${h(c.id)}"`)}${btn('add','添加资料','plus','white small')}${iconBtn('course-menu','more','课程选项')}</div>
+ <div class="inline study-actions">${btn('generate','AI 生成','ai','white small',`data-c="${h(c.id)}"`)}${btn('add','添加资料','plus','white small')}<a class="btn white small atlas-entry" href="#atlas/${h(c.id)}" title="打开群屿图志" aria-label="打开群屿图志">${ico('island',16)}<span>群屿图志</span></a>${iconBtn('course-menu','more','课程选项')}</div>
  <div class="study-tools"></div></div>
  <div id="gen-panel">${genJob&&genJob.courseId===c.id&&genJob.status!=='none'?`<section class="panel gen-panel">${genPanelContent(c,genJob)}</section>`:''}</div>`;
 }

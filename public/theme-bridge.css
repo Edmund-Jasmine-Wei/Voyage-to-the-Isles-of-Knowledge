@@ -339,3 +339,34 @@ body:has(#zhujuan) #app > * {
     max-height: 55vh;
   }
 }
+
+/* 知屿 · 群屿图志 / 线索 · 证据暗房（A/E 样稿） */
+body:has(#ae-atlas) #header,
+body:has(#ae-atlas) #foot,
+body:has(#ae-darkroom) #header,
+body:has(#ae-darkroom) #foot {
+  display: none !important;
+}
+body:has(#ae-atlas) #app,
+body:has(#ae-darkroom) #app {
+  margin-left: 0 !important;
+  padding: 0 !important;
+  max-width: none !important;
+  min-height: 100vh;
+}
+body:has(#ae-atlas) #app > *,
+body:has(#ae-darkroom) #app > * {
+  max-width: none !important;
+  margin-inline: 0 !important;
+}
+body:has(.ae-modal-open) {
+  overflow: hidden;
+}
+@media (max-width: 560px) {
+  .study-actions .atlas-entry {
+    padding-inline: 10px;
+  }
+  .study-actions .atlas-entry span {
+    display: none;
+  }
+}

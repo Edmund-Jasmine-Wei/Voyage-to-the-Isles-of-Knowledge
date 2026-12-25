@@ -131,7 +131,7 @@ function threadCard(t){
 function threadsView(){
  const threads=[...(state.threads||[])].sort((a,b)=>(b.updated||0)-(a.updated||0));
  const fragments=state.fragments||[];
- return pageTitle('线索','观海 · 把散落在不同资料里的碎片，按自己的理解串成一条线。',`<span class="inline">${btn('route-import','导入航线','download','white small')}${btn('new-thread','新建线索','plus')}</span>`)+
+ return pageTitle('线索','观海 · 把散落在不同资料里的碎片，按自己的理解串成一条线。',`<span class="inline"><a class="btn white small" href="#darkroom" title="打开证据暗房">${ico('moon',16)}证据暗房</a>${btn('route-import','导入航线','download','white small')}${btn('new-thread','新建线索','plus')}</span>`)+
  `<div class="thread-summary"><span class="thread-summary-copy">${ico('link',18)}<span><b>${threads.length} 条线索</b>，已收集 ${fragments.length} 条碎片</span></span>${btn('home','去资料里拾取','book','white small')}</div>`+
  (threads.length?`<div class="thread-list">${threads.map(threadCard).join('')}</div>`:
  empty('link','还没有线索','打开一份资料，划选最打动你的句子；收藏几条之后，再把它们按自己的理解串起来。',fragments.length?btn('home','去资料里找碎片','book'):btn('import','上传资料','upload')));
