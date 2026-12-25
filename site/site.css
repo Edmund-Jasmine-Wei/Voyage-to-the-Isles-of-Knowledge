@@ -1,0 +1,97 @@
+/* 知屿行舟 · 官网 —— 与产品同一套设计语言：夜航藏蓝 + 青花纸白 + 鎏金 */
+:root{
+  --navy:#0e1c26;--navy2:#12293a;--paper:#fbfaf5;--surface:#fffef9;
+  --ink:#112f40;--text:#2c4453;--muted:#5a7180;--line:#dde4e2;
+  --teal:#145867;--gold:#d9a05b;--gold2:#efd199;--warm:#9e522e;
+  --serif:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif;
+  --sans:"PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans SC",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+section[id]{scroll-margin-top:70px}
+body,h1,h2,p,figure,ol,ul,li{margin:0;padding:0}
+body{font:16px/1.75 var(--sans);color:var(--text);background:var(--paper);-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1150px;margin:0 auto;padding:0 clamp(20px,4vw,44px)}
+h1,h2{font-family:var(--serif);letter-spacing:.5px}
+
+/* 顶栏 */
+.top{position:sticky;top:0;z-index:9;background:#0e1c26f2;backdrop-filter:blur(8px);border-bottom:1px solid #27404a}
+.bar{display:flex;align-items:center;gap:10px;height:58px}
+.word{color:#e9f2f2;font-family:var(--serif);font-size:19px;letter-spacing:2px}
+.nav{margin-left:auto;display:flex;align-items:center;gap:clamp(12px,2.6vw,30px);font-size:14.5px;color:#9db3b9}
+.nav a:hover{color:var(--gold2)}
+.nav .gh{border:1px solid #2c4a58;border-radius:99px;padding:5px 15px;color:#c6d6d8}
+.nav .gh:hover{border-color:var(--gold);color:var(--gold2)}
+
+/* 英雄区 */
+.hero{background:
+  radial-gradient(72% 90% at 82% 8%,#1b3547 0%,transparent 55%),
+  radial-gradient(46% 34% at 14% 96%,#143a3c55 0%,transparent 70%),
+  linear-gradient(180deg,var(--navy) 0%,var(--navy2) 100%);
+  color:#c6d6d8;padding:clamp(56px,9vw,104px) 0 clamp(40px,6vw,72px)}
+.kicker{font:600 12.5px/1 var(--sans);letter-spacing:3.5px;color:#7fc4c9;text-transform:uppercase}
+.hero h1{font-size:clamp(34px,6.2vw,64px);line-height:1.28;color:#eef5f4;margin:18px 0 22px;font-weight:700}
+.hero h1 em{font-style:normal;color:var(--gold2);border-bottom:3px solid #d9a05b55;padding-bottom:2px}
+.hero .sub{max-width:640px;font-size:clamp(15.5px,1.7vw,18px);color:#a9bec4}
+.hero .sub b{color:#e9f2f2}
+.cta{margin-top:30px;display:flex;gap:14px;flex-wrap:wrap}
+.btn{display:inline-block;border-radius:10px;padding:12px 26px;font-weight:650;font-size:15.5px;transition:transform .15s,box-shadow .15s}
+.btn.gold{background:linear-gradient(180deg,#e7bc7d,#d9a05b);color:#241a08;box-shadow:0 6px 22px #d9a05b33}
+.btn.gold:hover{transform:translateY(-2px)}
+.btn.ghost{border:1px solid #3d5b69;color:#c6d6d8}
+.btn.ghost:hover{border-color:var(--gold);color:var(--gold2)}
+.frame{margin-top:clamp(38px,6vw,64px);border:1px solid #2c4a58;border-radius:14px;overflow:hidden;background:#0a161e;box-shadow:0 26px 70px #00000066}
+.frame img{display:block;width:100%;height:auto}
+.frame figcaption{padding:11px 18px;font-size:13px;color:#8aa0a8;border-top:1px solid #223a47;text-align:center}
+
+/* 主线 */
+.line{padding:clamp(56px,8vw,92px) 0 26px}
+.line h2,.rooms h2,.rules h2,.start h2{font-size:clamp(25px,3.4vw,36px);color:var(--ink);font-weight:700}
+.lead{color:var(--muted);margin:10px 0 34px}
+.steps{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.steps li{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px 20px 16px;box-shadow:0 2px 8px #11303f08}
+.steps span{font:700 12px/1 var(--serif);color:var(--warm);letter-spacing:1.5px}
+.steps b{display:block;font-size:17.5px;color:var(--ink);margin:6px 0 4px;font-family:var(--serif)}
+.steps p{font-size:14.2px;color:var(--muted);line-height:1.7}
+
+/* 舱室 */
+.rooms{padding:clamp(40px,6vw,66px) 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 2px 8px #11303f08;transition:transform .16s,box-shadow .16s}
+.card:hover{transform:translateY(-3px);box-shadow:0 12px 30px #11303f1a}
+.card img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-bottom:1px solid var(--line)}
+.card figcaption{padding:14px 16px 16px;font-size:13.8px;color:var(--muted);line-height:1.66}
+.card figcaption b{display:block;font-family:var(--serif);font-size:16px;color:var(--ink);margin-bottom:3px;letter-spacing:.5px}
+
+/* 原则 */
+.rules{background:linear-gradient(180deg,var(--navy) 0%,#10222e 100%);color:#a9bec4;padding:clamp(56px,8vw,90px) 0;margin-top:clamp(30px,5vw,56px)}
+.rules h2{color:#eef5f4}
+.rules .rule{margin-top:26px;padding-left:18px;border-left:3px solid var(--gold)}
+.rules .rule b{display:block;font-family:var(--serif);font-size:19px;color:var(--gold2);letter-spacing:1px}
+.rules .rule p{font-size:14.8px;max-width:680px;margin-top:4px}
+
+/* 开始 */
+.start{padding:clamp(56px,8vw,90px) 0}
+.run{list-style:none;counter-reset:r;margin-top:26px;display:grid;gap:12px;max-width:760px}
+.run li{display:flex;gap:14px;align-items:baseline;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 18px;font-size:15px}
+.run span{flex:0 0 26px;height:26px;border-radius:50%;background:var(--teal);color:#fff;font:700 14px/26px var(--serif);text-align:center}
+.run a{color:var(--teal);border-bottom:1px dashed var(--teal)}
+code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:#e6efec;border-radius:5px;padding:1px 7px;color:var(--ink)}
+.author{margin-top:30px;max-width:760px;background:var(--warm-bg,#f7ead9);border:1px solid #e2c9a8;border-radius:14px;padding:20px 24px}
+.author b{font-family:var(--serif);color:var(--warm);font-size:17px;letter-spacing:1px}
+.author p{font-size:14.6px;color:#5a4632;margin-top:6px}
+
+/* 页脚 */
+footer{background:var(--navy);color:#8aa0a8;padding:26px 0 34px;font-size:13.5px}
+.foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.foot a{color:#7fc4c9}
+
+@media (max-width:900px){
+  .steps{grid-template-columns:repeat(2,1fr)}
+  .grid{grid-template-columns:repeat(2,1fr)}
+}
+@media (max-width:620px){
+  .steps,.grid{grid-template-columns:1fr}
+  .nav a:not(.gh){display:none}
+}
