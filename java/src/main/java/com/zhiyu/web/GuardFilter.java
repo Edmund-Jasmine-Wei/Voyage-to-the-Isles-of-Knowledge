@@ -102,6 +102,10 @@ public class GuardFilter extends OncePerRequestFilter {
     private static final Pattern SOURCE_TEXT_ROUTE =
             Pattern.compile("^/api/courses/[^/]+/sources/[^/]+/text$");
 
+    /** 允许短缓存的静态图片扩展名（JS/CSS 不在此列——升级后必须即时可见）。 */
+    private static final Pattern MEDIA_EXT =
+            Pattern.compile("\\.(png|webp|jpe?g|gif|ico|svg)$", Pattern.CASE_INSENSITIVE);
+
     private void applyHeaders(HttpServletRequest request, HttpServletResponse response) {
         // The exact header set of server.LocalHandler.reply(), relaxed for static
         // assets: API payloads must never be cached, while files revalidate via
@@ -111,7 +115,11 @@ public class GuardFilter extends OncePerRequestFilter {
         String uri = request.getRequestURI();
         boolean api = uri.startsWith("/api/");
         boolean revalidatable = SOURCE_TEXT_ROUTE.matcher(uri).matches();
-        response.setHeader("Cache-Control", api && !revalidatable ? "no-store" : "no-cache");
+        // 图片走 5 分钟轻缓存：路由重建 <img> 时浏览器直接取内存副本，
+        // 不再每次回源校验——修掉云端切页 logo 白闪（ETag 仍在，5 分钟后照旧回源）。
+        boolean media = !api && MEDIA_EXT.matcher(uri).find();
+        String cache = api && !revalidatable ? "no-store" : media ? "max-age=300, must-revalidate" : "no-cache";
+        response.setHeader("Cache-Control", cache);
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
         response.setHeader("Referrer-Policy", "no-referrer");
