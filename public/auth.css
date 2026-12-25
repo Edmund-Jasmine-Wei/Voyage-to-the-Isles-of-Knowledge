@@ -31,3 +31,32 @@
 .profile-logout{width:100%;margin-top:10px;padding:9px 7px;display:flex;align-items:center;justify-content:center;gap:7px;
  border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .profile-logout:hover{color:var(--ink);border-color:var(--muted)}
+
+/* —— 找回中心（password-recovery 组 3）—— 与登录卡同一夜色，鎏金只做提示线。 */
+.ag-links{margin:14px 0 0;text-align:center}
+.ag-link{border:0;background:none;color:#9fb6cb;font:inherit;font-size:13px;letter-spacing:.06em;
+ cursor:pointer;padding:2px 4px;border-radius:6px;text-decoration:underline dotted;text-underline-offset:3px}
+.ag-link:hover{color:#eed7a7}
+.ag-banner{margin:0 0 18px;padding:10px 12px;border-radius:10px;text-align:left;font-size:13px;line-height:1.6;
+ color:#f0dcb4;background:rgba(217,160,91,.12);border:1px solid rgba(217,160,91,.32)}
+.ag-done{margin:12px 0 0;padding:11px 13px;border-radius:10px;text-align:left;font-size:13px;line-height:1.7;
+ color:#cfe6d8;background:rgba(94,158,124,.14);border:1px solid rgba(120,190,150,.3)}
+.ag-mail{margin-top:20px;padding-top:16px;border-top:1px solid rgba(143,168,191,.2);text-align:left}
+.ag-mail-head{margin:0 0 12px;color:#8fa8bf;font-size:13px;line-height:1.7}
+.ag-ghost{width:100%;padding:11px;border-radius:11px;cursor:pointer;font:inherit;font-size:14px;letter-spacing:.1em;
+ border:1px solid rgba(217,160,91,.42);background:transparent;color:#e2c48d}
+.ag-ghost:hover:not(:disabled){background:rgba(217,160,91,.12)}
+.ag-ghost:disabled{opacity:.6;cursor:default}
+.ag-row{display:flex;gap:10px;margin:6px 0 14px}
+.ag-row .ag-ghost{width:auto;flex:1}
+.ag-layer{background:rgba(5,12,20,.82)}
+.ag-codes-title{font-size:24px}
+.ag-codes{list-style:none;margin:0 0 18px;padding:16px 10px;display:grid;grid-template-columns:1fr 1fr;gap:10px 8px;
+ border:1px dashed rgba(217,160,91,.4);border-radius:12px;background:rgba(7,19,32,.5)}
+.ag-codes li{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
+ font-size:16px;letter-spacing:.08em;color:#f2ddb0;word-break:break-all}
+.ag-codes li:last-child{grid-column:1/-1;justify-self:center}
+@media (max-width:430px){.ag-codes{grid-template-columns:1fr}.ag-codes li:last-child{grid-column:auto}}
+
+.ag-sep{border:0;border-top:1px solid var(--line);margin:6px 0}
+.ag-opt{font-size:11px;color:var(--muted);font-weight:400;margin-left:6px}

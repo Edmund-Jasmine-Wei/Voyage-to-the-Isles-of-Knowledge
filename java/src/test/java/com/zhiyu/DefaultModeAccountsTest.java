@@ -125,4 +125,17 @@ class DefaultModeAccountsTest {
         assertEquals(200, logout.status(), logout.text());
         assertEquals(Boolean.TRUE, logout.json().get("ok"));
     }
+
+    /** 备用码找回在本机模式下同样没有对象可认证：400 拒绝，且照样不许落下账户库。 */
+    @Test
+    void recoveryIsRefusedAndLeavesNoAccountFiles() throws Exception {
+        Resp recover = call("POST", "/api/auth/recover",
+                map("name", "不速之客", "code", "QK4F-9ZTB", "password", "mima-12345"));
+        assertEquals(400, recover.status(), recover.text());
+        assertTrue(String.valueOf(recover.json().get("error")).contains("本机"), recover.text());
+        assertFalse(recover.text().contains("mima-12345"), "文案不得回显口令");
+        assertFalse(recover.text().contains("QK4F-9ZTB"), "文案不得回显备用码");
+        assertFalse(Files.exists(dataDir.resolve("accounts.db3")), "本机模式不得因找回请求建账户库");
+        assertFalse(Files.exists(dataDir.resolve("users")));
+    }
 }

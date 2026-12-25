@@ -158,14 +158,34 @@ public class AuthFilter extends OncePerRequestFilter {
         write(response, request, 401, GATE_MESSAGE, Boolean.TRUE);
     }
 
-    private static void write(HttpServletResponse response, HttpServletRequest request,
-                              int status, String message, Boolean login) throws IOException {
+    /** 原有五参形状：不带额外字段（除 me 之外的所有门回执都走它，响应字节不变）。 */
+    static void write(HttpServletResponse response, HttpServletRequest request,
+                      int status, String message, Boolean login) throws IOException {
+        write(response, request, status, message, login, null);
+    }
+
+    /** 未登录的 {@code /api/auth/me} 专用：同一判据（401 + login:true）上多带几个字段。 */
+    static void write(HttpServletRequest request, HttpServletResponse response,
+                      int status, Map<String, Object> extra) throws IOException {
+        write(response, request, status, GATE_MESSAGE, Boolean.TRUE, extra);
+    }
+
+    /**
+     * 门回执的底座：过滤器挡下的与 {@code /api/auth/me} 自己回的都走这里。
+     * {@code extra} 是给 me 用的少量附加字段（如 mail），其余调用方传 null 即保持原形状。
+     */
+    static void write(HttpServletResponse response, HttpServletRequest request,
+                              int status, String message, Boolean login, Map<String, Object> extra)
+            throws IOException {
         response.setStatus(status);
         response.setContentType("application/json; charset=utf-8");
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("error", message);
         if (login != null) {
             body.put("login", login);
+        }
+        if (extra != null) {
+            body.putAll(extra);
         }
         if ("HEAD".equalsIgnoreCase(request.getMethod())) {
             return;

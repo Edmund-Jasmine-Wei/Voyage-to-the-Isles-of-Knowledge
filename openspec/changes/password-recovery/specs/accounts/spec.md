@@ -18,11 +18,19 @@
 - **THEN** 响应含 5 个明文备用码（此后任何接口不再返回），前端提供展示与下载
 
 ### Requirement: 邮件重置（可选通道）
-配置 DirectMail SMTP 凭据后，服务 SHALL 提供 `POST /api/auth/forgot`（签发 30 分钟一次性令牌并发送重置链接）与 `POST /api/auth/reset`（凭令牌设新密码并吊销全部会话）；未配置时 forgot MUST 返回 503 且前端邮件入口 MUST 隐藏，备用码通道不受影响。邮件与令牌内容 MUST NOT 包含口令明文或哈希。
+配置 DirectMail SMTP 凭据后，服务 SHALL 提供 `POST /api/auth/forgot`（向该账户**注册时绑定的邮箱**签发 30 分钟一次性重置链接）与 `POST /api/auth/reset`（凭令牌设新密码并吊销全部会话）。重置链接 MUST 只发往账户绑定的邮箱，MUST NOT 接受申请人在 forgot 请求中指定的收件地址（否则任何人用他人用户名 + 自己邮箱即可劫持账户）。未配置 SMTP 时 forgot MUST 返回 503 且前端邮件入口 MUST 隐藏；账户未绑定邮箱时 forgot 仍返回统一 200 但不签发、不发信。邮件与令牌内容 MUST NOT 包含口令明文或哈希。
+
+#### Scenario: 只发绑定邮箱（防劫持）
+- **WHEN** forgot 请求携带一个与账户绑定地址不同的 mail 字段
+- **THEN** 重置链接仍只发往账户绑定的邮箱，请求中的地址被忽略
 
 #### Scenario: 邮件未配置优雅降级
 - **WHEN** 未设置 SMTP 环境变量
 - **THEN** `/api/auth/me` 返回 `mail:false`，直接调用 forgot 返回 503，备用码找回照常
+
+#### Scenario: 未绑定邮箱不发信但响应一致
+- **WHEN** 对一个未绑定邮箱的账户调用 forgot
+- **THEN** 返回与正常相同的 200 文案，但不签发令牌、不发送任何邮件
 
 #### Scenario: 令牌过期作废
 - **WHEN** 重置令牌签发超过 30 分钟后使用
@@ -30,7 +38,18 @@
 
 #### Scenario: 重置成功通知
 - **WHEN** 经邮件令牌完成重置
-- **THEN** 向该账户预留发信地址之外的本人邮箱发送一封"密码已修改"通知
+- **THEN** 向该账户绑定的邮箱发送一封"密码已修改"通知
+
+### Requirement: 找回邮箱绑定
+账户 SHALL 支持注册时可选绑定邮箱，以及登录后在账户设置中绑定/更换/解绑（`POST /api/auth/email`，需有效会话，uid 取自 Cookie 而非请求体）。已绑邮箱 MUST 仅在该用户自己已登录的 `/api/auth/me` 响应中回显，MUST NOT 经任何未认证接口泄露。
+
+#### Scenario: 换绑需登录且只改自己
+- **WHEN** 已登录用户调用 `/api/auth/email` 提交新邮箱
+- **THEN** 该账户绑定邮箱更新，`me` 随后回显新值；未登录调用返回 401
+
+#### Scenario: 非法邮箱被拒
+- **WHEN** 绑定值不含 @ 或含控制字符
+- **THEN** 返回 400 中文提示，原绑定不变
 
 ### Requirement: 找回限流
 recover 与 forgot MUST 按账户（5 分钟 1 次）与来源 IP（每小时 5 次）限流，超限 429；限流判定 MUST 先于账号存在性判断，杜绝计时侧信道枚举。

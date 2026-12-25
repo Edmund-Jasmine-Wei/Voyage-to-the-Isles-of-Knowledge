@@ -76,10 +76,11 @@ async function request(method,url,body,raw=false){
   err.offline=true;err.cause=e;throw err;
  }
  if(!r.ok){
-  let reason='',login=false;
-  try{const j=await r.json();reason=j&&j.error?String(j.error):'';login=!!(j&&j.login===true)}catch{}
+  // mail 只有登录门那条 401 会带（= 邮件找回通道是否开通），登录页据此显隐“发送重置邮件”。
+  let reason='',login=false,mail=false;
+  try{const j=await r.json();reason=j&&j.error?String(j.error):'';login=!!(j&&j.login===true);mail=!!(j&&j.mail===true)}catch{}
   const err=Error(reason||'本机服务返回了错误（'+r.status+'）。');
-  err.offline=false;err.status=r.status;if(login)err.login=true;throw err;
+  err.offline=false;err.status=r.status;if(login){err.login=true;err.mail=mail}throw err;
  }
  let json;
  try{json=await r.json()}
@@ -156,7 +157,9 @@ function readLegacy(){
 // —— 账户模式门（account-system）——
 // ZHIYU_OPEN_REGISTRATION 未设时 /api/auth/me 恒 200 且不带 account 字段，accountMode 永远为 false，
 // 下面所有函数都不会有可见效果；离线（file://、服务未启动）与旧服务（404）同样直通。行为与引入账户体系前一致。
-let accountMode=false,authScriptJob=null;
+// authMail：邮件找回通道是否开通（/api/auth/me 的 mail 字段）。默认模式后端不发这个字段，
+// 它永远是 false，找回中心的邮件按钮也就不存在——登录页在默认模式下根本不会被渲染。
+let accountMode=false,authMail=false,authScriptJob=null,authEmail='';
 function ensureAuthCss(){
  try{
   if(typeof document==='undefined'||!document.head||!document.createElement)return;
@@ -209,17 +212,30 @@ async function initDB(){
   catch(e){
    if(e&&e.status===401&&e.login===true){
     accountMode=true;
+    authMail=e.mail===true;   // 登录页据此显隐“发送重置邮件”（默认模式走不到这里）
     await showAuthGate();
     const stop=Error('请先登录。');stop.login=true;throw stop;
    }
   }
   if(me){
+   if(typeof me.mail==='boolean')authMail=me.mail;
+   if(typeof me.email==='string')authEmail=me.email;
    if(me.account===true)accountMode=true;
    else if(me.account===false){accountMode=false;try{localStorage.removeItem('zhiyu.account')}catch{}}
    else{try{if(localStorage.getItem('zhiyu.account')==='1')accountMode=true}catch{}}// 仅旧服务（无 account 字段）走本地推断
    if(accountMode){
     try{localStorage.setItem('zhiyu.account','1')}catch{}
     ensureAuthCss();
+    // 邮件里的重置链接可能落在「已经登录」的那台设备上：重设本来就会吊销全部会话，
+    // 所以先退出登录，把画面交回登录门按 #reset?t= 渲染重设页。
+    // 哈希不是 reset 时这段整体跳过，正常启动路径逐字不变；默认模式走不到 accountMode 分支。
+    if(/^#reset\?/.test(String(location.hash||''))){
+     await ensureAuthScript().catch(()=>{});
+     if(typeof authResetToken==='function'&&authResetToken()){
+      await authLogout();
+      const stop=Error('请先登录。');stop.login=true;throw stop;
+     }
+    }
     ensureAuthScript().catch(()=>{});// 预载 auth.js 的样式依赖与后续扩展，失败静默（退出逻辑在 core 内，不依赖它）
    }
   }
@@ -284,7 +300,7 @@ function navigate(to){
 function sourceOf(c,p){return c.sources.find(s=>s.id===p.sourceId)}
 function reference(c,p){
  const s=sourceOf(c,p);
- return `<button class="source-link" data-do="source" data-c="${c.id}" data-p="${p.id}">${ico('file',15)}<span>${h(s?.name||'资料节选')}　${h(s?.pages[p.page]?.label||'')}</span>${ico('right',14)}</button>`
+ return `<button class="source-link" data-do="source" data-c="${c.id}" data-p="${p.id}" aria-label="${h('查看原文：'+(s?.name||'资料节选')+' '+(s?.pages[p.page]?.label||''))}">${ico('file',15)}<span>${h(s?.name||'资料节选')}　${h(s?.pages[p.page]?.label||'')}</span>${ico('right',14)}</button>`
 }
 async function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start=null){
  if(!s)return;

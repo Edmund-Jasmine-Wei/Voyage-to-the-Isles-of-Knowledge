@@ -27,6 +27,12 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
+    <!-- 邮件找回（password-recovery 组 2）：只用 JavaMail 发信，未配 ZHIYU_SMTP_* 时 Mailer 直接失能，
+         不触发 spring.mail 自动装配（其条件是 spring.mail.host 存在），因此本机模式零影响。 -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-mail</artifactId>
+    </dependency>
     <dependency>
       <groupId>org.xerial</groupId>
       <artifactId>sqlite-jdbc</artifactId>

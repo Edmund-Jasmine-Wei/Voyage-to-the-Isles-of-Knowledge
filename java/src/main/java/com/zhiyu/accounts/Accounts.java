@@ -18,6 +18,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.locks.ReentrantLock;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -41,13 +43,27 @@ public class Accounts {
     /** 会话令牌字节数与有效期（与 Cookie 的 Max-Age=2592000 对齐）。 */
     public static final int TOKEN_BYTES = 32;
     public static final long SESSION_SECONDS = 30L * 24 * 60 * 60;
+    /** 邮件重置令牌：32 字节随机数，30 分钟有效、单次使用（password-recovery 组 2）。 */
+    public static final long RESET_TOKEN_SECONDS = 30L * 60;
     /** 用户名 2–24 字符（不区分大小写唯一），密码至少 8 字符。 */
     public static final int MIN_NAME = 2;
     public static final int MAX_NAME = 24;
     public static final int MIN_PASSWORD = 8;
     public static final int MAX_PASSWORD = 256;
+    /** 备用码：一套 5 个、每个 8 字符（design.md 决策 1）。 */
+    public static final int RECOVERY_CODE_COUNT = 5;
+    public static final int RECOVERY_CODE_CHARS = 8;
+
+    /**
+     * 备用码字符集：数字去掉 0/1，字母去掉 I/L/O（手抄与电话念读最容易混的六个），
+     * 共 31 枚。用 SecureRandom.nextInt(bound) 取值——它自带拒绝采样，
+     * 取模偏差不存在，长度 8 的随机码空间约 8.5e11，够暴力尝试喝一壶。
+     */
+    private static final String CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 
     private static final String LOGIN_FAILED = "用户名或密码不正确。";
+    /** 用户名不存在与备用码错必须同状态同文案（不泄露账号存在性）。 */
+    private static final String RECOVER_FAILED = "用户名或备用码不正确。";
 
     private final Path path;
     private final ReentrantLock lock = new ReentrantLock();
@@ -118,12 +134,33 @@ public class Accounts {
                     + "created TEXT NOT NULL)");
             // SQLite 的 NOCASE 只折叠 ASCII，正好满足“不区分大小写唯一”且不干扰中文名。
             st.execute("CREATE UNIQUE INDEX IF NOT EXISTS users_name_lc ON users(lower(name))");
+            // 找回邮箱（可空）：老库幂等补列；已存在的列 SQLite 会报错，忽略即可。
+            try (Statement col = conn.createStatement()) {
+                col.execute("ALTER TABLE users ADD COLUMN email TEXT");
+            } catch (SQLException exists) {
+                // 列已存在
+            }
             st.execute("CREATE TABLE IF NOT EXISTS sessions("
                     + "token_hash TEXT PRIMARY KEY,"
                     + "uid TEXT NOT NULL,"
                     + "created TEXT NOT NULL,"
                     + "expires INTEGER NOT NULL)");
             st.execute("CREATE INDEX IF NOT EXISTS sessions_uid ON sessions(uid)");
+            // 备用码（password-recovery 决策 1）：只存 SHA-256，used=1 即作废。
+            // 老库没有这张表时这里自动补上——ensure() 每次进程首次使用都会跑一遍。
+            st.execute("CREATE TABLE IF NOT EXISTS recovery_codes("
+                    + "code_hash TEXT PRIMARY KEY,"
+                    + "uid TEXT NOT NULL,"
+                    + "used INTEGER NOT NULL,"
+                    + "created TEXT NOT NULL)");
+            st.execute("CREATE INDEX IF NOT EXISTS recovery_codes_uid ON recovery_codes(uid)");
+            // 邮件重置令牌（password-recovery 决策 3）：同样只存 SHA-256，30 分钟 + 单次使用。
+            st.execute("CREATE TABLE IF NOT EXISTS reset_tokens("
+                    + "token_hash TEXT PRIMARY KEY,"
+                    + "uid TEXT NOT NULL,"
+                    + "expires INTEGER NOT NULL,"
+                    + "mail TEXT)");
+            st.execute("CREATE INDEX IF NOT EXISTS reset_tokens_uid ON reset_tokens(uid)");
         } catch (SQLException e) {
             throw new Problem("账户库不可用。", 500);
         } finally {
@@ -160,6 +197,11 @@ public class Accounts {
      * 用户名先 trim 再判长，落库存原样（比对靠 lower(name) 索引）。
      */
     public String register(String rawName, String password) {
+        return register(rawName, password, null);
+    }
+
+    /** 注册可留一个找回邮箱（可空）；邮箱只用于向该账户发重置链接，绝不回显给未登录方。 */
+    public String register(String rawName, String password, String email) {
         ensure();
         String name = rawName == null ? "" : rawName.trim();
         if (name.codePoints().count() < MIN_NAME || name.codePoints().count() > MAX_NAME) {
@@ -187,12 +229,13 @@ public class Accounts {
                 }
             }
             try (PreparedStatement ps = conn.prepareStatement(
-                    "INSERT INTO users(id, name, pw_salt, pw_hash, created) VALUES (?,?,?,?,?)")) {
+                    "INSERT INTO users(id, name, pw_salt, pw_hash, created, email) VALUES (?,?,?,?,?,?)")) {
                 ps.setString(1, uid);
                 ps.setString(2, name);
                 ps.setBytes(3, salt);
                 ps.setBytes(4, hash);
                 ps.setString(5, now());
+                ps.setString(6, email == null || email.isBlank() ? null : email.trim());
                 ps.executeUpdate();
             }
             return uid;
@@ -364,6 +407,396 @@ public class Accounts {
         try (PreparedStatement ps = conn.prepareStatement("DELETE FROM sessions WHERE token_hash=?")) {
             ps.setString(1, hash);
             ps.executeUpdate();
+        }
+    }
+
+    // ---------------------------------------------------------------- 备用码
+
+    /** 匹配不上时也要走满次数的假哈希（与真实行同长度，比较工时一致）。 */
+    private static final byte[] DUMMY_CODE_HASH =
+            sha256Hex("zhiyu-placeholder-recovery-code").getBytes(StandardCharsets.UTF_8);
+
+    /**
+     * 签发一套 {@link #RECOVERY_CODE_COUNT} 个备用码：先删掉该账户名下所有旧行
+     * （无论用过没有），再登记新这套的 SHA-256。注册时首次签发与设置页
+     * “重新生成”走的是同一条路——两种语义都是“旧码全废”（design.md 决策 1）。
+     *
+     * @return 明文码，显示格式 {@code XXXX-XXXX}。这是它们唯一一次以明文离开服务端
+     */
+    public List<String> issueRecoveryCodes(String uid) {
+        ensure();
+        if (uid == null) {
+            throw new Problem("账户不存在。", 401);
+        }
+        List<String> plain = new ArrayList<>(RECOVERY_CODE_COUNT);
+        for (int i = 0; i < RECOVERY_CODE_COUNT; i++) {
+            plain.add(randomCode());
+        }
+        lock.lock();
+        try (Connection conn = connect()) {
+            clearCodes(conn, uid);
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO recovery_codes(code_hash, uid, used, created) VALUES (?,?,?,?)")) {
+                for (String code : plain) {
+                    ps.setString(1, sha256Hex(code));
+                    ps.setString(2, uid);
+                    ps.setInt(3, 0);
+                    ps.setString(4, now());
+                    ps.addBatch();
+                }
+                ps.executeBatch();
+            }
+        } catch (SQLException e) {
+            throw new Problem("无法生成备用码。", 500);
+        } finally {
+            lock.unlock();
+        }
+        List<String> out = new ArrayList<>(plain.size());
+        for (String code : plain) {
+            out.add(displayCode(code));
+        }
+        return out;
+    }
+
+    /**
+     * 备用码找回：用户名 + 任一备用码 + 新密码 → 改密 → 吊销该用户全部会话与剩余备用码。
+     *
+     * <p>“用户不存在”与“码错”同状态同文案，且两条路都做同样一次 PBKDF2、同样
+     * {@link #RECOVERY_CODE_COUNT} 次恒时哈希比较——响应差异与时序都拿不到账号存在性。
+     * 限流计数由调用方在进这个方法之前完成。
+     *
+     * @return 新签发的一套备用码明文（旧的一套此刻已全部作废）
+     */
+    public List<String> recover(String rawName, String rawCode, String newPassword) {
+        ensure();
+        String name = rawName == null ? "" : rawName.trim();
+        checkPasswordShape(newPassword);
+        String uid = resetPasswordByCode(name, normalizeCode(rawCode), newPassword);
+        // 作废与改密已在同一事务里落盘；新码换一条连接重新排队签发，事务里不套事务
+        return issueRecoveryCodes(uid);
+    }
+
+    /** 校验备用码并落地下游动作；失败一律抛 {@link #RECOVER_FAILED}（401 同文案）。 */
+    private String resetPasswordByCode(String name, String normalizedCode, String newPassword) {
+        byte[] candidate = sha256Hex(normalizedCode).getBytes(StandardCharsets.UTF_8);
+        lock.lock();
+        try (Connection conn = connect()) {
+            String uid = null;
+            List<byte[]> live = new ArrayList<>(RECOVERY_CODE_COUNT);
+            try (PreparedStatement find = conn.prepareStatement("SELECT id FROM users WHERE lower(name)=lower(?)")) {
+                find.setString(1, name);
+                try (ResultSet rs = find.executeQuery()) {
+                    if (rs.next()) {
+                        uid = rs.getString("id");
+                    }
+                }
+            }
+            if (uid == null) {
+                // 没有真行就拿假行凑满一整套，比较次数与正常账户完全一致
+                for (int i = 0; i < RECOVERY_CODE_COUNT; i++) {
+                    live.add(DUMMY_CODE_HASH);
+                }
+            } else {
+                try (PreparedStatement list = conn.prepareStatement(
+                        "SELECT code_hash FROM recovery_codes WHERE uid=? AND used=0")) {
+                    list.setString(1, uid);
+                    try (ResultSet rs = list.executeQuery()) {
+                        while (rs.next()) {
+                            live.add(rs.getString("code_hash").getBytes(StandardCharsets.UTF_8));
+                        }
+                    }
+                }
+            }
+            boolean accepted = firstMatch(live, candidate) >= 0;
+            if (!accepted) {
+                // 失败也算一次 PBKDF2：改密成功时正好算一次，两边工时同阶
+                pbkdf2(newPassword, new byte[SALT_BYTES]);
+                throw new Problem(RECOVER_FAILED, 401);
+            }
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE recovery_codes SET used=1 WHERE uid=?")) {
+                    ps.setString(1, uid);
+                    ps.executeUpdate();
+                }
+                // 拿到备用码不等于沿用旧登录态：所有会话先吊销
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM sessions WHERE uid=?")) {
+                    ps.setString(1, uid);
+                    ps.executeUpdate();
+                }
+                byte[] salt = new byte[SALT_BYTES];
+                random.nextBytes(salt);
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE users SET pw_salt=?, pw_hash=? WHERE id=?")) {
+                    ps.setBytes(1, salt);
+                    ps.setBytes(2, pbkdf2(newPassword, salt));
+                    ps.setString(3, uid);
+                    ps.executeUpdate();
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException failure) {
+                rollback(conn);
+                throw failure;
+            }
+            return uid;
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * 恒时比较：走完整个列表，命中与否都不提前退出（列表长度对不存在账户也补齐），
+     * 因此既不泄露“第几个码对”，也不泄露“有几个码”。
+     */
+    private static int firstMatch(List<byte[]> candidates, byte[] expected) {
+        int found = -1;
+        for (int i = 0; i < candidates.size(); i++) {
+            boolean hit = matches(candidates.get(i), expected);
+            if (hit && found < 0) {
+                found = i;
+            }
+        }
+        return found;
+    }
+
+    private static void clearCodes(Connection conn, String uid) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM recovery_codes WHERE uid=?")) {
+            ps.setString(1, uid);
+            ps.executeUpdate();
+        }
+    }
+
+    private static void rollback(Connection conn) {
+        try {
+            conn.rollback();
+        } catch (SQLException ignored) {
+            // 回滚失败不再追加错误码：外层无论如何都会回一个固定的 500 文案
+        }
+    }
+
+    private String randomCode() {
+        StringBuilder out = new StringBuilder(RECOVERY_CODE_CHARS);
+        for (int i = 0; i < RECOVERY_CODE_CHARS; i++) {
+            out.append(CODE_ALPHABET.charAt(random.nextInt(CODE_ALPHABET.length())));
+        }
+        return out.toString();
+    }
+
+    /** 显示格式 {@code XXXX-XXXX}（design.md 决策 1）；库里与比对都用去连字符的 8 字符。 */
+    public static String displayCode(String plain) {
+        if (plain == null || plain.length() != RECOVERY_CODE_CHARS) {
+            return plain;
+        }
+        return plain.substring(0, 4) + "-" + plain.substring(4);
+    }
+
+    /**
+     * 规范化用户输入的备用码：去掉空白与连字符、字母转大写。带不带连字符、
+     * 大小写混抄都认；其余字符原样留着（必然配不上哈希，但不给出额外反馈）。
+     */
+    public static String normalizeCode(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        StringBuilder out = new StringBuilder(raw.length());
+        for (int i = 0; i < raw.length(); i++) {
+            char c = raw.charAt(i);
+            if (c == '-' || Character.isWhitespace(c)) {
+                continue;
+            }
+            out.append(Character.toUpperCase(c));
+        }
+        return out.toString();
+    }
+
+    // ------------------------------------------------- 邮件重置令牌（可选通道）
+
+    /** 一次重置令牌的落库内容：归属账户 + 申请时填的收件地址（可空）。不含令牌本身。 */
+    public record ResetGrant(String uid, String mail) {
+    }
+
+    /** 取账户绑定的找回邮箱；未绑定返回 null。仅限服务端内部使用，绝不经接口回显给他人。 */
+    public String emailOf(String uid) {
+        ensure();
+        lock.lock();
+        try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(
+                "SELECT email FROM users WHERE id=?")) {
+            ps.setString(1, uid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("email") : null;
+            }
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 绑定/更换找回邮箱（需已登录，uid 来自会话）；空串视为解绑。 */
+    public void bindEmail(String uid, String email) {
+        ensure();
+        String value = email == null ? "" : email.trim();
+        if (!value.isEmpty() && (value.length() > 254 || !value.matches("[^@\\s]+@[^@\\s.]+\\.[^@\\s]+")
+                || value.codePoints().anyMatch(Character::isISOControl))) {
+            throw new Problem("邮箱格式不正确。", 400);
+        }
+        lock.lock();
+        try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(
+                "UPDATE users SET email=? WHERE id=?")) {
+            ps.setString(1, value.isEmpty() ? null : value);
+            ps.setString(2, uid);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new Problem("绑定邮箱失败。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 按用户名查 uid（与登录同样不区分大小写）；不存在返回 null，不抛异常、不泄露差异。 */
+    public String uidByName(String rawName) {
+        ensure();
+        String name = rawName == null ? "" : rawName.trim();
+        lock.lock();
+        try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(
+                "SELECT id FROM users WHERE lower(name)=lower(?)")) {
+            ps.setString(1, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("id") : null;
+            }
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * 签发 30 分钟一次性重置令牌：先清掉该账户名下所有未用的旧令牌（重复点“发邮件”
+     * 只有最新那封有效），再登记新令牌的 SHA-256。
+     *
+     * @param mail 申请时留下的收件地址，可为 null；重置成功时用它发“密码已修改”通知
+     * @return 明文令牌——它只出现在这一条 URL 里，库里永远只有哈希
+     */
+    public String issueResetToken(String uid, String mail) {
+        ensure();
+        if (uid == null) {
+            throw new Problem("账户不存在。", 401);
+        }
+        String token = randomToken(TOKEN_BYTES);
+        lock.lock();
+        try (Connection conn = connect()) {
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM reset_tokens WHERE uid=?")) {
+                ps.setString(1, uid);
+                ps.executeUpdate();
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "INSERT INTO reset_tokens(token_hash, uid, expires, mail) VALUES (?,?,?,?)")) {
+                ps.setString(1, sha256Hex(token));
+                ps.setString(2, uid);
+                ps.setLong(3, System.currentTimeMillis() + RESET_TOKEN_SECONDS * 1000L);
+                ps.setString(4, mail == null ? "" : mail);
+                ps.executeUpdate();
+            }
+        } catch (SQLException e) {
+            throw new Problem("无法发起重置。", 500);
+        } finally {
+            lock.unlock();
+        }
+        return token;
+    }
+
+    /** 校验并消费重置令牌：有效返回归属（同时删行，保证单次）；不认识或已过期返回 null。 */
+    public ResetGrant consumeResetToken(String token) {
+        if (token == null || token.isEmpty()) {
+            return null;
+        }
+        ensure();
+        String hash = sha256Hex(token);
+        long now = System.currentTimeMillis();
+        lock.lock();
+        try (Connection conn = connect()) {
+            String uid = null;
+            String mail = "";
+            boolean expired = false;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT uid, expires, mail FROM reset_tokens WHERE token_hash=?")) {
+                ps.setString(1, hash);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        uid = rs.getString("uid");
+                        mail = rs.getString("mail");
+                        expired = rs.getLong("expires") < now;
+                    }
+                }
+            }
+            if (uid == null) {
+                return null;
+            }
+            try (PreparedStatement ps = conn.prepareStatement("DELETE FROM reset_tokens WHERE token_hash=?")) {
+                ps.setString(1, hash);
+                ps.executeUpdate();
+            }
+            return expired ? null : new ResetGrant(uid, mail == null ? "" : mail);
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
+     * 凭重置令牌改密（design.md 决策 3）：换盐重算 PBKDF2，并在同一事务里吊销该账户
+     * 全部会话、剩余重置令牌与尚未用掉的备用码——口令换了，旧登录态与旧找回手段一并失效。
+     *
+     * <p>备用码在这里是“作废”而非“换新一套”：新码只能经登录后的设置页或备用码找回流程拿到，
+     * 绝不通过邮件下发（邮件里永远不含口令、备用码与令牌之外的凭据）。
+     */
+    public void resetPasswordByToken(String uid, String newPassword) {
+        ensure();
+        if (uid == null) {
+            throw new Problem("重置链接无效或已过期。", 400);
+        }
+        checkPasswordShape(newPassword);
+        byte[] salt = new byte[SALT_BYTES];
+        random.nextBytes(salt);
+        byte[] hash = pbkdf2(newPassword, salt);
+        lock.lock();
+        try (Connection conn = connect()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE users SET pw_salt=?, pw_hash=? WHERE id=?")) {
+                    ps.setBytes(1, salt);
+                    ps.setBytes(2, hash);
+                    ps.setString(3, uid);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM sessions WHERE uid=?")) {
+                    ps.setString(1, uid);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement("DELETE FROM reset_tokens WHERE uid=?")) {
+                    ps.setString(1, uid);
+                    ps.executeUpdate();
+                }
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE recovery_codes SET used=1 WHERE uid=?")) {
+                    ps.setString(1, uid);
+                    ps.executeUpdate();
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException failure) {
+                rollback(conn);
+                throw failure;
+            }
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
         }
     }
 

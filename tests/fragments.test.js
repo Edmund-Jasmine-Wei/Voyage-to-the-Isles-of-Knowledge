@@ -493,7 +493,9 @@ function authApp(routes, opts = {}) {
       return el;
     },
     querySelector: () => null, querySelectorAll: () => [], contains: () => false,
-    focus() {}, close() {}, showModal() {}, remove() {}, insertAdjacentHTML() {}, scrollIntoView() {},
+    focus() {}, close() {}, showModal() {}, insertAdjacentHTML() {}, scrollIntoView() {},
+    // remove() 真的从父层摘掉：备用码弹层收起后要能查不到
+    remove() { for (const kids of [body.children, this.children || []]) { const i = kids.indexOf(this); if (i >= 0) kids.splice(i, 1) } },
   });
   const body = mk(), head = mk();
   body.tagName = 'BODY'; head.tagName = 'HEAD';
@@ -647,4 +649,266 @@ test('账户模式已登录：顶栏与移动菜单出现退出登录，登出�
   assert.equal(app.run('accountMode'), false);
   assert.equal(app.stored('zhiyu.account'), null, '登出清掉账户标记');
   assert.equal(app.reloads(), 1, '刷新后 me 将 401，登录门重新接管');
+});
+
+/* —— 找回中心（password-recovery 组 3.4）：备用码表单恒在、邮件按钮按 me.mail 显隐、
+      forgot/reset 提交形状、注册与重设的备用码弹层（含下载）、#reset?t= 落地跳回登录。 —— */
+const FIVE = ['QK4F-9ZTB', '2HG7-JKMN', 'AB3D-EFGH', 'JKMN-2PQR', 'STUV-WXZ3'];
+
+function recoverApp(routes, mail = true) {
+  return authApp(Object.assign({
+    'GET /api/auth/me': { ok: false, status: 401, json: { error: '请先登录。', login: true, mail } },
+  }, routes));
+}
+
+/** 进登录页 → 点“忘记密码？”→ 回到找回中心。 */
+async function openRecover(routes, mail = true) {
+  const app = recoverApp(routes, mail);
+  await app.run('initDB().then(()=>null,e=>e)');
+  const gate = app.body.children.find(c => c.id === 'auth-gate');
+  assert.match(gate.innerHTML, /id="ag-forget"/, '登录页要有一眼看得见的找回入口');
+  app.run('$("#ag-forget").onclick()');
+  return app;
+}
+
+/** 登录层挂载点：auth.js 重写的是它自己的 root 元素，不是选择器查出来的替身节点。 */
+function gateHtml(app) {
+  const kids = app.body.children.filter(c => c.id === 'auth-gate');
+  const el = kids[kids.length - 1];
+  return el ? String(el.innerHTML) : '';
+}
+
+function layerNode(app) {
+  return app.body.children.find(c => c.id === 'auth-codes');
+}
+
+test('找回中心：备用码表单恒在，邮件入口只随 me.mail 出现', async () => {
+  const app = await openRecover({}, false);
+  const html = gateHtml(app);
+  assert.match(html, /id="rc-name"/);
+  assert.match(html, /id="rc-code"/);
+  assert.match(html, /id="rc-pass"/);
+  assert.match(html, /用备用码重设/);
+  assert.match(html, /XXXX-XXXX/, '备用码输入框给出格式示例');
+  assert.doesNotMatch(html, /rc-mail/, 'mail:false 时不得渲染邮件按钮与邮箱输入');
+  // 邮件通道开通后同样一份表单多出一格
+  const on = await openRecover({});
+  const withMail = gateHtml(on);
+  assert.match(withMail, /id="rc-mail-name"/, '邮件找回只填用户名，收件地址由服务端取绑定邮箱');
+  assert.doesNotMatch(withMail, /id="rc-mail"[^-]/, '不得再出现手填收件邮箱（防劫持）');
+  assert.match(withMail, /id="rc-mail-btn"[^>]*>发送重置邮件到绑定邮箱</);
+  assert.match(withMail, /id="rc-code"/, '开邮件通道不影响备用码这条路');
+  // 返回登录：卡片换回来，不再留着找回表单
+  on.run('$("#rc-back").onclick()');
+  assert.match(gateHtml(on), /id="ag-tab-login"/, '返回登录回到原卡');
+  assert.doesNotMatch(gateHtml(on), /id="rc-code"/);
+});
+
+test('发送重置邮件：POST /api/auth/forgot 只发 {name}，收件地址由服务端取绑定邮箱（防劫持）', async () => {
+  const app = await openRecover({
+    'POST /api/auth/forgot': { json: { ok: true, message: '若该用户名存在，重置邮件已发出，30 分钟内有效。请检查收件箱与垃圾箱。' } },
+  });
+  // 本地先拦：没填用户名不发请求（免得把 5 次/小时的配额空烧掉）
+  app.run("$('#rc-mail-name').value='';");
+  await app.run('authForgot()');
+  assert.ok(!app.calls.some(c => c[1] === '/api/auth/forgot'), '空用户名应被本地校验拦下');
+  app.run("$('#rc-mail-name').value='航海士';");
+  await app.run('authForgot()');
+  const call = app.calls.filter(c => c[1] === '/api/auth/forgot').at(-1);
+  assert.equal(call[0], 'POST');
+  assert.deepEqual(call[2], { name: '航海士' }, '绝不接受前端指定收件邮箱');
+  assert.equal(app.run("$('#rc-done').hidden"), false, '成功文案要挂出来');
+  assert.match(app.run("$('#rc-done').textContent"), /垃圾箱/);
+  assert.match(app.run("$('#rc-done').textContent"), /30 分钟/);
+  // 服务端说 503（SMTP 半路关了）：中文错误行，不给假成功
+  const off = await openRecover({ 'POST /api/auth/forgot': { ok: false, status: 503, json: { error: '邮件找回尚未开通，请改用备用码找回。' } } });
+  off.run("$('#rc-mail-name').value='航海士';");
+  await off.run('authForgot()');
+  assert.match(off.run("$('#rc-error').textContent"), /备用码/);
+  assert.equal(off.run("$('#rc-done').hidden"), true, '失败时不留成功横幅');
+});
+
+test('备用码重设：提交形状 {name,code,password}，成功后当场展示新一套并可下载', async () => {
+  const app = await openRecover({ 'POST /api/auth/recover': { json: { codes: FIVE } } });
+  app.run("$('#rc-name').value='航海士';$('#rc-code').value='QK4F9ZTB';$('#rc-pass').value='chaojia-mima-2026';");
+  assert.equal(typeof app.nodes.get('#recover-form').onsubmit, 'function', '找回表单自己接管提交');
+  await app.run('authRecoverSubmit()');
+  const call = app.calls.find(c => c[1] === '/api/auth/recover');
+  assert.equal(call[0], 'POST');
+  assert.deepEqual(call[2], { name: '航海士', code: 'QK4F9ZTB', password: 'chaojia-mima-2026' });
+  const layer = layerNode(app);
+  assert.ok(layer, '备用码弹层已挂载');
+  for (const code of FIVE) assert.ok(layer.innerHTML.includes(code), '五个码都要看得见');
+  assert.match(layer.innerHTML, /只显示这一次/);
+  assert.match(layer.innerHTML, /id="ac-download"/);
+  assert.match(layer.innerHTML, /id="ac-close"/);
+  // 下载：txt 正文含全部码与保管提醒，且不含口令
+  app.run('globalThis.dl=[];authDownloadText=(n,t)=>{dl.push([n,t])};');
+  app.run('$("#ac-download").onclick()');
+  const [filename, text] = app.run('dl[0]');
+  assert.match(filename, /\.txt$/);
+  for (const code of FIVE) assert.ok(text.includes(code), '下载文本带上每一个备用码');
+  assert.ok(!text.includes('chaojia-mima-2026'), '下载文本不含口令');
+  assert.match(text, /只能用一次/);
+  // 我已保存 → 回登录卡并提示用新密码登录（旧会话已被服务端吊销）
+  app.run('$("#ac-close").onclick()');
+  assert.ok(!layerNode(app), '弹层收起');
+  assert.match(gateHtml(app), /请用新密码登录/);
+  assert.equal(app.reloads(), 0, '找回不自动刷新，交回登录页');
+});
+
+test('备用码重设失败：错码文案落错误行，按钮恢复可点', async () => {
+  const app = await openRecover({
+    'POST /api/auth/recover': { ok: false, status: 401, json: { error: '用户名或备用码不正确。' } },
+  });
+  app.run("$('#rc-name').value='航海士';$('#rc-code').value='WRONG-CODE';$('#rc-pass').value='chaojia-mima-2026';");
+  await app.run('authRecoverSubmit()');
+  assert.equal(app.run("$('#rc-error').textContent"), '用户名或备用码不正确。');
+  assert.equal(app.run("$('#rc-submit').disabled"), false, '失败后按钮恢复');
+  assert.ok(!layerNode(app), '失败不弹备用码层');
+  assert.equal(app.reloads(), 0);
+});
+
+test('注册成功当场弹备用码层（含下载），确认之后才刷新进主界面', async () => {
+  const app = recoverApp({ 'POST /api/auth/register': { json: { name: '新同学', codes: FIVE } } });
+  await app.run('initDB().then(()=>null,e=>e)');
+  app.run("authSetTab('register');$('#ag-name').value='新同学';$('#ag-pass').value='chaojia-mima-2026';");
+  await app.run('authSubmit()');
+  const call = app.calls.find(c => c[1] === '/api/auth/register');
+  assert.deepEqual(call[2], { name: '新同学', password: 'chaojia-mima-2026' });
+  assert.equal(app.stored('zhiyu.account'), '1');
+  assert.equal(app.reloads(), 0, '备用码没看完不得刷新（刷新后服务端不再返回明文）');
+  const layer = layerNode(app);
+  assert.ok(layer, '注册响应带 codes 即弹层');
+  for (const code of FIVE) assert.ok(layer.innerHTML.includes(code));
+  app.run('globalThis.dl=[];authDownloadText=(n,t)=>{dl.push([n,t])};');
+  app.run('$("#ac-download").onclick()');
+  assert.equal(app.run('dl.length'), 1, '下载入口可点');
+  app.run('$("#ac-close").onclick()');
+  assert.equal(app.reloads(), 1, '确认后刷新，登录态接管主界面');
+});
+
+test('#reset?t= 落地页：两栏新密码 → POST /api/auth/reset → 跳回登录并提示', async () => {
+  const token = 'abcdefghIJKLmnopqrstuvwxyz012345-_XY';
+  const app = recoverApp({ 'POST /api/auth/reset': { json: { ok: true, message: '密码已重置，请用新密码登录。' } } });
+  app.run('globalThis.hs="";history.replaceState=(a,b,c)=>{hs=c};');
+  app.run('location.hash="#reset?t=' + token + '"');
+  await app.run('initDB().then(()=>null,e=>e)');
+  assert.equal(app.run('authResetToken()'), token, 'hash 路由参数能解析出令牌');
+  const gate = app.body.children.find(c => c.id === 'auth-gate');
+  assert.match(gate.innerHTML, /id="rs-pass"[\s\S]*id="rs-pass2"/, '两栏新密码');
+  assert.match(gate.innerHTML, /30 分钟内有效/);
+  assert.doesNotMatch(gate.innerHTML, /id="ag-tab-login"/, '落地即进重设页，不先绕登录');
+  // 两次不一致：本地拦下，一个请求都不发
+  assert.equal(typeof app.nodes.get('#reset-form').onsubmit, 'function', '落地页表单已绑定提交');
+  app.run("$('#rs-pass').value='xin-mima-2026';$('#rs-pass2').value='bu-yiyang-2026';");
+  await app.run('authResetSubmit(authResetToken())');
+  assert.ok(!app.calls.some(c => c[1] === '/api/auth/reset'), '两次不一致不得提交');
+  assert.match(app.run("$('#rs-error').textContent"), /不一致/);
+  app.run("$('#rs-pass2').value='xin-mima-2026';");
+  await app.run('authResetSubmit(authResetToken())');
+  const call = app.calls.find(c => c[1] === '/api/auth/reset');
+  assert.equal(call[0], 'POST');
+  assert.deepEqual(call[2], { token, password: 'xin-mima-2026' });
+  assert.equal(app.run('hs'), '#home', '地址栏里的令牌用完就抹掉');
+  assert.match(gateHtml(app), /id="ag-notice"/);
+  assert.match(gateHtml(app), /密码已重设，请用新密码登录/);
+  // 坏 hash（非 base64url 形状）不当作落地页
+  const bad = recoverApp({});
+  bad.run('location.hash="#reset?t=' + encodeURIComponent('?<>#') + '"');
+  await bad.run('initDB().then(()=>null,e=>e)');
+  assert.equal(bad.run('authResetToken()'), '', '非 base64url 的脏值不当作重置令牌');
+  assert.match(gateHtml(bad), /id="ag-tab-login"/, '脏 hash 落回登录卡');
+});
+
+test('令牌过期/失效由服务端说：重设失败留在落地页并给出中文原因', async () => {
+  const app = recoverApp({ 'POST /api/auth/reset': { ok: false, status: 400, json: { error: '重置链接无效或已过期，请重新申请。' } } });
+  app.run('location.hash="#reset?t=abcdefghIJKLmnopqrstuvwxyz012345-_XY"');
+  await app.run('initDB().then(()=>null,e=>e)');
+  app.run("$('#rs-pass').value='xin-mima-2026';$('#rs-pass2').value='xin-mima-2026';");
+  await app.run('authResetSubmit(authResetToken())');
+  assert.equal(app.run("$('#rs-error').textContent"), '重置链接无效或已过期，请重新申请。');
+  assert.equal(app.run("$('#rs-submit').disabled"), false);
+  assert.match(gateHtml(app), /id="rs-pass"/, '失败后仍在重设页');
+});
+
+test('已登录时点开邮件链接：先退出登录，把画面交给重设页（不停在主界面）', async () => {
+  const token = 'abcdefghIJKLmnopqrstuvwxyz012345-_XY';
+  const app = authApp({
+    'GET /api/auth/me': { json: { name: '甲同学', account: true, mail: true } },
+    'POST /api/auth/logout': { json: { ok: true } },
+    'GET /api/workspace?summary=1': { json: { courses: [], initialized: true } },
+  });
+  app.run('location.hash="#reset?t=' + token + '"');
+  const err = await app.run('initDB().then(()=>null,e=>e)');
+  assert.ok(err && err.login, 'boot 必须中止，交给登录门收口');
+  assert.equal(app.calls.filter(c => c[1] === '/api/auth/logout').length, 1,
+    '重设本来就会吊销全部会话，所以先登出再走重设页');
+  assert.equal(app.reloads(), 1, '登出后刷新，回来 me 是 401 → 登录门渲染重设页');
+  assert.ok(!app.calls.some(c => String(c[1]).includes('/api/workspace')), '不再取工作区数据');
+  assert.equal(app.stored('zhiyu.account'), null, '账户标记随之清掉');
+});
+
+test('普通启动不受影响：已登录且哈希不是 #reset? 时照常进主界面', async () => {
+  const app = authApp({
+    'GET /api/auth/me': { json: { name: '甲同学', account: true, mail: true } },
+    'GET /api/workspace?summary=1': { json: { courses: [], initialized: true } },
+  });
+  assert.equal(await app.run('initDB().then(()=>1,e=>e)'), 1);
+  assert.ok(!app.calls.some(c => c[1] === '/api/auth/logout'), '没有重置链接就不许多登出一次');
+  assert.equal(app.reloads(), 0);
+  assert.ok(app.calls.some(c => String(c[1]).includes('/api/workspace')), '工作区照常加载');
+});
+
+test('账户模式侧栏有“备用码”入口：面板里可重新生成并当场展示新一套', async () => {
+  const app = authApp({
+    'GET /api/auth/me': { json: { name: '甲同学', account: true, mail: true } },
+    'GET /api/workspace?summary=1': { json: { name: '甲同学', courses: [], initialized: true } },
+    'POST /api/auth/codes': { json: { codes: FIVE } },
+  });
+  await app.run('initDB()');
+  app.run('header()');
+  const rail = app.nodes.get('#header').innerHTML;
+  assert.match(rail, /id="codes-btn"/);
+  assert.match(rail, /id="logout-btn"/);
+  assert.equal(typeof app.nodes.get('#codes-btn').onclick, 'function');
+  app.run('$("#codes-btn").onclick()');
+  assert.match(app.nodes.get('#modal').innerHTML, /重新生成备用码/);
+  assert.match(app.nodes.get('#modal').innerHTML, /只显示一次/);
+  assert.equal(typeof app.nodes.get('[data-do="codes-regen"]').onclick, 'function', '重生成本地直接绑定');
+  await app.run('authRegenCodes()');
+  const call = app.calls.find(c => c[1] === '/api/auth/codes');
+  assert.equal(call[0], 'POST');
+  const layer = layerNode(app);
+  assert.ok(layer, '重生成后立刻弹层展示');
+  for (const code of FIVE) assert.ok(layer.innerHTML.includes(code));
+  assert.equal(app.reloads(), 0, '登录态里重生成不刷新页面');
+  // 默认模式：侧栏既没有退出登录也没有备用码入口，auth.js 根本不存在
+  const plain = authApp({
+    'GET /api/auth/me': { json: { name: '同学' } },
+    'GET /api/workspace?summary=1': { json: { name: '同学', courses: [], initialized: true } },
+  });
+  await plain.run('initDB()');
+  plain.run('header()');
+  assert.ok(!plain.nodes.get('#header').innerHTML.includes('codes-btn'), '默认模式不得出现备用码入口');
+  assert.ok(!plain.body.children.some(c => c.src === 'auth.js'));
+});
+
+test('接线：找回样式与 core 的 mail 标志都到位，口令不落 DOM 之外的地方', () => {
+  const root = path.join(__dirname, '..', 'public');
+  const css = fs.readFileSync(path.join(root, 'auth.css'), 'utf8');
+  const core = fs.readFileSync(path.join(root, 'core.js'), 'utf8');
+  const auth = fs.readFileSync(path.join(root, 'auth.js'), 'utf8');
+  const workspace = fs.readFileSync(path.join(root, 'workspace.js'), 'utf8');
+  for (const cls of ['.ag-link', '.ag-banner', '.ag-mail', '.ag-ghost', '.ag-codes', '.ag-layer', '.ag-done']) {
+    assert.ok(css.includes(cls + '{') || css.includes(cls + ' '), '找回中心需要样式 ' + cls);
+  }
+  assert.match(core, /let accountMode=false,authMail=false,authScriptJob=null,authEmail='';/);
+  assert.match(core, /if\(login\)\{err\.login=true;err\.mail=mail\}throw err;/);
+  assert.match(core, /authMail=e\.mail===true/);
+  assert.match(core, /if\(typeof me\.mail==='boolean'\)authMail=me\.mail;/);
+  // auth.js 不得重复声明 core.js 的全局（同一全局词法环境，重复 let 会让两份脚本一起报错）
+  assert.ok(!/^\s*let\s+(accountMode|authMail|state|main|modal)\b/m.test(auth), 'auth.js 只声明自己的名字');
+  assert.match(workspace, /id="codes-btn"/);
+  assert.match(workspace, /typeof authOpenCodes==='function'/, '取不到 auth.js 时静默跳过');
 });

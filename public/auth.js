@@ -1,35 +1,92 @@
 'use strict';
-// 账户模式登录/注册门（account-system）。index.html 不可新增 script 标签，
-// 本文件由 core.js 在判定需要登录时动态注入（ensureAuthScript），样式走 core.js 注入的 auth.css。
-// 因此这里只定义函数、不做顶层副作用；铁律：default 模式下本文件根本不会被加载。
+// 账户模式登录/注册门（account-system）+ 找回中心（password-recovery 组 3）。
+// index.html 不可新增 script 标签，本文件由 core.js 在判定需要登录时动态注入（ensureAuthScript），
+// 样式走 core.js 注入的 auth.css。因此这里只定义函数、不做顶层副作用；
+// 铁律：default 模式下本文件根本不会被加载。
+// 注意：accountMode / authMail / main / modal / $ / h / notify / pop 等都是 core.js 的全局，
+// 同一个页面里重复 let 会让两份脚本一起报错，所以这里只声明自己独有的名字。
 let authMode='login';
+let authNotice='';      // 视图间传递的一次性提示（重置成功跳回登录时带一句）
+let authCodes=null;     // 一次性备用码明文：只有注册/找回/重生成的那一瞬拿得到
+let authCodesAfter='close';   // 备用码层关掉之后做什么：回登录卡 / 刷新进主界面
+let authRoot=null;      // 全屏层挂载点：真实 DOM 与测试沙箱都直接持引用，不回头查选择器
+let authLayer=null;     // 备用码弹层挂载点
+
+function authVal(id){return String($('#'+id)?.value||'')}
+function authShowError(id,message){const el=$('#'+id);if(el){el.textContent=message;el.hidden=false}}
+function authHideError(id){const el=$('#'+id);if(el){el.textContent='';el.hidden=true}}
+function authBusy(el,text){if(el){el.disabled=true;el.textContent=text}}
+function authDone(html){const el=$('#rc-done');if(!el)return;if(html===undefined){el.hidden=true;el.textContent='';return}el.textContent=html;el.hidden=false}
+function authReady(el,text){if(el){el.disabled=false;el.textContent=text}}
+
+// —— 邮件落地页的令牌：#reset?t=xxxx（hash 路由参数，服务端发的就是这个形状）——
+function authResetToken(){
+ const raw=String(location.hash||'');
+ const at=raw.indexOf('?');
+ if(at<0||!raw.slice(0,at).endsWith('reset'))return '';
+ for(const pair of raw.slice(at+1).split('&')){
+  const key=pair.split('=')[0];
+  if(key!=='t')continue;
+  const value=(pair.split('=')[1]||'').trim();
+  // 只认 base64url 的字符集，别把脏东西插进请求体
+  return /^[A-Za-z0-9_-]{8,200}$/.test(value)?value:'';
+ }
+ return '';
+}
+
 function renderAuthGate(){
- if(document.querySelector('#auth-gate'))return;
+ if(document.querySelector('#auth-gate')&&authRoot)return;
  const header=$('#header'),foot=$('#foot');
  if(header)header.innerHTML='';
  if(foot)foot.innerHTML='';
  if(main)main.innerHTML='';
  if(modal&&modal.close){try{modal.close();modal.innerHTML=''}catch{}}
- const root=document.createElement('div');
- root.id='auth-gate';root.className='ag-root';
+ if(!authRoot){
+  const root=document.createElement('div');
+  root.id='auth-gate';root.className='ag-root';
+  document.body.appendChild(root);
+  authRoot=root;
+ }
+ authShowStart();
+}
+/** 换画面只重写挂载点的 innerHTML（真实 DOM 里就是 #auth-gate 本身）。 */
+function authCard(){
+ const el=authRoot||$('#auth-gate');
+ if(!el)return null;
+ el.innerHTML='';
+ return el;
+}
+// 落地判据：带 #reset?t= 的邮件链接先进重设页，其余一律进登录卡。
+function authShowStart(){
+ const token=authResetToken();
+ if(token){authRenderReset(token);return}
+ authRenderGate();
+}
+function authRenderGate(){
+ const root=authCard();
+ if(!root)return;
  root.innerHTML=`<div class="ag-card">
  <img class="ag-mark" src="assets/logo-mark.png" alt="">
  <h1 class="ag-title">知屿行舟</h1>
  <p class="ag-sub">海上书桌 · 登录后开始</p>
+ ${authNotice?`<p class="ag-banner" role="status" id="ag-notice">${h(authNotice)}</p>`:''}
  <div class="ag-tabs"><button type="button" class="ag-tab" id="ag-tab-login">登录</button><button type="button" class="ag-tab" id="ag-tab-register">注册</button></div>
  <form id="auth-form" autocomplete="on">
   <label class="ag-field"><span>用户名</span><input id="ag-name" type="text" maxlength="24" autocomplete="username" placeholder="2–24 个字符"></label>
   <label class="ag-field"><span>密码</span><input id="ag-pass" type="password" maxlength="72" autocomplete="current-password" placeholder="至少 8 位"></label>
+  <label class="ag-field ag-mail-row" id="ag-mail-row"><span>找回邮箱<span class="ag-opt">选填</span></span><input id="ag-mail" type="email" maxlength="254" autocomplete="email" placeholder="忘记密码时发重置链接到这里"></label>
   <p class="ag-error" id="ag-error" role="alert" hidden></p>
   <button type="submit" class="ag-submit" id="ag-submit">登录</button>
  </form>
- <p class="ag-note">数据存于本服务器，仅本人可见。口令请妥善保管——没有邮箱找回，忘记即无法取回。</p></div>`;
- document.body.appendChild(root);
+ <p class="ag-links"><button type="button" class="ag-link" id="ag-forget">忘记密码？</button></p>
+ <p class="ag-note">数据存于本服务器，仅本人可见。忘记口令可用备用码重设${authMail?'，也可让服务器发一封重置邮件':''}。</p></div>`;
  const t1=$('#ag-tab-login'),t2=$('#ag-tab-register'),form=$('#auth-form');
  if(t1)t1.onclick=()=>authSetTab('login');
  if(t2)t2.onclick=()=>authSetTab('register');
  if(form)form.onsubmit=e=>{if(e&&e.preventDefault)e.preventDefault();authSubmit()};
+ const forget=$('#ag-forget');if(forget)forget.onclick=()=>authRenderRecover();
  const name=$('#ag-name');if(name)name.focus?.();
+ authNotice='';
  authSetTab(authMode);
 }
 function authSetTab(mode){
@@ -39,6 +96,7 @@ function authSetTab(mode){
  if(t2)t2.className='ag-tab'+(authMode==='register'?' on':'');
  if(submit)submit.textContent=authMode==='register'?'注册':'登录';
  if(pass&&pass.setAttribute)pass.setAttribute('autocomplete',authMode==='register'?'new-password':'current-password');
+ const mrow=$('#ag-mail-row');if(mrow)mrow.hidden=authMode!=='register';// 邮箱只在注册时采集
  if(err)err.hidden=true;
 }
 async function authSubmit(){
@@ -52,13 +110,236 @@ async function authSubmit(){
  if(err){err.textContent='';err.hidden=true}
  if(submit){submit.disabled=true;submit.textContent=authMode==='register'?'注册中…':'登录中…'}
  try{
-  await apiSend('POST','/api/auth/'+authMode,{name,password:pass});
+  const body={name,password:pass};
+  if(authMode==='register'){const m=(($('#ag-mail')?.value)||'').trim();if(m)body.mail=m;}
+  const r=await apiSend('POST','/api/auth/'+authMode,body);
   accountMode=true;
   try{localStorage.setItem('zhiyu.account','1')}catch{}
+  const codes=Array.isArray(r&&r.codes)?r.codes:[];
+  // 注册即发一套备用码：先让用户看完/存好，再刷新进主界面（刷新后服务端不再重复返回）
+  if(authMode==='register'&&codes.length){
+   authCodes=codes;authCodesAfter='reload';authNotice='';
+   authRenderCodes();
+   return;
+  }
   location.reload();
  }catch(e){
   // 服务端返回的都是中文说明（错误口令、重名、限流…）；这里不落任何口令。
   fail((e&&e.message)||'操作失败，请稍后重试。');
   if(submit){submit.disabled=false;submit.textContent=authMode==='register'?'注册':'登录'}
+ }
+}
+
+// ——————————————————————————————————————————— 找回中心（备用码恒在，邮件按开关显隐）
+
+const authForgotMessage='若该用户名存在，重置邮件已发出，30 分钟内有效。请检查收件箱与垃圾箱。';
+
+function authRenderRecover(){
+ const root=authCard();
+ if(!root)return;
+ root.innerHTML=`<div class="ag-card">
+ <img class="ag-mark" src="assets/logo-mark.png" alt="">
+ <h1 class="ag-title">找回账户</h1>
+ <p class="ag-sub">用户名 + 备用码 + 新密码</p>
+ <form id="recover-form">
+  <label class="ag-field"><span>用户名</span><input id="rc-name" type="text" maxlength="24" autocomplete="username" placeholder="注册时用的名字"></label>
+  <label class="ag-field"><span>备用码</span><input id="rc-code" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="XXXX-XXXX"></label>
+  <label class="ag-field"><span>新密码</span><input id="rc-pass" type="password" maxlength="72" autocomplete="new-password" placeholder="至少 8 位"></label>
+  <p class="ag-error" id="rc-error" role="alert" hidden></p>
+  <button type="submit" class="ag-submit" id="rc-submit">用备用码重设</button>
+ </form>
+ <p class="ag-done" role="status" id="rc-done" hidden></p>
+ ${authMail?`<div class="ag-mail">
+  <p class="ag-mail-head">备用码不在手边？向该账户<b>注册时绑定的邮箱</b>发一封重置链接</p>
+  <label class="ag-field"><span>用户名</span><input id="rc-mail-name" type="text" maxlength="24" autocomplete="username" placeholder="要找回的账户名"></label>
+  <button type="button" class="ag-ghost" id="rc-mail-btn">发送重置邮件到绑定邮箱</button>
+ </div>`:''}
+ <p class="ag-note">备用码一次一个、用掉即整套换发；重设成功后原来的登录状态会全部退出。</p>
+ <p class="ag-links"><button type="button" class="ag-link" id="rc-back">返回登录</button></p></div>`;
+ const form=$('#recover-form');
+ if(form)form.onsubmit=e=>{if(e&&e.preventDefault)e.preventDefault();authRecoverSubmit()};
+ const back=$('#rc-back');if(back)back.onclick=()=>authRenderGate();
+ const send=$('#rc-mail-btn');
+ if(send)send.onclick=()=>authForgot();
+ const name=$('#rc-name');if(name)name.focus?.();
+}
+async function authRecoverSubmit(){
+ const submit=$('#rc-submit');
+ if(submit&&submit.disabled)return;
+ const name=authVal('rc-name').trim(),code=authVal('rc-code'),pass=authVal('rc-pass');
+ if(name.length<2||name.length>24)return authShowError('rc-error','用户名需为 2–24 个字符。');
+ if(!code.trim())return authShowError('rc-error','请输入备用码。');
+ if(pass.length<8)return authShowError('rc-error','密码至少 8 位。');
+ authHideError('rc-error');authDone();
+ authBusy(submit,'重设中…');
+ try{
+  const r=await apiSend('POST','/api/auth/recover',{name,code,password:pass});
+  const codes=Array.isArray(r&&r.codes)?r.codes:[];
+  // 服务端把新一套随响应发下来，此后任何接口都不再返回——这里必须当场展示并可下载
+  authCodes=codes;authCodesAfter='login';
+  if(codes.length){authRenderCodes();return}
+  authNotice='密码已重设，请用新密码登录。';
+  authRenderGate();
+ }catch(e){
+  authShowError('rc-error',(e&&e.message)||'重设失败，请核对备用码后重试。');
+  authReady(submit,'用备用码重设');
+ }
+}
+async function authForgot(){
+ const btn=$('#rc-mail-btn');
+ if(btn&&btn.disabled)return;
+ const name=authVal('rc-mail-name').trim();
+ if(name.length<2||name.length>24)return authShowError('rc-error','请填写要找回的用户名（2–24 个字符）。');
+ authHideError('rc-error');authDone();
+ authBusy(btn,'发送中…');
+ try{
+  // 只发 {name}：收件地址由服务端取该账户绑定的邮箱，申请人无从指定，杜绝邮箱劫持
+  const r=await apiSend('POST','/api/auth/forgot',{name});
+  authDone((r&&r.message)||authForgotMessage);
+  authReady(btn,'已发送，可再发一次');
+ }catch(e){
+  authShowError('rc-error',(e&&e.message)||'发送失败，请稍后重试。');
+  authReady(btn,'发送重置邮件');
+ }
+}
+
+// ————————————————————————————————— 邮件链接落地页（#reset?t=）
+
+function authRenderReset(token){
+ const root=authCard();
+ if(!root)return;
+ root.innerHTML=`<div class="ag-card">
+ <img class="ag-mark" src="assets/logo-mark.png" alt="">
+ <h1 class="ag-title">重设密码</h1>
+ <p class="ag-sub">邮件链接 · 30 分钟内有效</p>
+ <form id="reset-form">
+  <label class="ag-field"><span>新密码</span><input id="rs-pass" type="password" maxlength="72" autocomplete="new-password" placeholder="至少 8 位"></label>
+  <label class="ag-field"><span>确认新密码</span><input id="rs-pass2" type="password" maxlength="72" autocomplete="new-password" placeholder="再输一遍"></label>
+  <p class="ag-error" id="rs-error" role="alert" hidden></p>
+  <button type="submit" class="ag-submit" id="rs-submit">重设密码</button>
+ </form>
+ <p class="ag-note">重设成功后，这台设备与其他设备上的登录状态都会退出，需要重新登录。</p></div>`;
+ const form=$('#reset-form');
+ if(form)form.onsubmit=e=>{if(e&&e.preventDefault)e.preventDefault();authResetSubmit(token)};
+ const pass=$('#rs-pass');if(pass)pass.focus?.();
+}
+async function authResetSubmit(token){
+ const submit=$('#rs-submit');
+ if(submit&&submit.disabled)return;
+ const pass=authVal('rs-pass'),again=authVal('rs-pass2');
+ if(pass.length<8)return authShowError('rs-error','密码至少 8 位。');
+ if(pass!==again)return authShowError('rs-error','两次输入的密码不一致。');
+ authHideError('rs-error');
+ authBusy(submit,'重设中…');
+ try{
+  await apiSend('POST','/api/auth/reset',{token,password:pass});
+  authCodes=null;
+  // 令牌已随这次重设烧掉，地址栏不该再留着它（replaceState 不触发路由）
+  try{history.replaceState(null,'','#home')}catch{}
+  authNotice='密码已重设，请用新密码登录。';
+  authRenderGate();
+ }catch(e){
+  authShowError('rs-error',(e&&e.message)||'重设失败，请重新申请一封重置邮件。');
+  authReady(submit,'重设密码');
+ }
+}
+
+// ——————————————————————————————————————————— 备用码展示层（只此一次）
+
+function authCodesText(codes){
+ const name=(state&&state.name)||'我的账户';
+ return ['知屿行舟 备用码 · '+name,
+  '生成时间：'+new Date().toLocaleString(),
+  '',
+  '每个备用码只能用一次；用掉任意一个，整套五个立刻作废并换发新的一套。',
+  '拿着这份文件的人可以直接重设这个账户的密码——请像保管口令一样保管它。',
+  '',
+  ...(Array.isArray(codes)?codes:[]).map(c=>'　　'+c),
+  ''].join('\n');
+}
+function authRenderCodes(){
+ const codes=Array.isArray(authCodes)?authCodes:[];
+ if(!codes.length){authCodesClosed();return}
+ if(authLayer){try{authLayer.remove()}catch{}}
+ const layer=document.createElement('div');
+ layer.id='auth-codes';layer.className='ag-root ag-layer';
+ layer.innerHTML=`<div class="ag-card">
+ <h2 class="ag-title ag-codes-title">备用码</h2>
+ <p class="ag-sub">只显示这一次</p>
+ <ul class="ag-codes">${codes.map(c=>`<li>${h(c)}</li>`).join('')}</ul>
+ <div class="ag-row"><button type="button" class="ag-ghost" id="ac-download">下载文本</button></div>
+ <button type="button" class="ag-submit" id="ac-close">我已保存</button>
+ <p class="ag-note">这五个码是忘记口令时唯一零依赖的出路。下载后请放进你自己的保险处（密码管理器、抽屉里的纸条）；服务器只留它们的哈希，丢了谁也查不出来。</p></div>`;
+ document.body.appendChild(layer);
+ authLayer=layer;
+ const dl=$('#ac-download');
+ if(dl)dl.onclick=()=>authDownloadText('知屿行舟-备用码.txt',authCodesText(codes));
+ const close=$('#ac-close');
+ if(close)close.onclick=()=>authCodesClosed();
+}
+function authCodesClosed(){
+ if(authLayer){try{authLayer.remove()}catch{}}
+ authLayer=null;
+ authCodes=null;
+ const after=authCodesAfter;
+ authCodesAfter='close';
+ if(after==='reload'){location.reload();return}
+ if(after==='login'){authNotice='密码已重设，请用新密码登录。';authRenderGate();return}
+ // 登录态里重生成：层收掉就回到原画面，不去动登录卡
+ if(after==='none'){notify('备用码已换新一套，请收好刚才那份。');return}
+ authRenderGate();
+}
+function authDownloadText(filename,text){
+ try{
+  const blob=new Blob([text],{type:'text/plain;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download=filename;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(()=>{try{URL.revokeObjectURL(url)}catch{};try{a.remove()}catch{}},1000);
+  notify('备用码已下载，请立刻收好。');
+ }catch{
+  notify('下载失败，请照屏幕手抄一份再收好。',5000);
+ }
+}
+
+// ————————————————————— 主界面里的入口：设置/侧栏“备用码”（登录后重新生成）
+
+const authCodesEndpoint='/api/auth/codes';
+function authOpenCodes(){
+ pop('备用码',`<div class="stack">
+ <p class="muted">备用码是忘记口令时的第二条出路：在登录页点「忘记密码」，用「用户名 + 备用码 + 新密码」当场重设。每个码只能用一次，用掉即整套换发。</p>
+ <div class="inline wrapline">${btn('codes-regen','重新生成备用码','lock','white small')}</div>
+ <p class="dim">重新生成会让手上这一套立刻失效；新码只显示一次，请当场下载或抄存。</p>
+ ${authMail?`<hr class="ag-sep">
+ <p class="muted">重置邮箱：忘记密码时，服务器只往这个地址发重置链接（不能临时填别人的，防劫持）。</p>
+ <label class="ag-field"><span>当前绑定</span><input id="ac-mail" type="email" maxlength="254" placeholder="未绑定" value="${h(authEmail||'')}"></label>
+ <div class="inline wrapline">${btn('codes-mail-save','保存邮箱','check','white small')}${authEmail?btn('codes-mail-clear','解除绑定','close','white small'):''}</div>`:''}</div>`,'compact');
+ const b=$('[data-do="codes-regen"]');
+ if(b)b.onclick=()=>authRegenCodes();
+ const save=$('[data-do="codes-mail-save"]');
+ if(save)save.onclick=()=>authSaveEmail(authVal('ac-mail').trim());
+ const clr=$('[data-do="codes-mail-clear"]');
+ if(clr)clr.onclick=()=>authSaveEmail('');
+}
+async function authSaveEmail(mail){
+ if(mail&&mail.indexOf('@')<0)return notify('邮箱格式不正确。',4000);
+ try{
+  await apiSend('POST','/api/auth/email',{mail});
+  authEmail=mail;closeModal();
+  notify(mail?'已绑定找回邮箱。':'已解除邮箱绑定。');
+ }catch(e){notify((e&&e.message)||'保存失败，请稍后重试。',5000)}
+}
+async function authRegenCodes(){
+ try{
+  const r=await apiSend('POST',authCodesEndpoint,{});
+  const codes=Array.isArray(r&&r.codes)?r.codes:[];
+  closeModal();
+  if(!codes.length){notify('服务器没有返回备用码，请稍后重试。',5000);return}
+  authCodes=codes;authCodesAfter='none';
+  authRenderCodes();
+ }catch(e){
+  notify((e&&e.message)||'重新生成失败，请稍后重试。',5000);
  }
 }

@@ -2,6 +2,7 @@ package com.zhiyu.web;
 
 import com.zhiyu.ZhiyuConfig;
 import com.zhiyu.accounts.Accounts;
+import com.zhiyu.accounts.Mailer;
 import com.zhiyu.accounts.UserEnvs;
 import com.zhiyu.ai.AiProxy;
 import com.zhiyu.ai.ConfigHolder;
@@ -49,6 +50,17 @@ public class Beans {
     @Bean
     public Accounts accounts(@Value("${zhiyu.data-dir:}") String dataDir) {
         return new Accounts(Accounts.dataDir(dataDir).resolve("accounts.db3"));
+    }
+
+    /**
+     * 邮件通道（password-recovery 组 2）。四项 {@code ZHIYU_SMTP_*} 凭据任一为空即失能：
+     * 构造只是填一个 JavaMailSenderImpl，不建连接、不碰磁盘，因此本机模式与今天完全一致。
+     */
+    @Bean
+    public Mailer mailer(@Value("${zhiyu.smtp.host:}") String host, @Value("${zhiyu.smtp.port:}") String port,
+                         @Value("${zhiyu.smtp.user:}") String user, @Value("${zhiyu.smtp.pass:}") String pass,
+                         @Value("${zhiyu.mail.from:}") String from) {
+        return new Mailer(host, port, user, pass, from);
     }
 
     /**
