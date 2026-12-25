@@ -167,3 +167,38 @@ body:has(#tidemap) #app{margin-left:0;padding:0;max-width:none;width:100%}
 @media (prefers-reduced-motion:reduce){
  #tidemap *,#tidemap *::before,#tidemap *::after{animation:none!important;transition:none!important}
 }
+
+/* ===== 艾宾浩斯版：双栏 + 大号播报 ===== */
+.td-duo{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,26vw,380px);gap:clamp(14px,2vw,26px);align-items:start;width:100%}
+.td-chartwrap{width:100%}
+.td-chart{width:100%;height:auto}
+.td-safewave{stroke:var(--ivory,#efd199);stroke-width:2.2;filter:drop-shadow(0 0 8px #efd19966);animation:td-drift 26s linear infinite}
+.td-safewave2{stroke:#9fc7e855;stroke-width:1.2;animation:td-drift 38s linear infinite reverse}
+@keyframes td-drift{from{transform:translateX(0)}to{transform:translateX(-720px)}}
+.td-ref{font:italic 11px Georgia,"Songti SC",serif;fill:#7fb6dd}
+.td-ax,.td-ay{font:11px Consolas,monospace;fill:#8fa5c0}
+.td-zone{font:italic 13px Georgia,"Songti SC",serif;fill:#b5c7df}
+.td-cast{border:1px solid #c8b58c55;border-radius:16px;background:linear-gradient(#132238,#0e1b2e);padding:clamp(16px,2vw,24px);box-shadow:0 20px 50px #050d1888;position:sticky;top:16px}
+.td-cast-kick{font:600 11px/1 Consolas,monospace;letter-spacing:.24em;color:#b0956a;margin:0 0 10px}
+.td-cast-big{display:flex;align-items:baseline;gap:14px;margin:0}
+.td-cast-big b{font:700 clamp(56px,6vw,84px)/1 Georgia,"Songti SC",serif;color:var(--ivory,#efd199);text-shadow:0 0 26px #efd19933}
+.td-cast-big span{font:600 clamp(15px,1.4vw,18px)/1.5 Georgia,"Songti SC",serif;color:#e8eef7}
+.td-cast-sub{font-size:13px;color:#aabbd1;margin:10px 0 14px;line-height:1.7}
+.td-cast-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.td-cast-list li{display:flex;align-items:center;gap:12px;border:1px solid #22354d;border-radius:12px;background:#0f1c2e;padding:10px 12px}
+.td-cast-no{font:700 13px Consolas,monospace;color:#5f7891}
+.td-cast-body{flex:1;min-width:0}
+.td-cast-body b{display:block;font:600 17px/1.4 Georgia,"Songti SC",serif;color:#f2f6fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-cast-meta{font-size:12px;color:#8fa5c0}
+.td-cast-meta em{font-style:normal;font-weight:700;color:#e6c9a0}
+.td-cast-meta em.deep{color:#ef8a72}
+.td-cast-btn{flex:none;width:52px;height:52px;border-radius:50%;background:var(--gold-cta,#e7c991);color:#172137;font:700 18px/1 Georgia,"Songti SC",serif;border:0;cursor:pointer;box-shadow:0 6px 18px #e7c99144}
+.td-cast-btn:hover{background:#f3dcb1}
+.td-cast-model{font-size:11.5px;line-height:1.75;color:#7e93ad;border-top:1px dashed #33445a;margin:14px 0 0;padding-top:10px}
+.td-cast-model b{color:#b0956a}
+@media (max-width:900px){
+ .td-duo{grid-template-columns:1fr}
+ .td-cast{position:static;order:-1}
+}
+
+.td-abyssl{font:italic 12px Georgia,"Songti SC",serif;fill:#b0956a}

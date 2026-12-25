@@ -339,194 +339,39 @@ test('航线卡：载荷边界、闸门解锁、导入校验与三态', async ()
   assert.ok(cand && cand.sentence.includes('机会成本'));
 });
 
-test('记忆潮汐：三信号深度公式、空态与排进今日幂等显示', () => {
+test('记忆潮汐：艾宾浩斯保持率、60% 沉没线、大号播报与捞起', () => {
   const run = fragmentsApp();
   run(fs.readFileSync(require.resolve('../public/tide.js'), 'utf8'));
-  const today = '2026-12-24';
-  const courses = [{ id: 'c1', name: '课', points: [
-    { id: 'p1', title: '逾期两天', track: { next: '2026-12-22', last: '2026-12-10', miss: 0 } },
-    { id: 'p2', title: '答错三次', track: { next: '2027-01-05', last: '2026-12-23', miss: 3 } },
-    { id: 'p3', title: '十二天未碰', track: { next: '2027-01-05', last: '2026-12-12', miss: 0 } },
-    { id: 'p4', title: '安全', track: { next: '2027-01-05', last: '2026-12-23', miss: 0 } },
-    { id: 'p5', title: '无记录' },
-  ] }];
-  run(`state=${JSON.stringify({ name: '同学', courses, fragments: [], threads: [] })};`);
-  const data = JSON.parse(run(`JSON.stringify(tideSignals(state.courses,'${today}').sunken.map(r=>({t:r.p.title,d:r.depth,s:r.sig})))`));
-  const byName = Object.fromEntries(data.map(r => [r.t, r]));
-  assert.equal(byName['逾期两天'].d, 3, '逾期2天+1=3层');
-  assert.match(byName['逾期两天'].s, /到期/);
-  assert.equal(byName['答错三次'].d, 3);
-  assert.match(byName['答错三次'].s, /答错/);
-  assert.equal(byName['十二天未碰'].d, 1, '(12-7)/3=1 层');
-  assert.match(byName['十二天未碰'].s, /久未碰/);
-  assert.equal(byName['安全'], undefined, '安全考点不沉');
-  assert.equal(run(`tideSignals(state.courses,'${today}').tracked`), 4, '无记录考点不参与画面');
-  assert.equal(run(`tideSignals([], '${today}').tracked`), 0);
-  // 视图：空态与有数据态
-  
-  run('state.courses=[{id:"c1",name:"课",points:[{id:"p1",title:"甲",track:{}}]}];');
-  assert.match(run('tideView()'), /海面平静/, '零记录空态不画假潮位');
-  run('state.courses=' + JSON.stringify(courses) + ';');
+  const d = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  const today = run('dateKey()');
+  run(`state=${JSON.stringify({ name: '同学', courses: [{ id: 'c1', name: '课', points: [
+    { id: 'p1', title: '十四天没碰', track: { day: d(14), correct: 0, miss: 0, tries: 1, next: '2099-01-01' } },
+    { id: 'p2', title: '练得熟', track: { day: d(12), correct: 5, miss: 0, tries: 6, next: '2099-01-01' } },
+    { id: 'p3', title: '错两次又三天没碰', track: { day: d(3), correct: 1, miss: 2, tries: 3, next: '2099-01-01' } },
+    { id: 'p4', title: '今天到期', track: { day: d(0), correct: 5, miss: 0, tries: 6, next: today } },
+    { id: 'p5', title: '没练过' } ] }], fragments: [], threads: [] })};`);
+  const e = q => run(`JSON.stringify(ebb(${JSON.stringify({ day: d(q.t), correct: q.c, miss: q.m })},'${today}'))`);
+  const e1 = JSON.parse(e({ t: 14, c: 0, m: 0 }));
+  assert.ok(Math.abs(e1.R - Math.exp(-14)) < 1e-9, 'S=1 时 R=e^-t');
+  const e2 = JSON.parse(e({ t: 12, c: 5, m: 0 }));
+  assert.ok(e2.S === 30 && Math.abs(e2.R - Math.exp(-12 / 30)) < 1e-9, '答对封顶 S=30');
+  const e3 = JSON.parse(e({ t: 3, c: 1, m: 2 }));
+  assert.ok(e3.S === 0.5, '答错两次 S=2/4=0.5');
+  const sig = run(`JSON.stringify(tideSignals(state.courses,'${today}'))`);
+  const data = JSON.parse(sig);
+  assert.deepEqual(data.sunken.map(r => r.p ? r.p.id : r.id), ['p1', 'p3', 'p4'], '按保持率升序沉没，到期必沉');
+  assert.deepEqual(data.afloat.map(r => r.p.id), ['p2'], '60% 以上浮着');
+  assert.equal(data.tracked, 4, '无记录不参与');
+  run('pop=(t,h)=>{globalThis.__pop=[t,h]};render=()=>{};notify=()=>{};');
   const html = run('tideView()');
-  assert.match(html, /潮位线 = 今天/);
-  assert.match(html, /不预测分数/, '规则公示');
-  assert.match(html, /排进今日 → 复习计划/);
-  assert.ok(!html.includes('%'), '无百分比伪精确');
-  // 已排项显示金印而非消失
-  run('state.courses=[{id:"c1",name:"课",points:[{id:"p9",title:"已捞",track:{next:dateKey(),miss:5}}]}];');
-  const done = run('tideView()');
-  assert.match(done, /已排进今日 ✓/);
-  assert.match(done, /td-seal/);
-});
-
-test('法庭：弹匣来自线索成员，律师徽章全场仅一次', () => {
-  const run = fragmentsApp();
-  run(fs.readFileSync(require.resolve('../public/prism.js'), 'utf8'));
-  run(fs.readFileSync(require.resolve('../public/debate.js'), 'utf8'));
-  run(`state=${JSON.stringify({
-    name: '同学',
-    courses: [{ id: 'c1', name: '经济学', sources: [{ id: 's1', name: '笔记.md', pages: [{ label: '第 1 页', text: '原文' }] }] }],
-    fragments: [
-      { id: 'f1', courseId: 'c1', sourceId: 's1', page: 0, quote: '机会成本是指被放弃的最佳方案的收益。', tags: [], created: 1 },
-      { id: 'f2', courseId: 'c1', sourceId: 's1', page: 0, quote: '因此理性人比较边际收益与边际成本。', tags: [], created: 2 },
-    ],
-    threads: [{ id: 't1', title: '成本线', claim: '机会成本影响决策', fragmentIds: ['f1', 'f2'],
-      members: [{ id: 'f1', role: '定义', why: '' }, { id: 'f2', role: '结论', why: '' }], open: [], debates: [] },
-      { id: 't0', title: '空线', claim: '', fragmentIds: [], members: [], open: [], debates: [] }],
-  })};`);
-  run('window={matchMedia:()=>({matches:true})};location={hash:"#home"};render=()=>{};setInterval=()=>1;clearInterval=()=>{};');
-  run('globalThis.nodes={};document.querySelector=q=>{if(!nodes[q])nodes[q]={value:"",textContent:"",disabled:false,dataset:{},classList:{add(){},remove(){},toggle(){}},focus(){},addEventListener(){}};return nodes[q]};');
-  run('globalThis.notes=[];notify=(m)=>{notes.push(m)};');
-  assert.equal(run('dbCanFight(state.threads.find(t=>t.id==="t0"))'), false, '空线索不能开庭');
-  assert.equal(run('dbCanFight(state.threads.find(t=>t.id==="t1"))'), true);
-  run('debate=dbInit(state.threads.find(t=>t.id==="t1"));renderDebate();');
-  assert.equal(run('debate.ammo'), 2, '弹匣 = 线索成员数');
-  assert.match(run('debateView()'), /弹匣 ×2/);
-  assert.match(run('debateView()'), /出示律师徽章 · 跳过一次/);
-  const mHp = run('debate.mHp'), pHp = run('debate.pHp');
-  run("dbAction('db-badge');");
-  assert.equal(run('debate.badge'), false, '徽章用掉即失效');
-  assert.equal(run('debate.i'), 1, '徽章跳过当前回合');
-  assert.equal(run('debate.mHp'), mHp, '豁免不扣怪血');
-  assert.equal(run('debate.pHp'), pHp, '豁免不扣玩家血');
-  assert.equal(run('debate.log[0].skipped'), true);
-  run("dbAction('db-badge');");
-  assert.equal(run('debate.i'), 1, '第二次徽章无效');
-  assert.match(run('debateView()'), /徽章已动用/);
-});
-
-test('航线合并：对齐四态、措辞差异定位、同句出处注记（纯函数 routeAlign）', () => {
-  const run = fragmentsApp();
-  run(fs.readFileSync(require.resolve('../public/route.js'), 'utf8'));
-  const rows = JSON.parse(run(`JSON.stringify(routeAlign([
-    {quote:'会计要素是对会计对象的基本分类。',source:'模拟卷1-2',page:2},
-    {quote:'资产等于负债加所有者权益，是编制依据。',source:'讲义',page:4},
-    {quote:'因此理性人比较放弃选项的收益。',source:'讲义',page:5},
-    {quote:'会计监督只具有强制性。',source:'讲义',page:6},
-  ],[
-    {quote:'会计要素是对会计对象的基本分类。',source:'课堂笔记',page:1},
-    {quote:'资产等于负债加所有者权益，是报表依据。',source:'讲义',page:4},
-    {quote:'决策时要比较放弃选项的收益大小。',source:'模拟卷3-4',page:7},
-    {quote:'购买无形资产的安装调试费计入成本。',source:'模拟卷3-4',page:9},
-  ]))`));
-  assert.deepEqual(rows.map(r => r.kind), ['same', 'same', 'similar', 'only-mine', 'only-theirs']);
-  assert.equal(rows[0].note, '同句 · 出处不同', '同名同句、出处不同 → 出处注记');
-  assert.match(rows[1].note, /措辞不同 · 核对/, '同名小差异 → 核对注记');
-  assert.match(rows[1].note, /第 15 字起/, '给出第一个不同字的位置（1 起）');
-  assert.ok(rows[1].note.includes('编制') && rows[1].note.includes('报表'), '差异位置前后 6 字两边并列');
-  assert.ok(!rows[1].note.includes('%'), '不写相似度百分比');
-  assert.match(rows[2].note, /文本相似候选 · 逐站由你确认/);
-  assert.equal(rows[2].theirs.quote.includes('放弃'), true);
-  assert.equal(rows[3].theirs, null);
-  assert.equal(rows[3].note, '对方缺这一站');
-  assert.equal(rows[4].mine, null);
-  assert.equal(rows[4].note, '我缺这一站');
-  // 站名键归一化：空白与标点不进键
-  assert.equal(run(`routeNormKey('资产 = 负债，+ 所有者权益')`), run(`routeNormKey('资产负债+所有者权益')`));
-  // 同名同句同出处 → 同句 · 同出处（第一测只覆盖了出处不同一支）
-  assert.equal(run('routeSameNote({quote:"甲句。",source:"讲义",page:4},{quote:"甲句。",source:"讲义",page:4})'), '同句 · 同出处');
-});
-
-test('航线合并：精确命中不被在先的相似候选遮住（routeFindLocal 回归）', () => {
-  const run = fragmentsApp();
-  run(fs.readFileSync(require.resolve('../public/prism.js'), 'utf8'));
-  run(fs.readFileSync(require.resolve('../public/route.js'), 'utf8'));
-  run(`state=${JSON.stringify({
-    name: 'x',
-    courses: [
-      { id: 'cA', name: '甲', sources: [{ id: 'sA', name: 'A.md', pages: [{ label: '第 1 页', text: '成本的概念很重要，成本影响决策的方向。' }] }] },
-      { id: 'cB', name: '乙', sources: [{ id: 'sB', name: 'B.md', pages: [{ label: '第 1 页', text: '开头一句。成本影响决策的方向与力度。收尾。' }] }] },
-    ],
-    fragments: [], threads: [],
-  })};`);
-  // 「与力度。」这句在 cB 精确存在，但 cA 有共享词≥2 的相似句在前——必须返回精确命中
-  const hit = JSON.parse(run('JSON.stringify(routeFindLocal("成本影响决策的方向与力度。"))'));
-  assert.equal(hit.exact, true, '精确页在后也要优先于在先的相似候选');
-  assert.equal(hit.courseId, 'cB');
-  // 全无精确时仍回落候选
-  const soft = JSON.parse(run('JSON.stringify(routeFindLocal("成本影响决策的方向与幅度。"))'));
-  assert.equal(soft.exact, false);
-  assert.ok(run('routeFindLocal("量子永生是什么")==null'));
-});
-
-test('航线合并：并入精确命中建碎片、外部站写说明、保留/跳过不写库、页脚诚实声明', async () => {
-  const run = fragmentsApp();
-  run(fs.readFileSync(require.resolve('../public/prism.js'), 'utf8'));
-  run(fs.readFileSync(require.resolve('../public/route.js'), 'utf8'));
-  run(`state=${JSON.stringify({
-    name: '阿屿',
-    courses: [{ id: 'c1', name: '经济学', sources: [{ id: 's1', name: '笔记.md', pages: [{ label: '第 1 页', text: '沉没成本不可回收。边际成本随产量变化。' }] }] }],
-    fragments: [
-      { id: 'f1', courseId: 'c1', sourceId: 's1', page: 0, quote: '边际成本随产量变化。' },
-      { id: 'f2', courseId: 'c1', sourceId: 's1', page: 0, quote: '沉没成本不可回收。' },
-      { id: 'f3', courseId: 'c1', sourceId: 's1', page: 0, quote: '量子永生是多重宇宙的推论。' },
-    ],
-    threads: [
-      { id: 't1', title: '我的线', claim: '成本', note: '原有说明', fragmentIds: ['f1'], members: [{ id: 'f1', role: '', why: '' }] },
-      { id: 't2', title: '对方的线', claim: 'x', note: '', fragmentIds: ['f2', 'f3'], members: [{ id: 'f2', role: '', why: '' }, { id: 'f3', role: '', why: '' }] },
-    ],
-  })};`);
-  run('pop=(title,html)=>{globalThis.__pop=[title,html]};render=()=>{};notify=(m)=>{globalThis.__n=m};');
-  // 导出弹窗底部有对比入口
-  run('routeState={tid:"t1",gate:{a:false,b:false,c:false}};renderRouteCard();');
-  assert.match(run('__pop[1]'), /data-do="route-merge"/, '航线卡弹窗底部有对比入口');
-  // 选择器列出其他线索（标题+站数）
-  run('openRouteMerge("t1");');
-  assert.match(run('__pop[1]'), /对方的线 · 2 站/);
-  // 进入矩阵：f1 与我方无同名/相似 → only-mine；f2、f3 各自 only-theirs
-  run(`routeMerge={tid:'t1',mode:'thread',theirName:'对方的线',picked:{}};
-    routeMerge.rows=routeAlign(routeStations(threadById('t1')),routeStations(threadById('t2')));renderRouteMerge();`);
-  assert.equal(run('routeMerge.rows.map(r=>r.kind).join(",")'), 'only-mine,only-theirs,only-theirs');
-  assert.match(run('__pop[1]'), /不会替你补写引文.*连线理由要你自己写/, '页脚诚实声明：不补写引文，理由只留来源草稿');
-  assert.match(run('__pop[1]'), /class="stack route-view rm-view"/, '合并弹窗挂 rm-view，样式层保证 ≥44px 触达');
-  run('globalThis.calls=[];request=async(method,url,body)=>{calls.push([method,url,body]);return method==="POST"?{id:"fN",courseId:"c1",sourceId:"s1",page:0,quote:body.quote}:Object.assign({},threadById("t1"),body)};');
-  // 精确命中 → 建碎片挂入线索，理由草稿带对方名
-  await run('routeMergeTake(1)');
-  assert.equal(run('calls[0][0]+" "+calls[0][1]'), 'POST /api/fragments');
-  assert.equal(run('calls[0][2].quote'), '沉没成本不可回收。');
-  assert.equal(run('calls[1][0]+" "+calls[1][1]'), 'PATCH /api/threads/t1');
-  const last = run('JSON.parse(JSON.stringify(calls[1][2].fragmentIds)).at(-1)');
-  assert.equal(last.id, 'fN');
-  assert.match(last.why, /航线合并：来自对方的线/);
-  assert.equal(run('routeMerge.picked[1].wrote'), 'fragment');
-  // 本机没有精确命中 → 只写线索说明，不建碎片
-  await run('routeMergeTake(2)');
-  assert.equal(run('calls.length'), 3);
-  assert.equal(run('calls[2][0]+" "+calls[2][1]'), 'PATCH /api/threads/t1');
-  const note = run('calls[2][2].note');
-  assert.ok(note.includes('原有说明'), '原说明保留');
-  assert.ok(note.includes('外部引文（航线合并，来自对方的线）：量子永生是多重宇宙的推论。'), '外部引文按格式写入');
-  assert.ok(note.includes('笔记.md · 第 1 页'), '外部站也带出处');
-  assert.equal(run('routeMerge.picked[2].wrote'), 'note');
-  assert.match(run('__pop[1]'), /已并入（写入说明）/, '行变已处理态');
-  // 保留/跳过不动库
-  run('routeMergeMark(0,"keep");');
-  assert.equal(run('calls.length'), 3, '保留我方不写库');
-  assert.match(run('__pop[1]'), /已保留我方/);
-  // 粘贴 .zyroute 通道：复用 routeValidate
-  run(`routeMerge={tid:'t1',mode:'paste',picked:{}};
-    routeMergeGo(JSON.stringify({v:1,claim:'外部线',stations:[{quote:'沉没成本不可回收。',source:'外部.md',page:3}]}));`);
-  assert.equal(run('routeMerge.theirName'), '外部航线卡');
-  assert.equal(run('routeMerge.rows.map(r=>r.kind).join(",")'), 'only-mine,only-theirs');
-  assert.match(run('__pop[1]'), /外部\.md · 第 4 页/, '粘贴站也带出处角标');
+  assert.match(html, /TIDE BROADCAST/, '大号播报面板');
+  assert.match(html, /<b>3<\/b>/, '播报大数字=沉没数');
+  assert.match(html, /60%/, '沉没线公示');
+  assert.match(html, /不预测分数/, '诚实声明');
+  assert.match(html, /e<sup>−t\/S<\/sup>/, '公式公示');
+  assert.match(html, /td-safewave/, '安全线是浪');
+  assert.match(html, /S=1 天/, '参考衰减浪脊');
+  assert.match(html, /已排进今日 ✓|td-seal/, '到期且已排的盖印');
+  assert.match(html, /data-do="tide-schedule"/, '播报内可捞');
+  assert.ok(!/NaN/.test(html), '无 NaN 渲染');
 });

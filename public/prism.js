@@ -106,14 +106,25 @@ function prismHTML(t, res) {
    <div class="actions">${btn('close', '关闭', '', 'white')}</div>
   </div>`;
 }
-function openPrism(tid) {
+async function openPrism(tid) {
   const t = threadById(tid);
   if (!t) return;
   prismState = { tid, term: prismSuggest(t), picked: {} };
-  runPrism();
+  await runPrism();
 }
-function runPrism() {
+async function runPrism() {
   const t = threadById(prismState.tid);
+  // 摘要启动不带页面正文：先跨课补齐全部原文再扫描，期间弹出“正在装载资料…”并随进度刷新。
+  let loading = false;
+  const { failed } = await ensureAllText((done, total) => {
+    if (!loading) {
+      loading = true;
+      pop('资料棱镜 · ' + t.title, '<div class="stack prism-view"><p class="dim prism-loading" role="status" aria-live="polite">正在装载资料…</p></div>', 'wide');
+    }
+    const el = modal.querySelector?.('.prism-loading');
+    if (el) el.textContent = `正在装载资料… ${done} / ${total}`;
+  });
+  if (failed) notify(`${failed} 份资料装载失败，暂时不参与对照。`, 6000);
   const res = prismSearch(prismState.term);
   prismState.res = res;
   pop('资料棱镜 · ' + t.title, prismHTML(t, res), 'wide');
@@ -122,9 +133,9 @@ function runPrism() {
     let timer = 0;
     input.addEventListener('input', () => {
       clearTimeout(timer);
-      timer = setTimeout(() => {
+      timer = setTimeout(async () => {
         prismState.term = input.value;
-        runPrism();
+        await runPrism();
         const again = $('#prism-term');
         if (again?.focus) again.focus({ preventScroll: true });
       }, 30);
