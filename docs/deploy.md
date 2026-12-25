@@ -92,9 +92,26 @@ systemctl start zhiyu
 - 旧版 `ZHIYU_ACCESS_PASSWORD`（HTTP Basic）若仍设置，会叠在登录页之前形成双重门：
   访客要先过浏览器 Basic 弹窗才能看到注册页。注册模式上线后建议不再设置 Basic。
 
+## 自动备份（本服务器已配置）
+
+`/opt/zhiyu/backup.py` + cron 每日 04:30：用 SQLite 在线备份 API（先 WAL checkpoint 再 `backup()`，事务安全）快照 accounts.db3 与每个用户库到 `/opt/zhiyu/backups/`，保留最近 14 份。恢复：停服务 → 把对应 `user-*.db3` 复制回 `users/<uid>/zhiyu.db3` → 起服务。
+
+## 邮件找回（DirectMail，可选）
+
+注册模式下可叠加"忘记密码→邮件重置"。环境变量（缺失=邮件通道自动关闭，备用码不受影响）：
+
+```
+ZHIYU_SMTP_HOST=smtpdm.aliyun.com
+ZHIYU_SMTP_PORT=465
+ZHIYU_SMTP_USER=noreply@你的域名
+ZHIYU_SMTP_PASS=SMTP专用密码
+ZHIYU_MAIL_FROM=noreply@你的域名
+```
+
+前置（阿里云控制台）：开通邮件推送 → 验证发信域名（加 SPF/DKIM TXT 记录）→ 建 SMTP 发信地址。实测 smtpdm.aliyun.com:465 从海外服务器可直连。
+
 ## 日常纪律
 
-- **备份**：每周在云版「导出备份」存回本机一份；服务器挂了数据也能在新实例复活
-- **换口令**：改 `ZHIYU_ACCESS_PASSWORD` 重新部署即可（Basic 无会话残留，刷新生效）
-- **关站**：删域名或把口令改掉，一分钟下线
-- 忘记口令：平台 Variables 里可直接看/改，不存在找回问题
+- **备份双保险**：服务器每日自动快照（见上）+ 你每周在应用内「导出备份」存回自己电脑一份
+- **关站**：删域名解析或删 `ZHIYU_OPEN_REGISTRATION` 即回单租户，数据不丢
+- **忘记登录口令**：用注册时保存的备用码找回（设置页可重新生成）；配了 SMTP 也可邮件重置
