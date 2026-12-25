@@ -1,0 +1,33 @@
+/* 账户模式登录/注册门（account-system）。全屏不透明覆盖层，夜航蓝底 + 鎏金标题 + 宋体。
+   仅在账户模式由 core.js 动态注入，默认模式下此文件不会被请求。 */
+.ag-root{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;overflow:auto;
+ background:radial-gradient(130% 100% at 72% -12%,#16385a 0%,#0e1c26 46%,#071320 100%);
+ font-family:"Songti SC","STSong","SimSun","Noto Serif SC",serif;padding:24px}
+.ag-card{width:min(420px,100%);box-sizing:border-box;margin:auto;padding:42px 38px 30px;text-align:center;
+ border:1px solid rgba(217,160,91,.26);border-radius:18px;background:rgba(10,26,38,.84);
+ box-shadow:0 30px 80px rgba(0,0,0,.55);backdrop-filter:blur(6px)}
+.ag-mark{width:54px;height:54px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.ag-title{margin:12px 0 4px;font-size:29px;font-weight:700;letter-spacing:.34em;text-indent:.34em;
+ background:linear-gradient(180deg,#f2ddb0 0%,#d9a05b 78%,#b9834a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.ag-sub{margin:0 0 24px;color:#8fa8bf;font-size:13px;letter-spacing:.24em;text-indent:.24em}
+.ag-tabs{display:flex;gap:10px;margin-bottom:22px;border-bottom:1px solid rgba(143,168,191,.24)}
+.ag-tab{flex:1;padding:10px 4px;border:0;border-bottom:2px solid transparent;background:none;
+ color:#8fa8bf;font:inherit;font-size:15px;letter-spacing:.2em;text-indent:.2em;cursor:pointer}
+.ag-tab.on{color:#eed7a7;border-bottom-color:#d9a05b}
+.ag-field{display:block;text-align:left;margin-bottom:14px}
+.ag-field span{display:block;margin-bottom:6px;color:#8fa8bf;font-size:13px;letter-spacing:.12em}
+.ag-field input{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:10px;font:inherit;font-size:15px;
+ border:1px solid rgba(143,168,191,.32);background:rgba(7,19,32,.62);color:#e9f2f2}
+.ag-field input::placeholder{color:#5f7891}
+.ag-field input:focus{outline:none;border-color:#d9a05b;box-shadow:0 0 0 3px rgba(217,160,91,.16)}
+.ag-error{margin:2px 0 10px;min-height:1.2em;color:#e79a8c;font-size:13px;text-align:left}
+.ag-submit{width:100%;margin-top:4px;padding:12px;border:0;border-radius:12px;cursor:pointer;
+ background:linear-gradient(135deg,#e2ba74,#c08c4c);color:#14202e;font:inherit;font-size:16px;font-weight:700;
+ letter-spacing:.42em;text-indent:.42em;box-shadow:0 10px 26px rgba(217,160,91,.24)}
+.ag-submit:hover:not(:disabled){filter:brightness(1.06)}
+.ag-submit:disabled{opacity:.62;cursor:default}
+.ag-note{margin:20px 0 0;color:#6e88a1;font-size:12px;line-height:1.7}
+/* 侧栏底部“退出登录”（仅账户模式渲染）。沿用壳层变量，与 .profile 同一视觉族。 */
+.profile-logout{width:100%;margin-top:10px;padding:9px 7px;display:flex;align-items:center;justify-content:center;gap:7px;
+ border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.profile-logout:hover{color:var(--ink);border-color:var(--muted)}

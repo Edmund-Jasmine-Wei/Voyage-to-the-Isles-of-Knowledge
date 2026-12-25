@@ -5,7 +5,7 @@
 const AE=window.AE;
 const BRAND='<svg viewBox="0 0 46 43" fill="none" aria-hidden="true"><circle cx="34" cy="11" r="6" fill="#df612c"/><path d="M23 2 6 28l17-6zM26 12l12 14-12-4zM2 29q7 5 16 2c9-4 13 2 24-2l-6 6H10z" fill="#123c50"/><path d="M8 39q7-3 13 0t12 0 11-1" stroke-width="2.1" stroke="#123c50" stroke-linecap="round"/></svg>';
 const MODES=[['mix','edit','综合练习'],['flash','flash','闪卡背诵'],['mock','clock','限时测验'],['wrong','wrong','错题重练']];
-const TOP=[['search','search','考点索引'],['library','folder','原始资料'],['fragments','quote','碎片夹'],['thread','link','线索']];
+const TOP=[['search','search','考点索引'],['library','folder','原始资料'],['fragments','quote','碎片夹'],['full','book','完整知屿'],['thread','link','线索']];
 
 function atlasView(){return '<div id="ae-atlas" class="ae-theme"></div>';}
 
@@ -17,7 +17,7 @@ function atlasMount(){
  shadow.innerHTML=`<link rel="stylesheet" href="atlas.css">
   <dialog id="kt" aria-labelledby="kt-title"></dialog><div id="kt-alert" role="status"></div>
   <header class="mast">
-   <a class="brand" href="#course/${h(course.id)}" title="回到完整知屿">${BRAND}知屿行舟<small>知屿</small></a>
+   <a class="brand" href="#home" title="回到我的资料">${BRAND}知屿行舟<small>知屿</small></a>
    <div class="mast-end" id="nav"></div>
   </header>
   <div class="atlas-main">
@@ -31,6 +31,7 @@ function atlasMount(){
    </div>
    <div class="strip" id="strip"></div>
   </div>`;
+ window.RouteAssets?.styleShadow(host,shadow,'atlas.css');
  const q=sel=>shadow.querySelector(sel);
  const kt=AE.attachKt(shadow,'#105c66');
  const all=course.points||[];
@@ -63,7 +64,7 @@ function atlasMount(){
   q('#pins').innerHTML='';
   q('#places').textContent='暂无章节';
   q('#reader').innerHTML=`<div class="topline"><span>${h(course.name)}</span><span class="attrib">${ico('file',15)} ${h(course.sources&&course.sources.length||0)} 份资料</span></div>
-   <h2>还没有考点</h2><div class="insight"><p class="definition">这门课还没有可读的考点。打开原文可以自己拾取一句，或回到完整知屿整理考点。</p></div>
+   <h2>还没有考点</h2><div class="insight"><p class="definition">这门课还没有可读的考点。点上方「完整知屿」可以直接整理考点，或在原文里拾一个碎片。</p></div>
    <button type="button" class="original" data-a="library">${ico('folder',15)} 原始资料 ${ico('right',12)}</button>`;
   q('#strip').innerHTML=`<span>${h(course.name)}　/　0 章</span>`;
  }
@@ -127,6 +128,7 @@ function atlasMount(){
    return;
   }
   if(d.mode){launchStudy(course,d.mode);return;}
+  if(d.a==='full'){navigate('course/'+encodeURIComponent(course.id));return;}
   if(d.a==='thread'){navigate('darkroom');return;}
   if(d.a==='search'){AE.openSearch(kt,course,i=>{select(i,false,true);q('#reader .row.active')?.focus({preventScroll:true});});return;}
   if(d.a==='library'){AE.openLibrary(kt,course);return;}

@@ -342,7 +342,8 @@ test('航线卡：载荷边界、闸门解锁、导入校验与三态', async ()
 test('记忆潮汐：艾宾浩斯保持率、60% 沉没线、大号播报与捞起', () => {
   const run = fragmentsApp();
   run(fs.readFileSync(require.resolve('../public/tide.js'), 'utf8'));
-  const d = n => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+  // 与 dateKey 同为本地日期：原写法用 UTC ISO 减毫秒，跨午夜后与本地今天相差一天，潮汐断言会随机翻车
+  const d = n => run(`dateKey(${-n})`);
   const today = run('dateKey()');
   run(`state=${JSON.stringify({ name: '同学', courses: [{ id: 'c1', name: '课', points: [
     { id: 'p1', title: '十四天没碰', track: { day: d(14), correct: 0, miss: 0, tries: 1, next: '2099-01-01' } },
@@ -463,4 +464,187 @@ test('摘要态重导入：考点正文去重前先取一次全量，防线不�
   assert.match(src, /oldPoints\.every\(p=>p\.body===undefined\)[\s\S]{0,200}apiGet\('\/api\/workspace'\)/,
     '检测摘要态后必须回退全量比对');
   assert.match(src, /new Set\(oldPoints\.map\(p=>p\.body\)\)/, '去重集合来自补齐后的正文');
+});
+
+/* —— 登录门（account-system 组 2）：me 401 渲染登录页、默认模式直通、logout 回登录态 —— */
+// 沙箱按 index.html 的真实结构只预置骨架节点；其余 #id 选择器要等对应 HTML 被渲染后才命中，
+// 未渲染返回 null——这样 accountMode=false 时 core/workspace 走的分支与浏览器一致。
+function authApp(routes, opts = {}) {
+  const failAuth = !!(opts && opts.failAuth);
+  const calls = [];
+  const nodes = new Map();
+  const store = new Map();
+  let reloads = 0;
+  let run = null;
+  const mk = () => ({
+    tagName: 'DIV', innerHTML: '', textContent: '', value: '', hidden: false, disabled: false,
+    open: false, className: '', id: '', src: '', href: '', rel: '', async: false,
+    onload: null, onerror: null, dataset: {}, style: {}, attrs: {}, children: [],
+    classList: { add() {}, remove() {}, toggle() {} },
+    setAttribute(k, v) { this.attrs[k] = v },
+    getAttribute(k) { return this.attrs[k] ?? null },
+    addEventListener() {}, append() {},
+    appendChild(el) {
+      this.children.push(el);
+      if (el && el.src === 'auth.js' && this === body) {
+        if (failAuth) el.onerror && el.onerror();
+        else { run(fs.readFileSync(path.join(__dirname, '../public/auth.js'), 'utf8')); el.onload && el.onload(); }
+      }
+      return el;
+    },
+    querySelector: () => null, querySelectorAll: () => [], contains: () => false,
+    focus() {}, close() {}, showModal() {}, remove() {}, insertAdjacentHTML() {}, scrollIntoView() {},
+  });
+  const body = mk(), head = mk();
+  body.tagName = 'BODY'; head.tagName = 'HEAD';
+  const struct = new Set(['#app', '#modal', '#header', '#foot', '#toast']);
+  const hasId = id => body.children.some(c => c.id === id) ||
+    [...nodes.values()].some(n => String(n.innerHTML).includes('id="' + id + '"')) ||
+    body.children.some(c => String(c.innerHTML).includes('id="' + id + '"'));
+  const document = {
+    documentElement: { dataset: {} },
+    head, body,
+    createElement: tag => { const n = mk(); n.tagName = String(tag || '').toUpperCase(); return n },
+    addEventListener() {},
+    querySelector(q) {
+      if (struct.has(q)) { if (!nodes.has(q)) nodes.set(q, mk()); return nodes.get(q); }
+      if (/^#[\w-]+$/.test(q) && !hasId(q.slice(1))) return null;
+      if (!nodes.has(q)) nodes.set(q, mk());
+      return nodes.get(q);
+    },
+    querySelectorAll: () => [],
+  };
+  const context = {
+    console, crypto, document,
+    localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k) },
+    location: { protocol: 'http:', hash: '#home', reload: () => { reloads++ } },
+    history: { replaceState() {} },
+    setTimeout, clearTimeout, setInterval: () => 1, clearInterval() {},
+    fetch: async (url, o) => {
+      const method = (o && o.method) || 'GET';
+      let parsed = null;
+      try { parsed = o && o.body ? JSON.parse(o.body) : null; } catch {}
+      calls.push([method, url, parsed]);
+      const r = routes[method + ' ' + url] || routes['*'] || { ok: false, status: 404, json: { error: '未找到接口。' } };
+      if (r.networkFail) throw new TypeError('fetch failed');
+      return {
+        ok: r.ok !== false, status: r.status === undefined ? 200 : r.status,
+        json: async () => { if (r.badJson) throw new Error('no body'); return r.json; },
+      };
+    },
+  };
+  vm.createContext(context);
+  run = js => vm.runInContext(js, context);
+  for (const name of ['samples', 'icons', 'core', 'workspace']) {
+    run(fs.readFileSync(path.join(__dirname, '../public/' + name + '.js'), 'utf8'));
+  }
+  return {
+    run, calls, nodes, head, body, routes,
+    reloads: () => reloads,
+    stored: k => (store.has(k) ? store.get(k) : null),
+  };
+}
+
+test('登录门：me 返回 401+login 时渲染登录页并中止 boot，成功后回主界面', async () => {
+  const app = authApp({ 'GET /api/auth/me': { ok: false, status: 401, json: { error: '请先登录。', login: true } } });
+  const err = await app.run('initDB().then(()=>null,e=>e)');
+  assert.ok(err, 'boot 必须中止');
+  assert.match(err.message, /请先登录/);
+  assert.equal(err.login, true);
+  assert.ok(!app.calls.some(c => String(c[1]).includes('/api/workspace')), '被拦下后不得继续取工作区');
+  assert.equal(app.run('volatile'), false, '登录门不是断网，不进临时模式');
+  assert.ok(!app.run('bootError'), '登录门不写入 bootError，不留服务异常横幅语义');
+  // auth.js 由 core 动态注入后渲染出登录页
+  const gate = app.body.children.find(c => c.id === 'auth-gate');
+  assert.ok(gate, '全屏登录层已挂载到 body');
+  assert.match(gate.innerHTML, /id="ag-tab-login"[^>]*>登录</);
+  assert.match(gate.innerHTML, /id="ag-tab-register"[^>]*>注册</);
+  assert.match(gate.innerHTML, /id="ag-name"/);
+  assert.match(gate.innerHTML, /id="ag-pass"/);
+  assert.ok(app.head.children.some(c => c.href === 'auth.css'), 'auth.css 动态注入');
+  assert.equal(app.run('accountMode'), true);
+  // 注册弱口令本地拦截：不发请求，中文提示在错误行
+  app.run("authSetTab('register');$('#ag-name').value='甲同学';$('#ag-pass').value='123';");
+  await app.run('authSubmit()');
+  assert.ok(!app.calls.some(c => c[1] === '/api/auth/register'), '注册口令太短应被本地校验拦下');
+  assert.match(app.run("$('#ag-error').textContent"), /至少 8 位/);
+  assert.equal(app.run("$('#ag-submit').textContent"), '注册', 'tab 切换同步按钮文案');
+  // 错误口令：中文错误行显示、按钮恢复、不刷新
+  app.run("authSetTab('login');$('#ag-name').value='甲同学';$('#ag-pass').value='wrong-pass';");
+  app.routes['POST /api/auth/login'] = { ok: false, status: 401, json: { error: '用户名或密码不正确。' } };
+  await app.run('authSubmit()');
+  assert.equal(app.run("$('#ag-error').textContent"), '用户名或密码不正确。');
+  assert.equal(app.run("$('#ag-error').hidden"), false);
+  assert.equal(app.run("$('#ag-submit').disabled"), false, '失败后按钮恢复可点');
+  assert.equal(app.reloads(), 0);
+  // 成功：POST {name,password} → 写账户标记并刷新回主界面
+  app.routes['POST /api/auth/login'] = { json: { name: '甲同学' } };
+  app.run("$('#ag-name').value='甲同学';$('#ag-pass').value='secret-123';");
+  await app.run('authSubmit()');
+  const login = app.calls.filter(c => c[1] === '/api/auth/login').at(-1);
+  assert.equal(login[0], 'POST');
+  assert.deepEqual(login[2], { name: '甲同学', password: 'secret-123' });
+  assert.equal(app.stored('zhiyu.account'), '1');
+  assert.equal(app.reloads(), 1, '登录成功后刷新回主界面');
+});
+
+test('登录门兜底：auth.js 加载失败时给出可见原因，不留白屏', async () => {
+  const app = authApp({ 'GET /api/auth/me': { ok: false, status: 401, json: { error: '请先登录。', login: true } } }, { failAuth: true });
+  const err = await app.run('initDB().then(()=>null,e=>e)');
+  assert.match(err.message, /请先登录/);
+  const gate = app.body.children.find(c => c.id === 'auth-gate');
+  assert.ok(gate, '仍要有全屏提示层');
+  assert.match(gate.innerHTML, /登录界面加载失败/);
+});
+
+test('默认模式直通：me 恒 200 无 account 字段时一切照常，且不加载任何 auth 资源', async () => {
+  const ws = { json: { name: '同学', courses: [{ id: 'own', name: '我的课', sources: [], points: [], history: [] }], initialized: true } };
+  const app = authApp({ 'GET /api/auth/me': { json: { name: '同学' } }, 'GET /api/workspace?summary=1': ws });
+  await app.run('initDB()');
+  assert.equal(app.run('accountMode'), false);
+  assert.equal(app.run('volatile'), false);
+  assert.equal(app.run('state.courses.length'), 1);
+  assert.ok(!app.body.children.some(c => c.id === 'auth-gate'), '默认模式不得出现登录层');
+  assert.ok(!app.head.children.some(c => c.href === 'auth.css'), '默认模式不得注入 auth.css');
+  assert.ok(!app.body.children.some(c => c.src === 'auth.js'), '默认模式不得加载 auth.js');
+  app.run('header()');
+  assert.ok(!app.nodes.get('#header').innerHTML.includes('退出登录'), '默认模式顶栏没有退出登录');
+  assert.ok(!app.nodes.get('#header').innerHTML.includes('我的账户'), '默认模式身份文案保持“本机工作区”');
+  // 旧服务（无 /api/auth/me，返回 404）同样直通：与升级前的 jar 兼容
+  const old = authApp({ 'GET /api/auth/me': { ok: false, status: 404, json: { error: '接口不存在。' } }, 'GET /api/workspace?summary=1': ws });
+  await old.run('initDB()');
+  assert.equal(old.run('accountMode'), false);
+  assert.equal(old.run('state.courses.length'), 1);
+  assert.ok(!old.body.children.some(c => c.id === 'auth-gate'));
+  // 断网（fetch 直接抛）依旧进入原有的临时模式流程
+  const off = authApp({ '*': { networkFail: true } });
+  await off.run('initDB()');
+  assert.equal(off.run('volatile'), true);
+  assert.ok(!off.body.children.some(c => c.id === 'auth-gate'), '离线不弹登录页');
+});
+
+test('账户模式已登录：顶栏与移动菜单出现退出登录，登出发 POST 并回到登录态', async () => {
+  const app = authApp({
+    'GET /api/auth/me': { json: { name: '甲同学', account: true } },
+    'GET /api/workspace?summary=1': { json: { name: '甲同学', courses: [], initialized: true } },
+    'POST /api/auth/logout': { json: { ok: true } },
+  });
+  await app.run('initDB()');
+  assert.equal(app.run('accountMode'), true);
+  assert.equal(app.stored('zhiyu.account'), '1', '账户模式落盘标记，供不带 account 字段的后端兜底识别');
+  app.run('header()');
+  const rail = app.nodes.get('#header').innerHTML;
+  assert.match(rail, /id="logout-btn"/);
+  assert.match(rail, /退出登录/);
+  assert.match(rail, /我的账户/);
+  assert.equal(typeof app.nodes.get('#logout-btn').onclick, 'function', '按钮已直接绑定（不走 app.js 的 data-do 分发）');
+  app.run('mobileMenu()');
+  assert.match(app.nodes.get('#modal').innerHTML, /id="m-logout"[^>]*>退出登录</);
+  assert.equal(typeof app.nodes.get('#m-logout').onclick, 'function');
+  await app.run('authLogout()');
+  const out = app.calls.find(c => c[1] === '/api/auth/logout');
+  assert.equal(out[0], 'POST');
+  assert.equal(app.run('accountMode'), false);
+  assert.equal(app.stored('zhiyu.account'), null, '登出清掉账户标记');
+  assert.equal(app.reloads(), 1, '刷新后 me 将 401，登录门重新接管');
 });

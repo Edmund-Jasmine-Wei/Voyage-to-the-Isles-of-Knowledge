@@ -122,3 +122,5 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
 #kt .kt-line>span{flex:1;min-width:0;text-align:left}
 #kt .kt-line b{display:block}
 @media(min-width:901px){.folio{max-height:calc(100vh - 180px);overflow:auto}}
+@media(max-width:740px){.mast .to-thread{border:none;padding:0}.mast-end{gap:15px}.mast-end span{display:none}.mast-end svg{width:20px;height:20px}.progress i{display:none}}
+.titlebar{flex-wrap:wrap}

@@ -162,6 +162,7 @@ function practiceRoomMount(){
  session.host=host;
  const shadow=host.shadowRoot||host.attachShadow({mode:'open'});
  shadow.innerHTML='<link rel="stylesheet" href="practice-'+practice.mode+'.css"><div class="pr-stage" data-pr-mode="'+practice.mode+'">'+(TPL[practice.mode]||'')+'</div>';
+ window.RouteAssets?.styleShadow(host,shadow,'practice-'+practice.mode+'.css');
  session.shadow=shadow;
  session.root=q(shadow,'.pr-stage');
  session.stopTimer=null;

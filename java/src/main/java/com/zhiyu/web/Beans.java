@@ -1,7 +1,10 @@
 package com.zhiyu.web;
 
 import com.zhiyu.ZhiyuConfig;
+import com.zhiyu.accounts.Accounts;
+import com.zhiyu.accounts.UserEnvs;
 import com.zhiyu.ai.AiProxy;
+import com.zhiyu.ai.ConfigHolder;
 import com.zhiyu.gen.Generator;
 import com.zhiyu.store.Store;
 import org.springframework.beans.factory.annotation.Value;
@@ -37,5 +40,24 @@ public class Beans {
         // Startup resume mirrors create_server(): finish jobs interrupted by a shutdown.
         generator.resume();
         return generator;
+    }
+
+    /**
+     * 账户库（accounts.db3，与用户数据分离）。构造只记路径、不建文件：
+     * 默认模式下这台机器上不会因此多出任何新文件。
+     */
+    @Bean
+    public Accounts accounts(@Value("${zhiyu.data-dir:}") String dataDir) {
+        return new Accounts(Accounts.dataDir(dataDir).resolve("accounts.db3"));
+    }
+
+    /**
+     * 每账户一套 Store/Generator（design.md 决策 2）。默认模式下上下文永远是空，
+     * 它退化成“把单例原样交回去”，控制器行为与今天一致。
+     */
+    @Bean(destroyMethod = "close")
+    public UserEnvs userEnvs(@Value("${zhiyu.data-dir:}") String dataDir, AiProxy ai, ConfigHolder holder,
+                             Store store, Generator generator) {
+        return new UserEnvs(Accounts.dataDir(dataDir), ai, holder, store, generator);
     }
 }

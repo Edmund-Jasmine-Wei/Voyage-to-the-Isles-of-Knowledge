@@ -1,4 +1,55 @@
 'use strict';
+// Page-specific bundles can fail separately from the local service. Keep this apart
+// from bootError so a missing script does not claim the database is broken.
+let assetBootError='';
+function hashPageName(){return (location.hash.slice(1)||'home').split('/')[0]}
+async function ensureHashAssets(){
+ if(typeof ensureRouteAssets==='function')await ensureRouteAssets(hashPageName());
+}
+// A route swap repaints the whole work area in one turn. A screen (or a camera
+// recording that screen) can still catch the old and new pages together, so cover
+// the page with its own paper colour while the swap happens, then reveal the new one.
+let routeVeilEl=null,routeVeilSeq=0;
+function routeVeilBackground(){
+ const stage=document.querySelector('#pr-room')?.shadowRoot?.querySelector('.pr-stage');
+ if(stage){
+  const mode=stage.dataset.prMode;
+  if(mode==='mock')return '#081217';
+  if(mode==='wrong')return '#d8ded3';
+  if(mode==='mix')return '#edf4ee';
+ }
+ for(const el of [document.querySelector('#ae-darkroom'),document.querySelector('#ae-atlas'),document.querySelector('#zhujuan'),document.querySelector('#qingdeng'),document.querySelector('#tidepost')]){
+  if(!el)continue;
+  const bg=getComputedStyle(el).backgroundColor;
+  if(bg&&bg!=='transparent'&&bg!=='rgba(0, 0, 0, 0)')return bg;
+ }
+ const bg=getComputedStyle(document.body).backgroundColor;
+ return bg&&bg!=='transparent'&&bg!=='rgba(0, 0, 0, 0)'?bg:'#fbfaf5';
+}
+function routeVeilStart(){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return null;
+ if(!routeVeilEl||!routeVeilEl.isConnected){
+  routeVeilEl=document.createElement('div');
+  routeVeilEl.id='route-veil';
+  routeVeilEl.setAttribute('aria-hidden','true');
+  routeVeilEl.hidden=true;
+  document.body.appendChild(routeVeilEl);
+ }
+ routeVeilSeq++;
+ routeVeilEl.style.backgroundColor=routeVeilBackground();
+ routeVeilEl.hidden=false;
+ void routeVeilEl.offsetWidth;
+ routeVeilEl.classList.add('is-on');
+ return new Promise(resolve=>setTimeout(resolve,140));
+}
+function routeVeilDone(){
+ if(!routeVeilEl)return;
+ const seq=++routeVeilSeq;
+ routeVeilEl.classList.remove('is-on');
+ setTimeout(()=>{
+  if(seq===routeVeilSeq&&routeVeilEl)routeVeilEl.hidden=true;
+ },200);
+}
 function settings(){
  pop('设置与备份',`<div class="stack">
  <form id="profile" class="inline"><label class="field flex">你的称呼<input id="name" value="${h(state.name)}" required maxlength="10"></label><button class="btn soft" style="align-self:end">保存</button></form>
@@ -20,15 +71,20 @@ function settings(){
 // honestly labelled as temporary; a server error must never let the user think their writes are saved.
 function bootBanner(){
  const retry='<button type="button" class="btn white small boot-retry" data-do="retry-boot">重试连接</button>';
+ if(assetBootError)return `<div class="note error">页面资源加载失败：${h(assetBootError)}。请检查本机服务连接后重试。${retry}</div>`;
  if(volatile)return '<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行舟.cmd」打开。'+retry+'</div>';
  if(bootError)return `<div class="note error">本机服务异常：${h(bootError)}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。${retry}</div>`;
  return '';
 }
 async function retryBoot(){
- volatile=false;bootError='';
+ volatile=false;bootError='';assetBootError='';
+ let assetFailure=null,bootFailure=null;
  try{
-  await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{})]);
- }finally{render(false)}
+  await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
+ }catch(err){bootFailure=err}
+ if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
+ if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'本机服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
+ render(false);
 }
 function render(scroll=true){
  const prior=route;
@@ -254,7 +310,7 @@ document.addEventListener('click',e=>{
  case 'gen-rollback':return rollbackGeneration(c);
  }
 });
-document.addEventListener('input',e=>{
+function formEvent(e){
  const el=e.target;
  if(el.id==='choose-course')return navigate(route[0]+'/'+el.value);
  if(el.id==='sea-topic')return navigate('sea/'+current().id+'/'+el.value);
@@ -262,12 +318,39 @@ document.addEventListener('input',e=>{
  if(el.id==='sort'){ui.sort=el.value;pref('sort',ui.sort);render(false);return}
  if(el.id==='wrongCourse'){ui.wrongCourse=el.value;render(false)}
  if(['find','chapter','scope','source-filter'].includes(el.id)){ui.src=$('#source-filter').value;if(el.id==='source-filter'){history.replaceState(null,'','#course/'+current().id+(ui.src?'/from/'+ui.src:''));route=location.hash.slice(1).split('/')}ui.scope=$('#scope').value;$('#points').innerHTML=pointList(current(),$('#find').value,$('#chapter').value)}
-});
+}
+// 微信 X5/iOS 等移动内核的 select 不触发 input——双通道：文本框走 input 实时，下拉走 change 收口
+document.addEventListener('input',e=>{if(e.target.tagName!=='SELECT')formEvent(e)});
+document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')formEvent(e)});
 document.addEventListener('keydown',e=>{
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!modal.open&&state){e.preventDefault();return searchAll()}
  if(e.key==='Enter'&&e.target.id==='fill'&&!e.isComposing&&!e.repeat){e.preventDefault();quizAction('submit',{})}
 });
-window.addEventListener('hashchange',()=>{ui.src='';ui.panel='points';ui.scope='all';ui.wrongCourse='all';render()});
+let assetTicket=0;
+window.addEventListener('hashchange',async()=>{
+ const ticket=++assetTicket,target=hashPageName();
+ const changePage=target!==(route[0]||'home');
+ const veil=changePage?routeVeilStart():null;
+ try{await ensureHashAssets()}
+ catch(err){
+  if(ticket===assetTicket){
+   routeVeilDone();
+   notify((err&&err.message)||'页面资源加载失败。',5000);
+   history.replaceState(null,'','#'+((route||[]).join('/')||'home'));
+  }
+  return;
+ }
+ if(veil)await veil;
+ if(ticket!==assetTicket||target!==hashPageName())return;
+ ui.src='';ui.panel='points';ui.scope='all';ui.wrongCourse='all';
+ try{render()}finally{routeVeilDone()}
+});
 (async()=>{
- await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{})]);render();
+ let assetFailure=null,bootFailure=null;
+ try{
+  await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
+ }catch(err){bootFailure=err}
+ if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
+ if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'本机服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
+ render();
 })();

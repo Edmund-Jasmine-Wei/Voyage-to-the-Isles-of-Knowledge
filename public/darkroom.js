@@ -36,6 +36,7 @@ function darkroomMount(){
     <div class="tools"><button id="seta" type="button">替换 A</button><button id="setb" type="button">替换 B</button><input type="search" placeholder="搜课程或关键词" id="query" aria-label="搜索碎片"></div>
     <div id="picks"></div></dialog>
   </div>`;
+ window.RouteAssets?.styleShadow(host,shadow,'darkroom.css');
  const q=sel=>shadow.querySelector(sel);
  const dr=q('#darkroom'), drawer=q('#drawer');
  const deckTools=q('.decktop>.tools');

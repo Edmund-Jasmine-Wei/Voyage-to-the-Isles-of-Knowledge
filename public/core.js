@@ -76,10 +76,10 @@ async function request(method,url,body,raw=false){
   err.offline=true;err.cause=e;throw err;
  }
  if(!r.ok){
-  let reason='';
-  try{const j=await r.json();reason=j&&j.error?String(j.error):''}catch{}
+  let reason='',login=false;
+  try{const j=await r.json();reason=j&&j.error?String(j.error):'';login=!!(j&&j.login===true)}catch{}
   const err=Error(reason||'本机服务返回了错误（'+r.status+'）。');
-  err.offline=false;err.status=r.status;throw err;
+  err.offline=false;err.status=r.status;if(login)err.login=true;throw err;
  }
  let json;
  try{json=await r.json()}
@@ -153,9 +153,76 @@ function readLegacy(){
   }catch{resolve(null)}
  });
 }
+// —— 账户模式门（account-system）——
+// ZHIYU_OPEN_REGISTRATION 未设时 /api/auth/me 恒 200 且不带 account 字段，accountMode 永远为 false，
+// 下面所有函数都不会有可见效果；离线（file://、服务未启动）与旧服务（404）同样直通。行为与引入账户体系前一致。
+let accountMode=false,authScriptJob=null;
+function ensureAuthCss(){
+ try{
+  if(typeof document==='undefined'||!document.head||!document.createElement)return;
+  const kids=document.head.children||[];
+  for(const k of kids)if(k.href==='auth.css')return;
+  const l=document.createElement('link');l.rel='stylesheet';l.href='auth.css';
+  document.head.appendChild(l);
+ }catch{}
+}
+function ensureAuthScript(){
+ if(typeof renderAuthGate==='function')return Promise.resolve(true);
+ if(authScriptJob)return authScriptJob;
+ if(typeof document==='undefined'||!document.createElement||!document.body)return Promise.resolve(false);
+ authScriptJob=new Promise(resolve=>{
+  const s=document.createElement('script');
+  s.src='auth.js';s.async=false;
+  s.onload=()=>resolve(typeof renderAuthGate==='function');
+  s.onerror=()=>{authScriptJob=null;resolve(false)};
+  document.body.appendChild(s);
+ });
+ return authScriptJob;
+}
+async function showAuthGate(){
+ ensureAuthCss();
+ try{await ensureAuthScript()}catch{}
+ try{
+  if(typeof renderAuthGate==='function'){renderAuthGate();return}
+ }catch{}
+ // auth.js 取不到（半截部署等）：给出可见原因，不留白屏黑洞。
+ try{
+  const d=document.createElement('div');
+  d.id='auth-gate';d.className='ag-root';
+  d.innerHTML='<div class="ag-card"><h1 class="ag-title">知屿行舟</h1><p class="ag-sub">登录界面加载失败，请刷新页面重试。</p></div>';
+  document.body.appendChild(d);
+ }catch{}
+}
+async function authLogout(){
+ try{await apiSend('POST','/api/auth/logout',{})}catch{}// 服务端清 Cookie；即便报错也照样退回登录页
+ try{localStorage.removeItem('zhiyu.account')}catch{}
+ accountMode=false;
+ try{location.reload()}catch{}
+}
 async function initDB(){
  try{
   volatile=false;bootError='';
+  // 登录门：账户模式未登录时 me 返回 401+login:true → 渲染登录页并中止本次 boot；
+  // 默认模式 me 恒 200（无 account 字段），离线/旧服务同样直通，下面的原有流程原样执行。
+  let me=null;
+  try{me=await apiGet('/api/auth/me')}
+  catch(e){
+   if(e&&e.status===401&&e.login===true){
+    accountMode=true;
+    await showAuthGate();
+    const stop=Error('请先登录。');stop.login=true;throw stop;
+   }
+  }
+  if(me){
+   if(me.account===true)accountMode=true;
+   else if(me.account===false){accountMode=false;try{localStorage.removeItem('zhiyu.account')}catch{}}
+   else{try{if(localStorage.getItem('zhiyu.account')==='1')accountMode=true}catch{}}// 仅旧服务（无 account 字段）走本地推断
+   if(accountMode){
+    try{localStorage.setItem('zhiyu.account','1')}catch{}
+    ensureAuthCss();
+    ensureAuthScript().catch(()=>{});// 预载 auth.js 的样式依赖与后续扩展，失败静默（退出逻辑在 core 内，不依赖它）
+   }
+  }
   let ws=await apiGet('/api/workspace?summary=1');
   if(!ws.courses.length&&!ws.initialized){
    const legacy=await readLegacy();
@@ -166,6 +233,7 @@ async function initDB(){
   }
   state=ws;
  }catch(e){
+  if(e&&e.login)throw e;// 登录门已接管画面：交给 app.js 的 boot 失败分支收口，不进临时模式、不设 bootError
   // 断网才允许临时模式；服务报错时保留示例数据可浏览，但把原因挂出来，写入仍会真实失败。
   if(e&&e.offline)volatile=true;
   else{volatile=false;bootError=(e&&e.message)||'本机服务未能返回工作区数据。'}

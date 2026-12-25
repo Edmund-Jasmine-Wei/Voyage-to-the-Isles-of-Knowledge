@@ -64,6 +64,12 @@ public class ZhiyuApplication {
     }
 
     public static void main(String[] args) throws Exception {
+        int at = List.of(args).indexOf("--migrate-single-user");
+        if (at >= 0) {
+            // 一次性收编命令：建首个账户并把单用户库搬进去，做完就退出，不起服务
+            System.exit(migrateSingleUser(args, at));
+            return;
+        }
         boolean configure = List.of(args).contains("--configure");
         boolean open = List.of(args).contains("--open");
         int port = configuredPort();
@@ -122,6 +128,32 @@ public class ZhiyuApplication {
             System.out.println("请复制上方地址，在浏览器中打开。");
         }
         Thread.currentThread().join();
+    }
+
+    /**
+     * {@code --migrate-single-user <名字> <口令>}：建首个账户 + 复制旧库（design.md 决策 7）。
+     * 只打印名字与结果，口令与哈希永不落控制台。
+     *
+     * @param at {@code --migrate-single-user} 在参数表里的下标
+     * @return 进程退出码：0 成功，1 用法或执行失败
+     */
+    static int migrateSingleUser(String[] args, int at) {
+        if (at + 2 >= args.length) {
+            System.out.println("用法：java -jar zhiyu.jar --migrate-single-user <名字> <口令>");
+            return 1;
+        }
+        String name = args[at + 1];
+        String password = args[at + 2];
+        java.nio.file.Path dataDir = com.zhiyu.accounts.Accounts.dataDir("");
+        try {
+            String uid = com.zhiyu.accounts.Migrate.singleUser(dataDir, name, password);
+            System.out.println("已建立首个账户 " + name + "，原数据已迁入 users/" + uid + "/。");
+            System.out.println("请设置环境变量 ZHIYU_OPEN_REGISTRATION=1 后重启服务。");
+            return 0;
+        } catch (com.zhiyu.Problem problem) {
+            System.out.println("迁移未完成：" + problem.getMessage());
+            return 1;
+        }
     }
 
     private static boolean openBrowser(String address) {

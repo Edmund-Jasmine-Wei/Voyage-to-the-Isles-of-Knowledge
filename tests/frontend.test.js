@@ -148,7 +148,12 @@ test('the boot banner separates temporary mode from a broken service', () => {
   const src = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
   const fn = src.match(/function bootBanner\(\)\{[\s\S]*?\n\}/);
   assert.ok(fn, 'app.js 需要一个独立的 bootBanner() 纯函数供 render 使用');
-  const show = vars => vm.runInNewContext('(' + fn[0] + ')()', { h: v => String(v ?? ''), ...vars });
+  const show = vars => vm.runInNewContext('(' + fn[0] + ')()', { h: v => String(v ?? ''), assetBootError: '', ...vars });
+
+  const asset = show({ volatile: false, bootError: '本机服务异常', assetBootError: '脚本加载失败' });
+  assert.match(asset, /^<div class="note error">页面资源加载失败：脚本加载失败。/);
+  assert.doesNotMatch(asset, /本机服务异常/);
+  assert.doesNotMatch(asset, /临时模式/);
 
   const offline = show({ volatile: true, bootError: '多余的原因' });
   assert.match(offline, /class="note error">未连接本机服务，当前为临时模式/);

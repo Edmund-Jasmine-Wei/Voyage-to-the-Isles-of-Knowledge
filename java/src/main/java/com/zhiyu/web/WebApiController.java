@@ -2,6 +2,7 @@ package com.zhiyu.web;
 
 import com.zhiyu.Problem;
 import com.zhiyu.ai.AiProxy;
+import com.zhiyu.accounts.UserEnvs;
 import com.zhiyu.gen.Generator;
 import com.zhiyu.gen.Pipeline;
 import com.zhiyu.store.Check;
@@ -31,18 +32,30 @@ public class WebApiController {
     private static final long BACKUP_LIMIT = 128 * MIB;
     private static final long SOURCE_LIMIT = 64 * MIB;
 
-    private final Store store;
-    private final Generator generator;
+    private final UserEnvs envs;
     private final AiProxy ai;
 
-    public WebApiController(Store store, Generator generator, AiProxy ai) {
-        this.store = store;
-        this.generator = generator;
+    public WebApiController(UserEnvs envs, AiProxy ai) {
+        this.envs = envs;
         this.ai = ai;
     }
 
+    /**
+     * 当前请求的数据层：账户模式下是登录者自己的 SQLite 文件，默认模式（上下文里没有 uid）
+     * 由 {@link UserEnvs} 回落到单例 Store——这条回落就是“未开启账户体系时行为逐字节不变”的落点。
+     * 以下全部调用点是机械替换而来，业务逻辑一行未动。
+     */
+    private Store store() {
+        return envs.store();
+    }
+
+    /** 同上：任务线程挂在各自用户的库上。 */
+    private Generator generator() {
+        return envs.generator();
+    }
+
     private void requireCourse(String courseId) {
-        if (!store.courseExists(courseId)) {
+        if (!store().courseExists(courseId)) {
             throw new Problem("课程不存在。", 404);
         }
     }
@@ -51,7 +64,7 @@ public class WebApiController {
     public void workspace(HttpServletRequest request, HttpServletResponse response) throws IOException {
         // ?summary=1 只用于首屏；不带参数仍是全量形态（备份、迁移、对等验收都靠它）。其余参数忽略。
         boolean summary = "1".equals(request.getParameter("summary"));
-        ApiController.write(response, request, summary ? store.workspaceSummary() : store.workspace());
+        ApiController.write(response, request, summary ? store().workspaceSummary() : store().workspace());
     }
 
     /**
@@ -62,7 +75,7 @@ public class WebApiController {
     public void sourceText(@PathVariable("id") String id, @PathVariable("sid") String sid,
                            HttpServletRequest request, HttpServletResponse response) throws IOException {
         requireCourse(id);
-        List<Object> pages = Json.decoded(store.sourcePagesJson(id, sid), new ArrayList<>());
+        List<Object> pages = Json.decoded(store().sourcePagesJson(id, sid), new ArrayList<>());
         int from = nonNegativeInt(request, "from", 0);
         int count = nonNegativeInt(request, "count", pages.size());
         int begin = Math.min(from, pages.size());
@@ -97,25 +110,25 @@ public class WebApiController {
     @PutMapping("/api/profile")
     public void profile(HttpServletRequest request, HttpServletResponse response) throws IOException {
         Map<String, Object> data = Req.jsonObject(request, MIB);
-        ApiController.write(response, request, Map.of("name", store.setName(data.get("name"))));
+        ApiController.write(response, request, Map.of("name", store().setName(data.get("name"))));
     }
 
     @PostMapping("/api/courses")
     public void createCourse(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.createCourse(Req.jsonObject(request, MIB)));
+        ApiController.write(response, request, store().createCourse(Req.jsonObject(request, MIB)));
     }
 
     @PatchMapping("/api/courses/{id}")
     public void updateCourse(@PathVariable("id") String id, HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
         requireCourse(id);
-        ApiController.write(response, request, store.updateCourse(id, Req.jsonObject(request, MIB)));
+        ApiController.write(response, request, store().updateCourse(id, Req.jsonObject(request, MIB)));
     }
 
     @DeleteMapping("/api/courses/{id}")
     public void deleteCourse(@PathVariable("id") String id, HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
-        if (!store.deleteCourse(id)) {
+        if (!store().deleteCourse(id)) {
             throw new Problem("课程不存在。", 404);
         }
         ApiController.write(response, request, Map.of("ok", true));
@@ -125,25 +138,25 @@ public class WebApiController {
     public void addSource(@PathVariable("id") String id, HttpServletRequest request,
                           HttpServletResponse response) throws IOException {
         requireCourse(id);
-        ApiController.write(response, request, store.addSource(id, Req.jsonObject(request, SOURCE_LIMIT)));
+        ApiController.write(response, request, store().addSource(id, Req.jsonObject(request, SOURCE_LIMIT)));
     }
 
     @PostMapping("/api/courses/{id}/review")
     public void review(@PathVariable("id") String id, HttpServletRequest request,
                        HttpServletResponse response) throws IOException {
         requireCourse(id);
-        ApiController.write(response, request, store.recordReview(id, Req.jsonObject(request, MIB)));
+        ApiController.write(response, request, store().recordReview(id, Req.jsonObject(request, MIB)));
     }
 
     @PostMapping("/api/fragments")
     public void addFragment(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.addFragment(Req.jsonObject(request, MIB)));
+        ApiController.write(response, request, store().addFragment(Req.jsonObject(request, MIB)));
     }
 
     @PatchMapping("/api/fragments/{id}")
     public void updateFragment(@PathVariable("id") String id, HttpServletRequest request,
                                HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.updateFragment(id, Req.jsonObject(request, MIB)));
+        ApiController.write(response, request, store().updateFragment(id, Req.jsonObject(request, MIB)));
     }
 
     @PostMapping("/api/fragments/{id}/selftest")
@@ -154,13 +167,13 @@ public class WebApiController {
         if (!(ok instanceof Boolean)) {
             throw new Problem("请回答 ok（true 或 false）。", 400);
         }
-        ApiController.write(response, request, store.selftestFragment(id, (Boolean) ok));
+        ApiController.write(response, request, store().selftestFragment(id, (Boolean) ok));
     }
 
     @DeleteMapping("/api/fragments/{id}")
     public void deleteFragment(@PathVariable("id") String id, HttpServletRequest request,
                                HttpServletResponse response) throws IOException {
-        if (!store.deleteFragment(id)) {
+        if (!store().deleteFragment(id)) {
             throw new Problem("碎片不存在。", 404);
         }
         ApiController.write(response, request, Map.of("ok", true));
@@ -168,20 +181,20 @@ public class WebApiController {
 
     @PostMapping("/api/threads")
     public void createThread(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.createThread(Req.jsonObject(request, MIB)));
+        ApiController.write(response, request, store().createThread(Req.jsonObject(request, MIB)));
     }
 
     @PatchMapping("/api/threads/{id}")
     public void updateThread(@PathVariable("id") String id, HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.updateThread(id, Req.jsonObject(request, MIB)));
+        ApiController.write(response, request, store().updateThread(id, Req.jsonObject(request, MIB)));
     }
 
     @PostMapping("/api/points/{id}/schedule")
     public void schedulePoint(@PathVariable("id") String id, HttpServletRequest request,
                               HttpServletResponse response) throws IOException {
         Map<String, Object> body = Req.jsonObject(request, MIB);
-        store.schedulePoint(id, String.valueOf(body.getOrDefault("day", "")));
+        store().schedulePoint(id, String.valueOf(body.getOrDefault("day", "")));
         ApiController.write(response, request, Map.of("ok", true));
     }
 
@@ -190,14 +203,14 @@ public class WebApiController {
                           HttpServletResponse response) throws IOException {
         Map<String, Object> body = Req.jsonObject(request, MIB);
         ApiController.write(response, request,
-                store.addDebate(id, body.get("rounds"), body.get("outcome"), body.get("boosts")));
+                store().addDebate(id, body.get("rounds"), body.get("outcome"), body.get("boosts")));
     }
 
     /** 辩论回合的模型增强候选：默认关由前端控制，这里只做守门与形状校验。 */
     @PostMapping("/api/threads/{id}/boost")
     public void boost(@PathVariable("id") String id, HttpServletRequest request,
                       HttpServletResponse response) throws IOException {
-        if (!store.threadExists(id)) {
+        if (!store().threadExists(id)) {
             throw new Problem("线索不存在。", 404);
         }
         Map<String, Object> body = Req.jsonObject(request, MIB);
@@ -277,7 +290,7 @@ public class WebApiController {
     @DeleteMapping("/api/threads/{id}")
     public void deleteThread(@PathVariable("id") String id, HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
-        if (!store.deleteThread(id)) {
+        if (!store().deleteThread(id)) {
             throw new Problem("线索不存在。", 404);
         }
         ApiController.write(response, request, Map.of("ok", true));
@@ -286,13 +299,13 @@ public class WebApiController {
     @PatchMapping("/api/points/{id}")
     public void patchPoint(@PathVariable("id") String id, HttpServletRequest request,
                            HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.updatePoint(id, Req.jsonObject(request, MIB)));
+        ApiController.write(response, request, store().updatePoint(id, Req.jsonObject(request, MIB)));
     }
 
     @PostMapping("/api/migrate")
     public void migrate(HttpServletRequest request, HttpServletResponse response) throws IOException {
         Object data = Req.jsonValue(request, BACKUP_LIMIT);
-        if (store.hasCourses()) {
+        if (store().hasCourses()) {
             throw new Problem("服务端已有课程，无需再迁移。", 409);
         }
         if (!(data instanceof Map)) {
@@ -300,17 +313,17 @@ public class WebApiController {
         }
         @SuppressWarnings("unchecked")
         Map<String, Object> payload = (Map<String, Object>) data;
-        ApiController.write(response, request, store.migrateV1(payload));
+        ApiController.write(response, request, store().migrateV1(payload));
     }
 
     @GetMapping("/api/backup")
     public void backup(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.exportBackup());
+        ApiController.write(response, request, store().exportBackup());
     }
 
     @PostMapping("/api/backup/import")
     public void importBackup(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store.importBackup(Req.jsonObject(request, BACKUP_LIMIT)));
+        ApiController.write(response, request, store().importBackup(Req.jsonObject(request, BACKUP_LIMIT)));
     }
 
     @PostMapping("/api/courses/{id}/generate")
@@ -319,7 +332,7 @@ public class WebApiController {
         requireCourse(id);
         Map<String, Object> body = Req.jsonObject(request, MIB);
         try {
-            ApiController.write(response, request, generator.createJob(id));
+            ApiController.write(response, request, generator().createJob(id));
         } catch (Pipeline.ModelUnavailable unavailable) {
             throw new Problem(unavailable.getMessage(), 503);
         }
@@ -329,14 +342,14 @@ public class WebApiController {
     public void generation(@PathVariable("id") String id, HttpServletRequest request,
                            HttpServletResponse response) throws IOException {
         requireCourse(id);
-        ApiController.write(response, request, generator.stateForCourse(id));
+        ApiController.write(response, request, generator().stateForCourse(id));
     }
 
     @PostMapping("/api/generation/{jobId}/cancel")
     public void cancel(@PathVariable("jobId") String jobId, HttpServletRequest request,
                        HttpServletResponse response) throws IOException {
         Req.jsonObject(request, MIB);
-        Map<String, Object> state = generator.cancel(jobId);
+        Map<String, Object> state = generator().cancel(jobId);
         if (state == null) {
             throw new Problem("生成任务不存在。", 404);
         }
@@ -348,15 +361,15 @@ public class WebApiController {
                          HttpServletResponse response) throws IOException {
         requireCourse(id);
         Req.jsonObject(request, MIB);
-        ApiController.write(response, request, store.restoreAiVersion(id));
+        ApiController.write(response, request, store().restoreAiVersion(id));
     }
 
     /** Expose the provider seam for integration tests (mirrors python test monkeypatching). */
     public Generator generatorForTest() {
-        return generator;
+        return generator();
     }
 
     public List<String> courseIdsForTest() {
-        return store.listCourseIds();
+        return store().listCourseIds();
     }
 }

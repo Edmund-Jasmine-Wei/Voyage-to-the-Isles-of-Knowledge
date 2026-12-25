@@ -387,3 +387,23 @@ body:has(#pr-room) #app > * {
   max-width: none !important;
   margin-inline: 0 !important;
 }
+
+/* Route handoff cover. A SPA swap is atomic, but a screen capture or slow paint can
+   still blend the old and new frames. Hide the swap under the current page's own
+   paper colour, then reveal the new page. app.js drives the fade and timing. */
+#route-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: #fbfaf5;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .12s ease-out;
+}
+#route-veil.is-on {
+  opacity: 1;
+  pointer-events: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  #route-veil { transition: none; }
+}

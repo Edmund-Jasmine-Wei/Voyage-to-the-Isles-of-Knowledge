@@ -49,6 +49,49 @@ nohup java -jar zhiyu.jar --server.port=8080 >/var/log/zhiyu.log 2>&1 &
 
 `fly launch` 读 Dockerfile → 卷挂 /data → secrets 存口令 → 域名进 ALLOWED_HOST。
 
+## 注册模式（多用户，账户体系）
+
+默认不设开关时，服务器与本机版行为完全一致：单租户、无登录。设 `ZHIYU_OPEN_REGISTRATION=1`
+后启用账户体系，任何人访问都会先看到登录/注册页：
+
+- 每个注册用户一套独立数据（`<data>/users/<uid>/zhiyu.db3`），互相看不到对方的课程、记录与备份。
+- 会话 Cookie `zhiyu_session`（HttpOnly + SameSite=Lax，HTTPS 下加 Secure，30 天有效）；
+  服务端只存令牌哈希与 PBKDF2 口令哈希，数据库里没有明文口令。
+- 注册/登录按来源 IP 限流 10 次/分钟，超限回 429。
+- `/healthz` 与静态资源免登录；其余 `/api/*` 一律要求有效会话（401 `login:true` → 前端弹登录页）。
+
+### 开启步骤（已有单租户数据在跑的服务器）
+
+```
+# 1. 部署含账户代码的新 jar 与前端文件（见 java/tools/deploy-vps.sh）
+# 2. 先停服务再迁移——复制旧库期间不能有进程在写它：
+systemctl stop zhiyu
+cd /opt/zhiyu
+ZHIYU_DATA_DIR=/opt/zhiyu/data java -jar zhiyu.jar --migrate-single-user '<你的用户名>' '<你的口令>'
+#    ↑ 建首个账户，并把 data/zhiyu.db3 收编进 users/<uid>/zhiyu.db3（旧库原件保留，等于白得一份原始备份）
+#    ⚠ 口令会短暂出现在进程列表与 shell 历史里，执行完记得 history -c
+# 3. 开启注册门并启动：
+echo 'ZHIYU_OPEN_REGISTRATION=1' >> /etc/zhiyu.env
+systemctl start zhiyu
+```
+
+之后你自己用首账户登录即可看到原有全部数据；朋友各自注册，互不相通。
+
+### 诚实警告：没有找回渠道
+
+口令只以 PBKDF2 加盐哈希保存，**忘记口令 = 该账户数据无法再访问**（无邮箱验证、无重置链接）。
+请用户定期用「设置 → 导出备份」把数据存回自己手里。服务器侧管理员也**无法**替人重设口令，
+只能删 `users/<uid>/` 目录与 `accounts.db3` 里对应行（等于销号）。
+
+### 安全注意
+
+- 限流与 `X-Forwarded-Proto` 判定都采信 `X-Forwarded-For` / `X-Forwarded-Proto` 头，
+  只在"应用仅经反代（Caddy）访问、`ZHIYU_BIND=127.0.0.1`"的前提下成立。不要让 8080 直接暴露公网。
+- 开放注册 = 任何人都能在你的服务器上注册账号占一个数据目录。v1 靠 IP 限流兜底；
+  若被灌水，关掉开关（删 `ZHIYU_OPEN_REGISTRATION`）即回到单租户模式，数据不丢。
+- 旧版 `ZHIYU_ACCESS_PASSWORD`（HTTP Basic）若仍设置，会叠在登录页之前形成双重门：
+  访客要先过浏览器 Basic 弹窗才能看到注册页。注册模式上线后建议不再设置 Basic。
+
 ## 日常纪律
 
 - **备份**：每周在云版「导出备份」存回本机一份；服务器挂了数据也能在新实例复活
