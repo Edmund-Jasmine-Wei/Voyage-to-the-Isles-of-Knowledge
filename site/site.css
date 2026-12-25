@@ -82,6 +82,16 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:#e6e
 .author b{font-family:var(--serif);color:var(--warm);font-size:17px;letter-spacing:1px}
 .author p{font-size:14.6px;color:#5a4632;margin-top:6px}
 
+/* 问答 */
+.faq{padding:clamp(40px,6vw,66px) 0 clamp(56px,8vw,84px)}
+.faq details{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden}
+.faq summary{cursor:pointer;padding:15px 20px;font:650 15.5px/1.5 var(--serif);color:var(--ink);list-style:none;display:flex;gap:10px;align-items:baseline}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:before{content:"问";flex:0 0 auto;font:700 11px/1 var(--sans);color:var(--warm);border:1px solid #d8b78c;border-radius:99px;padding:4px 8px;letter-spacing:1px}
+.faq details[open] summary{border-bottom:1px dashed var(--line)}
+.faq details p{padding:13px 20px 16px;font-size:14.6px;color:var(--muted);line-height:1.8}
+.faq details p b{color:var(--warm)}
+
 /* 页脚 */
 footer{background:var(--navy);color:#8aa0a8;padding:26px 0 34px;font-size:13.5px}
 .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
