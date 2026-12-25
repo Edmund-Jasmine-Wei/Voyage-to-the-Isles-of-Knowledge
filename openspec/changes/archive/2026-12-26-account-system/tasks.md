@@ -19,5 +19,5 @@
 ## 组 3 · 集成与上线
 
 - [x] 3.1 全门禁：mvn test、node --test、openspec validate --strict 全绿
-- [ ] 3.2 重打 jar 部署云端：设 ZHIYU_OPEN_REGISTRATION=1、跑迁移收编现有云数据、重启；公网实测注册→登录→建课→第二账户隔离→登出
+- [x] 3.2 重打 jar 部署云端：设 ZHIYU_OPEN_REGISTRATION=1、跑迁移收编现有云数据、重启；公网实测注册→登录→建课→第二账户隔离→登出
 - [ ] 3.3 文档：docs/deploy.md 注册模式章节、README 多用户说明；归档本变更并同步主规格
