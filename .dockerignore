@@ -1,0 +1,11 @@
+data/
+java/target/
+java/tools/
+design-preview/
+docs/
+openspec/
+tests/
+*.zip
+*.jar
+.git/
+.github/

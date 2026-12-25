@@ -6,12 +6,15 @@ import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,17 +31,67 @@ public class GuardFilter extends OncePerRequestFilter {
     public static final String CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; "
             + "img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 
+    /** 云部署档案：空=纯本机（无口令、只回环）。仅当显式配置才放宽，本地双击行为不变。 */
+    private final String password;
+    private final String allowedHost;
+
+    public GuardFilter(@Value("${zhiyu.access.password:}") String password,
+                       @Value("${zhiyu.allowed.host:}") String allowedHost) {
+        this.password = password == null ? "" : password.trim();
+        this.allowedHost = allowedHost == null ? "" : allowedHost.trim();
+    }
+
+    /** 健康检查路由：平台探活用，永远免口令免主机名校验，且不泄露任何数据。 */
+    private static final String HEALTH = "/healthz";
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
+        if (HEALTH.equals(request.getRequestURI())) {
+            response.setStatus(200);
+            response.setContentType("application/json; charset=utf-8");
+            response.setHeader("Cache-Control", "no-store");
+            response.getOutputStream().write("{\"ok\": true}".getBytes(StandardCharsets.UTF_8));
+            return;
+        }
         try {
-            checkOrigin(request, localPort(request));
+            checkAuth(request, password);
+            checkOrigin(request, localPort(request), allowedHost);
         } catch (Problem problem) {
+            if (problem.status == 401) {
+                response.setHeader("WWW-Authenticate", "Basic realm=\"知屿行舟\", charset=\"UTF-8\"");
+            }
             writeJson(request, response, problem.status, problem.getMessage());
             return;
         }
         applyHeaders(request, response);
         chain.doFilter(request, response);
+    }
+
+    /** 设了口令就要求 HTTP Basic；用户名任意，密码走常量时间比较。空口令=本机模式不校验。 */
+    public static void checkAuth(HttpServletRequest request, String password) {
+        if (password == null || password.isEmpty()) {
+            return;
+        }
+        String header = request.getHeader("Authorization");
+        if (header != null) {
+            String trimmed = header.trim();
+            if (trimmed.regionMatches(true, 0, "Basic ", 0, 6)) {
+                try {
+                    String decoded = new String(Base64.getDecoder().decode(trimmed.substring(6).trim()),
+                            StandardCharsets.UTF_8);
+                    int colon = decoded.indexOf(':');
+                    String pass = colon >= 0 ? decoded.substring(colon + 1) : "";
+                    if (MessageDigest.isEqual(pass.getBytes(StandardCharsets.UTF_8),
+                            password.getBytes(StandardCharsets.UTF_8))) {
+                        return;
+                    }
+                } catch (IllegalArgumentException malformed) {
+                    // 落到 401
+                }
+            }
+        }
+        throw new Problem("需要访问口令。", 401);
     }
 
     /**
@@ -70,16 +123,26 @@ public class GuardFilter extends OncePerRequestFilter {
 
     /** Mirrors check_origin(): single Host, loopback allowlist, Origin match, Sec-Fetch guard. */
     public static void checkOrigin(HttpServletRequest request, int port) {
+        checkOrigin(request, port, "");
+    }
+
+    /**
+     * 同 checkOrigin，但云部署可额外放行一个公网主机名（allowedHost，逗号分隔或 *）。
+     * 放行后 Origin 允许 http 或 https 前缀（反代以 https 终结）。空 allowedHost=纯回环。
+     */
+    public static void checkOrigin(HttpServletRequest request, int port, String allowedHost) {
         List<String> hosts = collect(request.getHeaders("Host"));
         if (hosts.size() != 1) {
             throw new Problem("请通过本机服务地址访问。", 403);
         }
         String host = hosts.get(0).toLowerCase();
-        if (!host.equals("127.0.0.1:" + port) && !host.equals("localhost:" + port)) {
+        boolean loopback = host.equals("127.0.0.1:" + port) || host.equals("localhost:" + port);
+        if (!loopback && !hostAllowed(host, port, allowedHost)) {
             throw new Problem("请通过本机服务地址访问。", 403);
         }
         List<String> origins = collect(request.getHeaders("Origin"));
-        if (!origins.isEmpty() && !(origins.size() == 1 && origins.get(0).equals("http://" + host))) {
+        if (!origins.isEmpty() && !(origins.size() == 1
+                && (origins.get(0).equals("http://" + host) || origins.get(0).equals("https://" + host)))) {
             throw new Problem("不允许跨站访问。", 403);
         }
         String method = request.getMethod().toUpperCase();
@@ -92,6 +155,36 @@ public class GuardFilter extends OncePerRequestFilter {
                 throw new Problem("不允许跨站提交。", 403);
             }
         }
+    }
+
+    /** host 是否命中放行清单（逗号分隔，去端口后比对；* 放行全部，仅留给显式应急）。 */
+    public static boolean hostAllowed(String host, int port, String allowedHost) {
+        if (allowedHost == null || allowedHost.isBlank()) {
+            return false;
+        }
+        String bare = host;
+        int colon = host.indexOf(':');
+        if (colon >= 0) {
+            bare = host.substring(0, colon);
+        }
+        for (String raw : allowedHost.toLowerCase().split(",")) {
+            String one = raw.trim();
+            if (one.isEmpty()) {
+                continue;
+            }
+            if (one.equals("*")) {
+                return true;
+            }
+            String oneBare = one;
+            int c = one.indexOf(':');
+            if (c >= 0) {
+                oneBare = one.substring(0, c);
+            }
+            if (host.equals(one) || bare.equals(oneBare)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static List<String> collect(java.util.Enumeration<String> values) {
