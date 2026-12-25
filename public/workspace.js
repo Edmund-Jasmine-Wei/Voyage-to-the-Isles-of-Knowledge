@@ -1,7 +1,7 @@
 'use strict';
-const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',pack:'拆信',inbox:'我的资料',catalog:'知屿',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭',lobby:'海难法庭'};
+const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',pack:'拆信',inbox:'我的资料',catalog:'知屿',atlas:'群屿图志',darkroom:'证据暗房',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭',lobby:'海难法庭'};
 const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',tide:'moon',game:'shipwreck'};
-const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享',game:'利维坦的法庭',tide:'正在丢什么'};
+const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享'};
 const pref=(key,value)=>{
  try{
   if(value===undefined)return localStorage.getItem('zhiyu.'+key);
@@ -64,9 +64,15 @@ function mobileMenu(){
  const dark=document.documentElement.dataset.theme==='dark';
  pop('学习与设置',`<nav class="aux-nav">${navLink('threads')}${navLink('plan')}${navLink('wrong')}${navLink('game')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}</nav>`,'compact');
 }
-function searchAll(){
+async function searchAll(){
  pop('搜索课程、资料、考点、碎片与线索',`<label class="search">${ico('search')}<input id="omni-query" type="search" autofocus placeholder="输入课程、文件、原文、碎片或线索关键词"></label><div id="results" aria-label="搜索结果"></div>`);
  const field=$('#omni-query');
+ // 原文段落命中依赖页面正文：摘要启动后先补齐，进度写进结果区，样式沿用现有 dim status 行。
+ const { failed } = await ensureAllText((done,total)=>{
+  const el=$('#results');
+  if(el)el.innerHTML=`<p class="dim" role="status">正在装载资料… ${done} / ${total}</p>`;
+ });
+ if(failed)notify(`${failed} 份资料装载失败，其原文暂不参与搜索。`,6000);
  const buttons=()=>[...$('#results').querySelectorAll('button')];
  const hit=(text,q)=>{
   const i=String(text||'').toLowerCase().indexOf(q);
