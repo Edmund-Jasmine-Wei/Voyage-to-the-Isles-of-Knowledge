@@ -24,7 +24,7 @@
 
 ## 快速开始
 
-已打包版本解压后双击「启动知屿行舟.cmd」。通过 Git 获取源码时请先构建。
+已打包版本解压后双击「启动知屿行舟.cmd」（[最新 Release 下载](https://github.com/Edmund-Jasmine-Wei/Voyage-to-the-Isles-of-Knowledge/releases/latest)）。通过 Git 获取源码时请先构建。
 
 - 运行环境：**JDK 21+**（`java -version` 检查）；构建需要 Maven。解析 PDF 无需额外软件。
 - 构建：`mvn -f java/pom.xml package`，产物为 `java/target/zhiyu.jar`。
