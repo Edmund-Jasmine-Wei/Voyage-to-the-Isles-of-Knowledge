@@ -345,7 +345,13 @@ function importDialog(asText=false,c){
    showProgress('正在整理考点和练习',58);
    updateList();
    await new Promise(r=>setTimeout(r,0));
-   const existing=new Set((old?.points||[]).map(p=>p.body));
+   let oldPoints=old?.points||[];
+   if(oldPoints.length&&oldPoints.every(p=>p.body===undefined)){
+    // 摘要态没有考点正文：整库全量只为这一步取一次（导入是低频动作），否则重复考点防线失效。
+    const full=await apiGet('/api/workspace');
+    oldPoints=(full.courses||[]).find(x=>x.id===old.id)?.points||[];
+   }
+   const existing=new Set(oldPoints.map(p=>p.body));
    const extracted=StudyEngine.extract(sources);
    const remaining=extracted.filter(p=>!existing.has(p.body));
    const groups=[];

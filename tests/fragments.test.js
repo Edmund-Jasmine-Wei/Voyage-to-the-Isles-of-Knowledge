@@ -457,3 +457,10 @@ test('借模型计数：成功一次记一次，判决书记载并随 debates �
   const saved = run('calls.find(c=>c[1].endsWith("/debates"))');
   assert.equal(saved[2].boosts, 1, 'boosts 随判决书落库');
 });
+
+test('摘要态重导入：考点正文去重前先取一次全量，防线不失效', () => {
+  const src = fs.readFileSync(require.resolve('../public/imports.js'), 'utf8');
+  assert.match(src, /oldPoints\.every\(p=>p\.body===undefined\)[\s\S]{0,200}apiGet\('\/api\/workspace'\)/,
+    '检测摘要态后必须回退全量比对');
+  assert.match(src, /new Set\(oldPoints\.map\(p=>p\.body\)\)/, '去重集合来自补齐后的正文');
+});
