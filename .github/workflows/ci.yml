@@ -29,6 +29,24 @@ jobs:
       - name: Frontend logic tests
         run: node --test "tests/*.test.js"
 
+  pages:
+    runs-on: ubuntu-latest
+    needs: []
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4
+
   docker:
     runs-on: ubuntu-latest
     steps:
