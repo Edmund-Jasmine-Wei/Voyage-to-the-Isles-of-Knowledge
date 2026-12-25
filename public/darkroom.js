@@ -21,7 +21,7 @@ function darkroomMount(){
   <dialog id="kt" aria-labelledby="kt-title"></dialog><div id="kt-alert" role="status"></div>
   <div id="darkroom">
    <header><div class="limit top">
-    <a class="identity" href="#threads" title="回到线索工坊"><b>${BRAND}知屿行海</b><i>/</i>线索 · 证据暗房</a>
+    <a class="identity" href="#threads" title="回到线索工坊"><b>${BRAND}知屿行舟</b><i>/</i>线索 · 证据暗房</a>
     <div class="tools"><span class="lamp">暗房灯亮</span><button class="library" id="library" type="button"></button></div>
    </div></header>
    <div class="limit dr-main">

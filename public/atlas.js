@@ -17,7 +17,7 @@ function atlasMount(){
  shadow.innerHTML=`<link rel="stylesheet" href="atlas.css">
   <dialog id="kt" aria-labelledby="kt-title"></dialog><div id="kt-alert" role="status"></div>
   <header class="mast">
-   <a class="brand" href="#course/${h(course.id)}" title="回到完整知屿">${BRAND}知屿行海<small>知屿</small></a>
+   <a class="brand" href="#course/${h(course.id)}" title="回到完整知屿">${BRAND}知屿行舟<small>知屿</small></a>
    <div class="mast-end" id="nav"></div>
   </header>
   <div class="atlas-main">

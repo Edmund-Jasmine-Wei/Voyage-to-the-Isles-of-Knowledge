@@ -573,9 +573,9 @@
     var nav = navHrefs(entries);
     return '<header class="post-header">' +
       '<div class="wrap post-header__inner">' +
-      '<a class="brand" href="#shelf" aria-label="知屿行海 · 回到观澜潮信墙">' +
+      '<a class="brand" href="#shelf" aria-label="知屿行舟 · 回到观澜潮信墙">' +
       '<img class="brand__logo" src="assets/logo-mark.png" alt="" width="38" height="38">' +
-      '<span class="brand__copy"><span class="brand__name">知屿行海</span><span class="brand__sub">潮信邮局 · 观澜</span></span>' +
+      '<span class="brand__copy"><span class="brand__name">知屿行舟</span><span class="brand__sub">潮信邮局 · 观澜</span></span>' +
       '</a>' +
       '<nav class="post-nav" aria-label="主导航">' +
       '<a href="#shelf" aria-current="page">观澜</a>' +
@@ -598,7 +598,7 @@
       '<div class="wrap site-footer__inner">' +
       '<div class="site-footer__brand">' +
       '<img src="assets/logo-mark.png" alt="" width="28" height="28">' +
-      '<div><strong>知屿行海</strong><span>潮信邮局 · 观澜潮信墙<br>数据来自本机工作区与知屿内置示例课程；导入、导出均为课程包文件。</span></div>' +
+      '<div><strong>知屿行舟</strong><span>潮信邮局 · 观澜潮信墙<br>数据来自本机工作区与知屿内置示例课程；导入、导出均为课程包文件。</span></div>' +
       '</div>' +
       '<p class="site-footer__meta">TIDE POST / DAYLIGHT EDITION<br>日间海图 × 纸质邮局</p>' +
       '<nav class="site-footer__nav" aria-label="页脚导航">' +
@@ -868,7 +868,7 @@
   }
 
   function mountWall(root) {
-    document.title = '观澜 · 潮信邮局 · 知屿行海';
+    document.title = '观澜 · 潮信邮局 · 知屿行舟';
     var entries = buildWall();
     var byKey = new Map();
     for (var i = 0; i < entries.length; i++) byKey.set(entries[i].packKey, entries[i]);
@@ -1265,7 +1265,7 @@
     var holder = root.querySelector('[data-tp-page]');
     var packId = holder ? holder.getAttribute('data-pack') : '';
     var entry = resolvePack(packId);
-    document.title = (entry && entry.title ? entry.title + ' · ' : '') + '拆信 · 知屿行海';
+    document.title = (entry && entry.title ? entry.title + ' · ' : '') + '拆信 · 知屿行舟';
     if (!packId || !entry) return;
 
     var question = chooseQuestion(entry);

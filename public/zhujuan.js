@@ -100,10 +100,10 @@
     const seaHref = selected ? `#sea/${h(selected.id)}` : "#home";
     return `<header class="zj-header">
       <div class="wrap zj-header__inner">
-        <a class="brand" href="#home" aria-label="知屿行海 · 朱卷勘误">
+        <a class="brand" href="#home" aria-label="知屿行舟 · 朱卷勘误">
           <span class="brand__disc" aria-hidden="true"><img src="assets/logo-mark.png" alt=""></span>
           <span class="brand__text">
-            <span class="brand__name">知屿行海</span>
+            <span class="brand__name">知屿行舟</span>
             <span class="zj-brand__sub">朱卷勘误 · 错题本</span>
           </span>
         </a>
@@ -262,7 +262,7 @@
               <span class="zj-art__cord zj-art__cord--r" aria-hidden="true"></span>
               <span class="zj-art__rod" aria-hidden="true"></span>
               <div class="zj-art__cover" aria-hidden="true">
-                <span class="zj-art__school">知屿行海 · 错题本</span>
+                <span class="zj-art__school">知屿行舟 · 错题本</span>
                 <span class="zj-art__no">共 ${rows.length} 则</span>
                 <span class="zj-art__slip">朱卷</span>
                 <span class="zj-art__vertical">勘误录</span>

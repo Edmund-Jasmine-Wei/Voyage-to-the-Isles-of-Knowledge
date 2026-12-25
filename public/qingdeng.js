@@ -504,10 +504,10 @@
     return `<div id="qingdeng" data-page="plan">
       <header class="site-head">
         <div class="wrap site-head__inner">
-          <a class="brand" href="#home" aria-label="知屿行海 · 墨海书院">
+          <a class="brand" href="#home" aria-label="知屿行舟 · 墨海书院">
             <span class="brand__disc" aria-hidden="true"><img src="assets/logo-mark.png" alt=""></span>
             <span class="brand__text">
-              <span class="brand__name">知屿行海</span>
+              <span class="brand__name">知屿行舟</span>
               <span class="brand__sub">墨海书院 · 青灯课历</span>
             </span>
           </a>

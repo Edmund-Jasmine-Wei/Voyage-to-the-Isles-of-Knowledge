@@ -187,9 +187,9 @@
     var sub = active === 'inbox' ? '潮信邮局 · 我的资料' : '潮信邮局 · 编目室';
     return '<header class="post-header">' +
       '<div class="wrap post-header__inner">' +
-      '<a class="brand" href="#shelf" aria-label="知屿行海 · 潮信邮局">' +
+      '<a class="brand" href="#shelf" aria-label="知屿行舟 · 潮信邮局">' +
       '<img class="brand__logo" src="assets/logo-mark.png" alt="" width="38" height="38">' +
-      '<span class="brand__copy"><span class="brand__name">知屿行海</span><span class="brand__sub">' + esc(sub) + '</span></span>' +
+      '<span class="brand__copy"><span class="brand__name">知屿行舟</span><span class="brand__sub">' + esc(sub) + '</span></span>' +
       '</a>' +
       '<nav class="post-nav" aria-label="主导航">' + navLinks(c, active, false) + '</nav>' +
       '<div class="post-header__actions">' +
@@ -205,7 +205,7 @@
       '<div class="wrap site-footer__inner">' +
       '<div class="site-footer__brand">' +
       '<img src="assets/logo-mark.png" alt="" width="28" height="28">' +
-      '<div><strong>知屿行海</strong><span>潮信邮局 · 日间海图 × 纸质邮局<br>' + esc(note) + '</span></div>' +
+      '<div><strong>知屿行舟</strong><span>潮信邮局 · 日间海图 × 纸质邮局<br>' + esc(note) + '</span></div>' +
       '</div>' +
       '<p class="site-footer__meta">TIDE POST / DAYLIGHT EDITION<br>日间海图 × 纸质邮局</p>' +
       '<nav class="site-footer__nav" aria-label="页脚导航">' + navLinks(c, '', true) + '</nav>' +
@@ -230,7 +230,7 @@
     var totalPages = files.reduce(function (n, entry) { return n + asArray(entry.s.pages).length; }, 0);
     var selected = chosenCourse() || firstUsefulCourse();
     var c = selected && files.some(function (entry) { return entry.c === selected; }) ? selected : (files[0] ? files[0].c : selected);
-    document.title = '我的资料 · 知屿行海';
+    document.title = '我的资料 · 知屿行舟';
 
     var rows = files.map(function (entry, index) {
       var coursePoints = pointsOf(entry.c).length;
@@ -326,10 +326,10 @@
     var courses = allCourses();
     var c = resolveCatalogCourse(cArg);
     if (!c) {
-      document.title = '知屿 · 知屿行海';
+      document.title = '知屿 · 知屿行舟';
       return renderPage('catalog', null, emptyCatalog(null));
     }
-    document.title = (c.name ? c.name + ' · ' : '') + '知屿 · 知屿行海';
+    document.title = (c.name ? c.name + ' · ' : '') + '知屿 · 知屿行舟';
 
     var points = pointsOf(c);
     var sources = sourcesOf(c);
