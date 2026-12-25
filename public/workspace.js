@@ -34,8 +34,12 @@ function rememberCourse(c){
  pref('recent',JSON.stringify(ids));
 }
 function navLink(k){
- const view=route[0]==='study'?(practice?.returnTo?'sea':'course'):route[0]==='lobby'?'game':route[0], c=selectedCourse();
- const target=(k==='course'||k==='sea')&&c?k+'/'+c.id:k;
+ const raw=route[0]==='study'?(practice?.returnTo?'sea':'course'):route[0]==='lobby'?'game':route[0];
+ const view=raw==='atlas'?'course':raw==='darkroom'?'threads':raw, c=selectedCourse();
+ let target=k;
+ if(k==='course')target=c?'atlas/'+c.id:'atlas';
+ else if(k==='sea'&&c)target='sea/'+c.id;
+ else if(k==='threads')target='darkroom';
  const n=k==='wrong'?state.courses.reduce((a,c)=>a+stats(c).wrong,0)
   :k==='tide'&&typeof tideSignals==='function'?tideSignals(state.courses,dateKey()).sunken.length:0;
  return `<a href="#${target}" ${view===k?'aria-current="page"':''}>${ico(navIcons[k],21)}<span>${sections[k]}</span>${navNotes[k]?`<small>${navNotes[k]}</small>`:''}${n?`<em class="${k==='tide'?'em-risk':''}">${n}</em>`:''}</a>`;
@@ -148,7 +152,7 @@ function home(){
   <section><div class="ah-head"><h2>我的课程</h2><label class="sort">${ico('sort',15)}<select id="sort" aria-label="课程排序">${pick([['recent','最近学习'],['exam','考试时间'],['mastered','掌握进度']],ui.sort)}</select>${ico('down',14)}</label></div>
    ${order.map(c=>courseRow(c,c===cur)).join('')}</section>
   <section class="ah-pad"><div class="ah-head"><h2>错题回顾</h2><a class="ah-link" href="#wrong">全部 ${allWrong} 道 ${ico('right',15)}</a></div>
-   ${wrongPts.length?wrongPts.slice(0,4).map(p=>`<a class="ah-note" href="#course/${h(cur.id)}/${h(p.id)}"><b>${h(p.blank||p.title)}</b><span class="ah-src">${ico('book',14)}${h(p.section)}</span></a>`).join(''):!allWrong?'<p class="dim">暂时没有待重练的错题，继续保持。</p>':'<p class="dim">这门课没有错题，其他课程的错题在错题本里。</p>'}
+   ${wrongPts.length?wrongPts.slice(0,4).map(p=>`<a class="ah-note" href="#atlas/${h(cur.id)}/${h(p.id)}"><b>${h(p.blank||p.title)}</b><span class="ah-src">${ico('book',14)}${h(p.section)}</span></a>`).join(''):!allWrong?'<p class="dim">暂时没有待重练的错题，继续保持。</p>':'<p class="dim">这门课没有错题，其他课程的错题在错题本里。</p>'}
    ${stats(cur).wrong?btn('study','重练本课错题','flip','ah-retest',`data-c="${h(cur.id)}" data-mode="wrong"`):''}</section>
  </div>
  ${recentSources()}`;
@@ -160,7 +164,7 @@ function courseRow(c,cur){
    <span class="ah-subject"><b>${h(c.name)}${c.sample!=null?'<span class="sample">示例</span>':''}</b>
    <span class="ah-faded">${c.sources.length} 份资料　${tp.points.length?tp.points.length+' 个待复习':'今日已完成'}</span></span></button>
   <span class="ah-prog"><span class="ah-prog-name">已掌握<strong>${t.percent}%</strong></span><span class="track" style="--pct:${t.percent}%"><i></i></span></span>
-  <a class="ah-shortcut" href="#course/${h(c.id)}" aria-label="进入 ${h(c.name)}">${ico('arrow',17)}</a></article>`;
+  <a class="ah-shortcut" href="#atlas/${h(c.id)}" aria-label="进入 ${h(c.name)}">${ico('arrow',17)}</a></article>`;
 }
 function spotlight(c){
  if(!c)return `<div class="focus-copy"><span>我的第一门课</span><h2>从一份资料开始</h2><p>上传课件或粘贴笔记，整理考点和知识脉络。</p>${btn('import','上传资料','upload')}</div>`;
@@ -188,7 +192,7 @@ function bookArt(c){
  return `<img src="assets/book${Number(c.cover)%4||0}.svg" draggable="false" alt="">`;
 }
 function studyLinks(c){
- return `<div class="study-links"><a class="btn soft" href="#course/${h(c.id)}">${ico('island',18)}知屿<span>学考点</span></a>
+ return `<div class="study-links"><a class="btn soft" href="#atlas/${h(c.id)}">${ico('island',18)}知屿<span>学考点</span></a>
  <a class="btn sea-btn" href="#sea/${h(c.id)}">${ico('compass',18)}行海<span>串知识</span></a></div>`;
 }
 function bookInfo(c){
@@ -201,7 +205,7 @@ function bookInfo(c){
 function coursesHTML(){
  const order=orderedCourses(),cur=selectedCourse();
  if(!cur)return empty('book','还没有课程','上传一份资料就会自动建课；也可以先从观澜添加示例课。',`<div class="inline">${btn('import','上传资料开始','upload')}${btn('new','新建课程','','white small')}</div>`);
- if(ui.list)return order.map(c=>`<article class="book-row">${bookArt(c)}<div class="flex"><a href="#course/${h(c.id)}"><b>${h(c.name)}</b></a><div class="dim">${c.sources.length} 份资料 · ${stats(c).percent}% 已掌握</div></div>${studyLinks(c)}${iconBtn('course-menu','more','课程选项',`data-c="${h(c.id)}"`)}</article>`).join('');
+ if(ui.list)return order.map(c=>`<article class="book-row">${bookArt(c)}<div class="flex"><a href="#atlas/${h(c.id)}"><b>${h(c.name)}</b></a><div class="dim">${c.sources.length} 份资料 · ${stats(c).percent}% 已掌握</div></div>${studyLinks(c)}${iconBtn('course-menu','more','课程选项',`data-c="${h(c.id)}"`)}</article>`).join('');
  return `<div class="rack"><div class="shelf-space">${order.length>1?iconBtn('book-prev','left','上一本'):''}
  <div class="books">${order.map(c=>`<button class="book" data-do="select-book" data-c="${h(c.id)}" aria-pressed="${c===cur}" title="${h(c.name)}"><span class="binding">${bookArt(c)}</span><span class="book-caption">${h(c.name)}</span></button>`).join('')}</div>${order.length>1?iconBtn('book-next','right','下一本'):''}</div>
  <div class="book-info" aria-live="polite">${bookInfo(cur)}</div></div>`;
@@ -221,6 +225,6 @@ function recentSources(){
  return `<section><div class="section-head between"><h2>课程资料<span class="count">${src.length}</span></h2><button class="textlink" data-do="search-all">搜索全部 ${ico('search',16)}</button></div>
  <div class="panel files">${src.slice(0,ui.allFiles?src.length:5).map(({c,s})=>{
  const points=c.points.filter(p=>p.sourceId===s.id);
- return `<div class="file-row"><button data-do="read" data-c="${h(c.id)}" data-s="${h(s.id)}"><span class="file-icon f-${h(s.type)}">${ico('file',18)}</span><b>${h(s.name)}</b></button><a href="#course/${h(c.id)}">${h(c.name)}</a><span>${h(types[s.type])}</span><button class="textlink" data-do="file-points" data-c="${h(c.id)}" data-s="${h(s.id)}">${points.length} 个考点 ${ico('right',15)}</button></div>`;
+ return `<div class="file-row"><button data-do="read" data-c="${h(c.id)}" data-s="${h(s.id)}"><span class="file-icon f-${h(s.type)}">${ico('file',18)}</span><b>${h(s.name)}</b></button><a href="#atlas/${h(c.id)}">${h(c.name)}</a><span>${h(types[s.type])}</span><button class="textlink" data-do="file-points" data-c="${h(c.id)}" data-s="${h(s.id)}">${points.length} 个考点 ${ico('right',15)}</button></div>`;
  }).join('')}${src.length>5?btn('all-files',ui.allFiles?'收起':'展开全部资料','down','small'):''}</div></section>`;
 }

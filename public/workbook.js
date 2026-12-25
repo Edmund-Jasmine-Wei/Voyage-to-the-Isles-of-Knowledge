@@ -84,7 +84,7 @@ const symbols=[
   const stem=h(front(row)).replace(/([?!.])\s+(?=[\u4e00-\u9fff])/,'$1<br><span class="wb-translation">');
   let reply='',actions='';
   if(!s){
-   reply=`<p class="pre">${h(p.body)}</p><a class="textlink" href="#course/${h(c.id)}/${h(p.id)}">去知屿查看考点 ${ico('arrow',16)}</a>`;
+   reply=`<p class="pre">${h(p.body)}</p><a class="textlink" href="#atlas/${h(c.id)}/${h(p.id)}">去知屿查看考点 ${ico('arrow',16)}</a>`;
   }else if(self){
    if(s.flipped)reply=quizAnswer(s);
    else reply='<p class="muted">先尝试回忆，再对照答案自评。</p>';

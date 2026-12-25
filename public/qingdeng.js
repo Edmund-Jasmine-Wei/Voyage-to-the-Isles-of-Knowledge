@@ -174,7 +174,7 @@
             <span class="task-kind${kind.cls ? " task-kind--" + kind.cls : ""}">${kind.label}</span>
             <span class="task-title" title="${h(name)}">${h(name)}</span>
           </div>
-          <p class="task__meta">${meta}<a class="task__go" href="#course/${h(row.course.id)}">看考点</a></p>
+          <p class="task__meta">${meta}<a class="task__go" href="#atlas/${h(row.course.id)}">看考点</a></p>
         </div>
         ${action}
       </li>`;
@@ -493,7 +493,7 @@
     const pending = Math.max(0, firstDay.model.total - firstDay.model.done);
     const wrong = totalWrong();
     const selected = selectedCourse();
-    const courseHref = selected ? `#course/${h(selected.id)}` : "#home";
+    const courseHref = selected ? `#atlas/${h(selected.id)}` : "#home";
     const seaHref = selected ? `#sea/${h(selected.id)}` : "#home";
     const activity = activityData();
     const courseCount = state.courses.length;

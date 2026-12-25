@@ -127,7 +127,7 @@ function atlasMount(){
    return;
   }
   if(d.mode){launchStudy(course,d.mode);return;}
-  if(d.a==='thread'){navigate('threads');return;}
+  if(d.a==='thread'){navigate('darkroom');return;}
   if(d.a==='search'){AE.openSearch(kt,course,i=>{select(i,false,true);q('#reader .row.active')?.focus({preventScroll:true});});return;}
   if(d.a==='library'){AE.openLibrary(kt,course);return;}
   if(d.a==='fragments'){AE.openFragments(kt,{courseId:course.id,actions:true});return;}

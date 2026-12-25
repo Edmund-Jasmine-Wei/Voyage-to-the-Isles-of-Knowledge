@@ -89,7 +89,7 @@ function seaReadingHTML(c,pts,edges,byId,p,index){
  const src=sourceOf(c,p),ex=p.explanation&&p.explanation!==p.body?p.explanation:'';
  const abbr=seaAbbr(p);
  return `<div class="v-order"><span>考点 <b>${seaPad(index+1)}</b> / ${seaPad(pts.length)}</span>
-  <div class="v-step"><a class="v-back" href="#course/${h(c.id)}/${h(p.id)}" title="在知屿查看这个考点">回到知屿</a>
+  <div class="v-step"><a class="v-back" href="#atlas/${h(c.id)}/${h(p.id)}" title="在知屿查看这个考点">回到知屿</a>
   <button type="button" data-vstep="-1" aria-label="上一个考点">${ico('left',16)}</button>
   <button type="button" data-vstep="1" aria-label="下一个考点">${ico('right',16)}</button></div></div>
  <article class="v-term"><div aria-live="polite">
@@ -122,7 +122,7 @@ function seaView(c){
  <header class="v-nav">
   <a class="v-mark" href="#home"><svg viewBox="0 0 42 46" aria-hidden="true"><path d="M20 4 3 30l17-4Z" fill="#dbeafe"/><path d="m23 13 14 17-14-4z" fill="#91b4da"/><path d="M1 32q20 6 40 0l-8 9H10z" fill="#eacc9a"/><path d="M32 1q.6 7.2 8 8-7.4.8-8 8-.8-7.2-8-8 7.2-.8 8-8" fill="#f3d89e"/></svg>知屿行舟</a>
   <div class="v-navlist" id="v-navlist">
-   <nav aria-label="知新"><span>知新</span><a href="#home">我的资料</a><a href="#course/${h(c.id)}">知屿</a><a href="#sea/${h(c.id)}" aria-current="page">行海</a><a href="#threads">线索</a><a href="#shelf">观澜</a></nav>
+   <nav aria-label="知新"><span>知新</span><a href="#home">我的资料</a><a href="#atlas/${h(c.id)}">知屿</a><a href="#sea/${h(c.id)}" aria-current="page">行海</a><a href="#darkroom">线索</a><a href="#shelf">观澜</a></nav>
    <nav aria-label="温故"><span>温故</span><a href="#plan">复习计划</a><a href="#wrong">错题本${wrongAll?` <em>${wrongAll}</em>`:''}</a></nav>
   </div>
   <div class="v-tools">

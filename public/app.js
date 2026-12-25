@@ -88,7 +88,7 @@ async function addSampleCourse(i){
  try{
   const s=sampleCourse(i);
   const created=await api('/api/courses',{name:s.name,cover:s.cover,exam:s.exam,goal:s.goal,minutes:s.minutes,sample:i,sources:s.sources,points:s.points,history:s.history});
-  state.courses.unshift(created);navigate('course/'+created.id);
+  state.courses.unshift(created);navigate('atlas/'+created.id);
  }catch(e){notify(e.message,5000)}
 }
 document.addEventListener('click',e=>{
@@ -116,7 +116,7 @@ document.addEventListener('click',e=>{
   document.documentElement.dataset.theme=dark?'light':'dark';pref('theme',document.documentElement.dataset.theme);header();closeModal();return;
  }
  case 'search-all':return searchAll();
- case 'jump-point':ui.panel='points';ui.scope='all';ui.src='';return navigate('course/'+c.id+'/'+p.id);
+ case 'jump-point':return navigate('atlas/'+c.id+'/'+p.id);
  case 'file-points':return navigate('course/'+c.id+'/from/'+d.s);
  case 'select-book':return selectBook(c);
  case 'home-prev':case 'home-next':{
@@ -143,7 +143,7 @@ document.addEventListener('click',e=>{
  case 'import':return importDialog();
  case 'paste':return importDialog(true);
  case 'add':return importDialog(false,c);
- case 'open':return navigate('course/'+c.id);
+ case 'open':return navigate('atlas/'+c.id);
  case 'source':return showSource(c,p);
  case 'read':return showSource(c,null,c.sources.find(s=>s.id===d.s),Number(d.page)||0);
  case 'capture-fragment':return captureFragment();

@@ -96,7 +96,7 @@
 
   function headerMarkup() {
     const selected = selectedCourse();
-    const courseHref = selected ? `#course/${h(selected.id)}` : "#home";
+    const courseHref = selected ? `#atlas/${h(selected.id)}` : "#home";
     const seaHref = selected ? `#sea/${h(selected.id)}` : "#home";
     return `<header class="zj-header">
       <div class="wrap zj-header__inner">
