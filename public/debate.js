@@ -217,7 +217,7 @@ function dbAsk() {
      ${d.hints ? `<span class="db-usedtag">借助提示 ×${d.hints} · 已记档</span>` : ''}
      <span class="db-hintnote">提示词＝从你的碎片本地抽取的关键词，只给词，不给句</span>
     </div>
-    ${d.shownHint ? `<div class="db-hintchips open" role="group" aria-label="关键词提示"><span class="db-clab">关键词</span>${r.keywords.map(k => `<button type="button" class="db-chip" data-do="db-insert" data-k="${h(k)}">${h(k)}</button>`).join('')}</div>` : ''}
+    ${d.shownHint ? `<div class="db-hintchips open" role="group" aria-label="关键词提示"><span class="db-clab">本地</span>${r.keywords.map(k => `<button type="button" class="db-chip" data-do="db-insert" data-k="${h(k)}">${h(k)}</button>`).join('')}${(((typeof debate !== 'undefined' && debate.roundBoost) || {})[debate.i] || {}).keywords && debate.roundBoost[debate.i].keywords.length ? `<span class="db-clab">模型</span>${debate.roundBoost[debate.i].keywords.map(k => `<button type="button" class="db-chip model" data-do="db-insert" data-k="${h(k)}">${h(k)}</button>`).join('')}` : ''}</div>` : ''}
     <div class="db-qbtns">
      <button type="button" class="db-fire" data-do="db-submit"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-fire"/></svg>提交反驳 ▸</button>
      <button type="button" class="db-skipbtn" data-do="db-skip">不知道，看证据</button>
@@ -296,6 +296,7 @@ function dbVerdict() {
      <div><b>${d.mHp}</b><span>怪物余血</span></div>
      <div><b>${d.pHp}</b><span>余心血贝</span></div>
      <div><b>${d.hints}</b><span>借助提示</span></div>
+     <div><b>${d.boosts || 0}</b><span>借模型</span></div>
      <div><b class="${d.badge ? '' : 'used'}">${d.badge ? '未用' : '×1'}</b><span>律师徽章</span></div>
     </div>
     <p class="db-dline"><span class="db-dwho">利维坦 · 退庭词</span>${outcome === '休庭待考' ? '<b class="outc l">' + outcome + '</b>' : '<b class="outc w">' + outcome + '</b>'} ${DB_OUTLINE[outcome]}</p>
@@ -441,6 +442,7 @@ function dbAction(a, el) {
     return api('/api/threads/' + t.id + '/debates', {
       rounds: d.log.map(x => ({ kind: x.kind, ok: x.ok, hits: x.hits, total: x.total, hint: !!x.hint })),
       outcome,
+      boosts: d.boosts || 0,
     }).then(saved => {
       state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
       notify(`判决书已存进「${t.title}」· ${outcome} · 说清 ${ok}/${d.log.length}`);

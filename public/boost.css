@@ -3,3 +3,8 @@
 .db-boost.on{color:#efd199;border-color:#c8b58c}
 .db-boost.off{opacity:.5;cursor:not-allowed}
 .db-boostback{display:block;font-size:11.5px;color:#b0956a;border-bottom:1px dashed #8a6a2f;margin:0 0 6px;padding:2px 0;min-height:24px}
+
+/* 二期：模型候选词 chips（虚线冷色，与本地暖色区分；来源标签复用 .db-clab） */
+.db-chip.model{border-style:dashed;border-color:#5fb3c966;color:#bfe6f0;background:#5fb3c90c}
+.db-chip.model:before{content:"◈";color:#5fb3c9}
+.db-chip.model:hover{border-color:#8fd4e8;color:#dff3f9;background:#5fb3c922}

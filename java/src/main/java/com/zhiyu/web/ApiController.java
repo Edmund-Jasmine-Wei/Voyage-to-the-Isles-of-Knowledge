@@ -20,7 +20,7 @@ public class ApiController {
 
     private static final long MIB = ParseService.MIB;
     private static final Semaphore PARSE_SLOTS = new Semaphore(2);
-    private static final Semaphore AI_SLOTS = new Semaphore(2);
+    static final Semaphore AI_SLOTS = new Semaphore(2);
 
     private final AiProxy ai;
 

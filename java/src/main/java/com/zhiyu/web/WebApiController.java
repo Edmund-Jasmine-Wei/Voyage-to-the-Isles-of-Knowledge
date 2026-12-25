@@ -1,8 +1,10 @@
 package com.zhiyu.web;
 
 import com.zhiyu.Problem;
+import com.zhiyu.ai.AiProxy;
 import com.zhiyu.gen.Generator;
 import com.zhiyu.gen.Pipeline;
+import com.zhiyu.store.Check;
 import com.zhiyu.store.Json;
 import com.zhiyu.store.Store;
 import jakarta.servlet.http.HttpServletRequest;
@@ -31,10 +33,12 @@ public class WebApiController {
 
     private final Store store;
     private final Generator generator;
+    private final AiProxy ai;
 
-    public WebApiController(Store store, Generator generator) {
+    public WebApiController(Store store, Generator generator, AiProxy ai) {
         this.store = store;
         this.generator = generator;
+        this.ai = ai;
     }
 
     private void requireCourse(String courseId) {
@@ -185,7 +189,89 @@ public class WebApiController {
     public void addDebate(@PathVariable("id") String id, HttpServletRequest request,
                           HttpServletResponse response) throws IOException {
         Map<String, Object> body = Req.jsonObject(request, MIB);
-        ApiController.write(response, request, store.addDebate(id, body.get("rounds"), body.get("outcome")));
+        ApiController.write(response, request,
+                store.addDebate(id, body.get("rounds"), body.get("outcome"), body.get("boosts")));
+    }
+
+    /** 辩论回合的模型增强候选：默认关由前端控制，这里只做守门与形状校验。 */
+    @PostMapping("/api/threads/{id}/boost")
+    public void boost(@PathVariable("id") String id, HttpServletRequest request,
+                      HttpServletResponse response) throws IOException {
+        if (!store.threadExists(id)) {
+            throw new Problem("线索不存在。", 404);
+        }
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        if (!(body.get("round") instanceof Map<?, ?> round)) {
+            throw new Problem("缺少回合材料。");
+        }
+        String kind = Check.text(round.get("kind"), 20, "回合类型无效。");
+        String quote = Check.text(round.get("quote"), 800, "引文过长（最多 800 字）。");
+        String claim = Check.text(round.get("claim"), 200, "主张过长（最多 200 字）。");
+        if (!ApiController.AI_SLOTS.tryAcquire()) {
+            throw new Problem("当前任务较多，请稍后再试。", 429);
+        }
+        String text;
+        try {
+            text = String.valueOf(ai.complete(Map.of(
+                    "system", BOOST_SYSTEM,
+                    "prompt", Json.dumps(Map.of("kind", kind, "quote", quote, "claim", claim))))
+                    .getOrDefault("text", ""));
+        } catch (Problem problem) {
+            if (problem.status == 503) {
+                throw problem; // 未配置模型必须明说，不伪装成候选不可用
+            }
+            ApiController.write(response, request, Map.of("fallback", true));
+            return;
+        } finally {
+            ApiController.AI_SLOTS.release();
+        }
+        Map<String, Object> turn = parseTurn(text);
+        ApiController.write(response, request, turn == null ? Map.of("fallback", true) : turn);
+    }
+
+    private static final String BOOST_SYSTEM = """
+            你是航海学院期末考场上盘踞讲台的深海检察官利维坦，只用中文说话。
+            只输出一个 JSON 对象，不要解释、不要代码围栏。
+            语气：中二但克制的检察官，不用网络梗。字段：question（针对引文向主张发难的质询，不超过120字）、taunt（一句开场台词，不超过40字）、keywords（不超过3个、每个不超过6字的关键词数组）。""";
+
+    /** 严格形状校验：任一字段不合规返回 null，由调用方回退本地模板。 */
+    private static Map<String, Object> parseTurn(String raw) {
+        int open = raw.indexOf('{');
+        int close = raw.lastIndexOf('}');
+        if (open < 0 || close <= open) {
+            return null;
+        }
+        if (!(Json.decoded(raw.substring(open, close + 1), Map.of()) instanceof Map<?, ?> map) || map.isEmpty()) {
+            return null;
+        }
+        Object q = map.get("question");
+        Object t = map.get("taunt");
+        Object k = map.get("keywords");
+        if (!(q instanceof String question) || !(t instanceof String taunt) || !(k instanceof List<?> keywords)) {
+            return null;
+        }
+        question = question.trim();
+        taunt = taunt.trim();
+        if (question.isEmpty() || question.length() > 120 || taunt.isEmpty() || taunt.length() > 40
+                || keywords.size() > 3) {
+            return null;
+        }
+        List<Object> words = new ArrayList<>();
+        for (Object word : keywords) {
+            if (!(word instanceof String s)) {
+                return null;
+            }
+            s = s.trim();
+            if (s.isEmpty() || s.length() > 6 || !s.matches("[\\u4e00-\\u9fffA-Za-z0-9·]+")) {
+                return null;
+            }
+            words.add(s);
+        }
+        Map<String, Object> turn = new LinkedHashMap<>();
+        turn.put("question", question);
+        turn.put("taunt", taunt);
+        turn.put("keywords", words);
+        return turn;
     }
 
     @DeleteMapping("/api/threads/{id}")

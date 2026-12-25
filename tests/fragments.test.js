@@ -375,3 +375,85 @@ test('记忆潮汐：艾宾浩斯保持率、60% 沉没线、大号播报与捞�
   assert.match(html, /data-do="tide-schedule"/, '播报内可捞');
   assert.ok(!/NaN/.test(html), '无 NaN 渲染');
 });
+
+/* —— AI 增强二期（ai-debate-boost）：默认关、静默回退、借模型计数 —— */
+function boostApp(replySrc) {
+  const run = fragmentsApp();
+  run(fs.readFileSync(require.resolve('../public/prism.js'), 'utf8'));
+  run(fs.readFileSync(require.resolve('../public/debate.js'), 'utf8'));
+  run(fs.readFileSync(require.resolve('../public/boost.js'), 'utf8'));
+  run(`state=${JSON.stringify({
+    name: '同学',
+    courses: [{ id: 'c1', name: '经济学', sources: [{ id: 's1', name: '笔记.md', pages: [{ label: '第 1 页', text: '原文' }] }] }],
+    fragments: [
+      { id: 'f1', courseId: 'c1', sourceId: 's1', page: 0, quote: '机会成本是指被放弃的最佳方案的收益。', tags: [], created: 1 },
+      { id: 'f2', courseId: 'c1', sourceId: 's1', page: 0, quote: '因此理性人比较边际收益与边际成本。', tags: [], created: 2 },
+    ],
+    threads: [{ id: 't1', title: '成本线', claim: '机会成本影响决策', fragmentIds: ['f1', 'f2'],
+      members: [{ id: 'f1', role: '定义', why: '' }, { id: 'f2', role: '结论', why: '' }], open: [], debates: [] }],
+  })};`);
+  run('window={matchMedia:()=>({matches:true})};location={hash:"#debate/t1"};render=()=>{};');
+  run('globalThis.__timers=[];setTimeout=(f)=>{__timers.push(f);return 1};clearInterval=()=>{};setInterval=()=>1;');
+  run('globalThis.nodes={};document.querySelector=q=>{if(!nodes[q])nodes[q]={value:"",textContent:"",innerHTML:"",disabled:false,dataset:{},classList:{add(){},remove(){},toggle(){}},focus(){},addEventListener(){},querySelector:()=>null,insertAdjacentHTML(){}};return nodes[q]};');
+  run('globalThis.notes=[];notify=(m)=>{notes.push(m)};');
+  run(`globalThis.__reply=${replySrc};globalThis.calls=[];request=async(method,url,body)=>{calls.push([method,url,body]);
+    if(url.endsWith('/boost'))return __reply;
+    return {id:"t1",title:"成本线",claim:"机会成本影响决策",fragmentIds:[],members:[],open:[],debates:[]};};`);
+  run('ai={ai:true};');
+  return run;
+}
+
+test('增强开关默认关：不开就一个 boost 请求都不发', async () => {
+  const run = boostApp(JSON.stringify({ question: '模型题面？', taunt: '台词', keywords: ['口径'] }));
+  run('debate=dbInit(state.threads[0]);renderDebate();');
+  assert.equal(run('debate.boostOn'), false, 'localStorage 无偏好必须默认关');
+  await run('new Promise(r=>r())'); await new Promise(r=>setImmediate(r));
+  assert.equal(run('calls.filter(c=>c[1].endsWith("/boost")).length'), 0, '默认关不得发增强请求');
+});
+
+test('增强回退：fallback/超时都静默换回本地题面，只提示一次且本局不再试', async () => {
+  const run = boostApp('{fallback:true}');
+  run('debate=dbInit(state.threads[0]);debate.boostOn=true;renderDebate();');
+  await run('new Promise(r=>r())'); await new Promise(r=>setImmediate(r));
+  const call = run('calls.find(c=>c[1].endsWith("/boost"))');
+  assert.ok(call, '开启后应尝试一次增强');
+  assert.equal(call[1], '/api/threads/t1/boost');
+  assert.equal(call[2].round.kind !== undefined && typeof call[2].round.quote === 'string', true, '只发 round 材料');
+  assert.ok(call[2].round.quote.length <= 800 && call[2].round.claim.length <= 200, '长度截断在客户端先做');
+  assert.equal(run('debate.boostGaveUp'), true);
+  assert.equal(run('notes.filter(x=>x.includes("暂不可用")).length'), 1, 'toast 只出现一次');
+  run('renderDebate();renderDebate();');
+  await run('new Promise(r=>r())'); await new Promise(r=>setImmediate(r));
+  assert.equal(run('calls.filter(c=>c[1].endsWith("/boost")).length'), 1, '回退后本局不再重试');
+  // 超时路径：请求永不返回，触发 3 秒计时器
+  const run2 = boostApp('new Promise(function(){})');
+  run2('debate=dbInit(state.threads[0]);debate.boostOn=true;renderDebate();');
+  await run2('new Promise(r=>r())'); await new Promise(r=>setImmediate(r));
+  assert.equal(run2('__timers.length') >= 1, true, '设置了超时闹钟');
+  run2('__timers.forEach(f=>f());');
+  await run2('new Promise(r=>r())'); await new Promise(r=>setImmediate(r));
+  assert.equal(run2('debate.boostGaveUp'), true, '超时同样静默回退');
+  assert.equal(run2('debate.boosts'), 0, '回退不计借模型');
+});
+
+test('借模型计数：成功一次记一次，判决书记载并随 debates 落库', async () => {
+  const run = boostApp(JSON.stringify({ question: '口径没定，结论凭什么站得住？', taunt: '账本在漏水，小水手。', keywords: ['口径', '替代'] }));
+  run('debate=dbInit(state.threads[0]);debate.boostOn=true;renderDebate();');
+  await run('new Promise(r=>r())'); await new Promise(r=>setImmediate(r)); await new Promise(r=>setImmediate(r));
+  assert.equal(run('debate.boosts'), 1, '模型回合成功计 1 次');
+  assert.equal(run('debate.roundBoost[0].question').includes('口径'), true);
+  assert.equal(run('debate.boostGaveUp'), false, '成功不算回退');
+  // 提示 chips 带模型候选词
+  run("dbAction('db-hint');");
+  const html = run('debateView()');
+  assert.match(html, /db-chip model/, '模型候选词 chips 与本地区分');
+  assert.match(html, /<span class="db-clab">模型<\/span>/, '来源标注');
+  // 打完回合 → 判决书含"借模型"
+  run("while(debate.phase!=='verdict'){const a=$('#db-answer');a.value='口径先定，结论才立';dbAction('db-submit');dbAction('db-ok');}");
+  const deed = run('debateView()');
+  assert.match(deed, /借模型/, '判决书统计行含借模型');
+  run("dbAction('db-save');");
+  await run('new Promise(r=>r())'); await new Promise(r=>setImmediate(r));
+  const saved = run('calls.find(c=>c[1].endsWith("/debates"))');
+  assert.equal(saved[2].boosts, 1, 'boosts 随判决书落库');
+});

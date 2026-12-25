@@ -211,6 +211,7 @@ CREATE TABLE IF NOT EXISTS debates (
   thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
   created INTEGER NOT NULL DEFAULT 0,
   rounds_json TEXT NOT NULL DEFAULT '[]',
-  outcome TEXT NOT NULL DEFAULT ''
+  outcome TEXT NOT NULL DEFAULT '',
+  boosts INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_debates_thread ON debates(thread_id, created DESC);

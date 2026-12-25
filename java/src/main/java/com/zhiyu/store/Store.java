@@ -160,6 +160,7 @@ public class Store {
             ensureColumn(conn, "thread_fragments", "why", "ALTER TABLE thread_fragments ADD COLUMN why TEXT NOT NULL DEFAULT ''");
             ensureColumn(conn, "fragments", "self_ok", "ALTER TABLE fragments ADD COLUMN self_ok INTEGER NOT NULL DEFAULT 0");
             ensureColumn(conn, "fragments", "self_next", "ALTER TABLE fragments ADD COLUMN self_next INTEGER NOT NULL DEFAULT 0");
+            ensureColumn(conn, "debates", "boosts", "ALTER TABLE debates ADD COLUMN boosts INTEGER NOT NULL DEFAULT 0");
         } catch (SQLException | IOException e) {
             throw new Problem("数据库初始化失败。", 500);
         } finally {
@@ -593,12 +594,13 @@ public class Store {
     private static List<Object> debates(Connection conn, String threadId) throws SQLException {
         List<Object> out = new ArrayList<>();
         try (PreparedStatement ps = conn.prepareStatement(
-                "SELECT created, rounds_json, outcome FROM debates WHERE thread_id=? ORDER BY created DESC LIMIT 5")) {
+                "SELECT created, rounds_json, outcome, boosts FROM debates WHERE thread_id=? ORDER BY created DESC LIMIT 5")) {
             ps.setString(1, threadId);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Object rounds = Json.decoded(rs.getString("rounds_json"), new ArrayList<>());
-                    out.add(order("created", rs.getLong("created"), "rounds", rounds, "outcome", rs.getString("outcome")));
+                    out.add(order("created", rs.getLong("created"), "rounds", rounds, "outcome", rs.getString("outcome"),
+                            "boosts", Math.max(0, Math.min(99, number(rs, "boosts", 0)))));
                 }
             }
         } catch (SQLException legacy) {
@@ -619,19 +621,25 @@ public class Store {
     }
 
     public Map<String, Object> addDebate(String threadId, Object roundsValue, Object outcomeValue) {
+        return addDebate(threadId, roundsValue, outcomeValue, 0);
+    }
+
+    public Map<String, Object> addDebate(String threadId, Object roundsValue, Object outcomeValue, Object boostsValue) {
         List<Map<String, Object>> rounds = cleanRounds(roundsValue);
         String outcome = Check.text(outcomeValue, 16, "请给出答辩结果。");
         Check.check(DEBATE_OUTCOMES.contains(outcome), "答辩结果只能是胜、险胜或休庭待考。");
         Check.check(!rounds.isEmpty(), "答辩记录至少需要一个回合。");
+        long boosts = boostsValue instanceof Number n ? Math.max(0, Math.min(99, n.longValue())) : 0;
         tx(conn -> {
             Check.check(thread(conn, threadId) != null, "线索不存在。");
             try (PreparedStatement ps = conn.prepareStatement(
-                    "INSERT INTO debates(id,thread_id,created,rounds_json,outcome) VALUES(?,?,?,?,?)")) {
+                    "INSERT INTO debates(id,thread_id,created,rounds_json,outcome,boosts) VALUES(?,?,?,?,?,?)")) {
                 ps.setString(1, newId("d"));
                 ps.setString(2, threadId);
                 ps.setLong(3, nowMs());
                 ps.setString(4, Json.dumps(rounds));
                 ps.setString(5, outcome);
+                ps.setLong(6, boosts);
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = conn.prepareStatement("UPDATE threads SET updated=? WHERE id=?")) {
@@ -829,13 +837,15 @@ public class Store {
                 if (!DEBATE_OUTCOMES.contains(outcome)) {
                     continue;
                 }
+                long recordBoosts = record.get("boosts") instanceof Number n ? Math.max(0, Math.min(99, n.longValue())) : 0;
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "INSERT INTO debates(id,thread_id,created,rounds_json,outcome) VALUES(?,?,?,?,?)")) {
+                        "INSERT INTO debates(id,thread_id,created,rounds_json,outcome,boosts) VALUES(?,?,?,?,?,?)")) {
                     ps.setString(1, newId("d"));
                     ps.setString(2, (String) t.get("id"));
                     ps.setLong(3, record.get("created") instanceof Number n ? n.longValue() : 0);
                     ps.setString(4, Json.dumps(cleanRounds(record.get("rounds"))));
                     ps.setString(5, outcome);
+                    ps.setLong(6, recordBoosts);
                     ps.executeUpdate();
                 }
             }
@@ -1104,6 +1114,17 @@ public class Store {
             }
         });
         return read(conn -> thread(conn, id));
+    }
+
+    public boolean threadExists(String id) {
+        return read(conn -> {
+            try (PreparedStatement ps = conn.prepareStatement("SELECT 1 FROM threads WHERE id=?")) {
+                ps.setString(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next();
+                }
+            }
+        });
     }
 
     public boolean deleteThread(String id) {
