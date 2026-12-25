@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /sw.js
+
+Sitemap: https://zhiyuxingzhou.online/sitemap.xml
