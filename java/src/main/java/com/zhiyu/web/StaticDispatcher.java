@@ -26,6 +26,9 @@ public class StaticDispatcher {
 
     private final Path root;
 
+    @Value("${server.compression.min-response-size:2048}")
+    private int compressionMinSize = 2048;
+
     public StaticDispatcher(@Value("${zhiyu.public:public}") String folder) {
         this.root = resolvePublic(folder);
     }
@@ -44,20 +47,36 @@ public class StaticDispatcher {
         if (Files.isDirectory(plain)) {
             return plain;
         }
-        try {
-            Path jar = Paths.get(StaticDispatcher.class.getProtectionDomain()
-                    .getCodeSource().getLocation().toURI());
+        for (Path jar : jarLocations()) {
             // jar dir, project dir (java/), repo root; or classes dir chain when
             // running via spring-boot:run (target/classes -> java -> repo root).
-            for (Path base : new Path[]{jar.getParent(), jar.getParent().getParent(),
-                    jar.getParent().getParent().getParent()}) {
-                if (base != null && Files.isDirectory(base.resolve(folder))) {
+            Path base = jar.getParent();
+            for (int up = 0; base != null && up < 3; up++) {
+                if (Files.isDirectory(base.resolve(folder))) {
                     return base.resolve(folder).toAbsolutePath().normalize();
                 }
+                base = base.getParent();
             }
-        } catch (Exception ignored) {
         }
         return plain;
+    }
+
+    /**
+     * Spring Boot 3.2+ 的 fat jar 里 codeSource 是 nested jar URI（toURI 抛错），
+     * 必须回退 java.class.path —— 否则 systemd 等 CWD≠jar 目录的部署一律 404。
+     */
+    private static java.util.List<Path> jarLocations() {
+        java.util.List<Path> out = new java.util.ArrayList<>();
+        try {
+            out.add(Paths.get(StaticDispatcher.class.getProtectionDomain()
+                    .getCodeSource().getLocation().toURI()));
+        } catch (Exception ignored) {
+        }
+        String cp = System.getProperty("java.class.path");
+        if (cp != null && cp.toLowerCase().endsWith(".jar")) {
+            out.add(Paths.get(cp));
+        }
+        return out;
     }
 
     @RequestMapping(value = "/**", method = {
@@ -142,10 +161,26 @@ public class StaticDispatcher {
                 : "application/octet-stream";
         response.setStatus(200);
         response.setContentType(kind + (kind.startsWith("text/") ? "; charset=utf-8" : ""));
-        response.setHeader("Content-Length", String.valueOf(content.length));
+        // A fixed Content-Length makes Tomcat's compression filter skip the response.
+        // Let compressible GETs arrive chunked so the container can gzip them; keep the
+        // exact length for HEAD (the route tests depend on it) and for non-text assets.
+        boolean compressible = isCompressible(kind);
+        if (compressible) {
+            response.setHeader("Vary", "Accept-Encoding");
+        }
+        if (!body || !compressible || content.length < compressionMinSize) {
+            response.setHeader("Content-Length", String.valueOf(content.length));
+        }
         if (body) {
             response.getOutputStream().write(content);
         }
+    }
+
+    private static boolean isCompressible(String kind) {
+        return switch (kind) {
+            case "application/json", "text/html", "text/css", "text/javascript", "image/svg+xml" -> true;
+            default -> false;
+        };
     }
 
     private static boolean hasInvalidPathChars(String decoded) {
