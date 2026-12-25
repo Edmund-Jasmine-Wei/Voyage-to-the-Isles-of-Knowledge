@@ -40,3 +40,19 @@
 - 云端数据：`/opt/zhiyu/data`（迁移后在 `users/<uid>/`）；本机数据仍是主档
 - **每周**在云版「导出备份」存回本地一份；忘密码=数据找不回（邮件找回排队中）
 - 朋友演示期无口令：别把真实数据放云上，演示用示例课
+
+## 晚间追加：注册系统上线 + 找回通道打通在即
+
+- **account-system 已部署公网并归档**（第 10 个主规格）：zhiyuxingzhou.online 现为注册制；owner 旧数据经 `--migrate-single-user` 收编完好（3 课）；公网实测门禁/隔离/限流/销号全过；生产登录页目检通过
+- **password-recovery 实施中**（工作流三路）：备用码找回（零依赖主线）+ DirectMail 邮件重置（叠加通道）
+- **邮件基建已验证**：SPF 生效、SMTP 从服务器登录实测 OK（smtpdm.aliyun.com:465 SSL，发信地址 noreply@zhiyuxingzhou.online）；凭据存 env 待部署
+- **待用户批准的运维项**：GitHub Releases v0.9.0（35.6MB 可运行包已打好）；服务器每日 SQLite 自动备份 cron（脚本已写好，在线备份+14 份保留）
+
+## 深夜追加：邮件与生产加固实测
+
+- **邮件通道端到端验证**：从服务器经 smtpdm.aliyun.com:465 实发测试邮件 → 用户 QQ 邮箱**已收到**（SPF/DKIM 生效）
+- **生产安全补强**：域名块 HSTS 上线（踩坑：Caddy 需走 header 指令）；8080/3080/36809 端口面复测全收敛；CSP/nosniff/no-referrer 齐全
+- **备份还原演练**：取最新自动备份副本重开验证——19 表 3 课完好，备份可信
+- **生产登录链路浏览器实测**：页面内 fetch 登录 200 → me 返回 account:true → HttpOnly 不可读 → 带会话取工作区 200
+- **官网**：FAQ 六问上线（安全/收费/找回/手机/BYOK/辩护哲学）；Release v0.9.0 发布并挂直链；仓库 topics 扩到 12
+- **进行中**：password-recovery 集成段（组 1-3 已完成：备用码、邮件通道、找回中心）
