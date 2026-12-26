@@ -20,15 +20,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** 每用户存储配额（user-storage-quota）：三个大写入入口拦截、瘦身路径永远畅通、默认模式不受限。 */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"zhiyu.user-quota-mb=1"})
+/**
+ * 每用户存储配额（openspec user-storage-quota 任务 1.3）：账户模式 + 1MB 配额。
+ * 覆盖 spec 四个场景与对抗审查的修复点——四个大写入门全拦（含备份导入、管线启动）、
+ * 检查先于读体、超限后读/删/导出照旧、删完额度即时回落（逻辑口径，瘦身能重开写门）、
+ * debates 的账户模式字节帽。库内容一律用独立临时目录，互不沾染。
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class QuotaRoutesTest {
 
     @LocalServerPort
@@ -36,17 +41,16 @@ class QuotaRoutesTest {
 
     static Path dataDir;
 
-    @Autowired
-    com.zhiyu.web.AuthFilter authFilter;
-
-    @Autowired
-    UserEnvs envs;
+    private static final String PASSWORD = "kouran-quota-2026";
 
     @Autowired
     Accounts accounts;
 
     @Autowired
-    Store singletonStore;
+    UserEnvs envs;
+
+    @Autowired
+    com.zhiyu.web.AuthFilter authFilter;
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry registry) throws Exception {
@@ -56,6 +60,7 @@ class QuotaRoutesTest {
         registry.add("zhiyu.public", publicDir::toString);
         registry.add("zhiyu.data-dir", dataDir::toString);
         registry.add("zhiyu.open-registration", () -> "1");
+        registry.add("zhiyu.user-quota-mb", () -> "1");
     }
 
     @BeforeEach
@@ -63,33 +68,14 @@ class QuotaRoutesTest {
         authFilter.resetRateLimits();
     }
 
-    record Resp(int status, Map<String, Object> json, String text, List<String> cookies) {
-        String session() {
-            for (String cookie : cookies) {
-                String pair = cookie.split(";", 2)[0];
-                if (pair.startsWith("zhiyu_session=")) {
-                    return pair.substring("zhiyu_session=".length());
-                }
-            }
-            return null;
-        }
-    }
+    // ---------------------------------------------------------------- HTTP 小工具
 
-    private static Map<String, Object> map(Object... kv) {
-        Map<String, Object> out = new LinkedHashMap<>();
-        for (int i = 0; i < kv.length; i += 2) {
-            out.put((String) kv[i], kv[i + 1]);
-        }
-        return out;
-    }
-
-    @SuppressWarnings("unchecked")
     private Resp call(String method, String path, Object body, String session) throws Exception {
         HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER)
                 .connectTimeout(Duration.ofSeconds(10)).build();
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
                 .timeout(Duration.ofSeconds(60));
-        if ("GET".equals(method)) {
+        if (method.equals("GET")) {
             builder.GET();
         } else if (body == null) {
             builder.method(method, HttpRequest.BodyPublishers.noBody());
@@ -103,128 +89,195 @@ class QuotaRoutesTest {
         }
         HttpResponse<byte[]> response = client.send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
         String text = new String(response.body(), StandardCharsets.UTF_8);
+        @SuppressWarnings("unchecked")
         Map<String, Object> json = text.trim().startsWith("{") ? (Map<String, Object>) Json.parse(text) : null;
-        return new Resp(response.statusCode(), json, text, response.headers().allValues("Set-Cookie"));
+        return new Resp(response.statusCode(), json, text);
     }
 
-    private String signUp(String name) throws Exception {
-        Resp resp = call("POST", "/api/auth/register", map("name", name, "password", "koudai-mima-88"), null);
-        assertEquals(200, resp.status(), resp.text());
-        return resp.session();
+    record Resp(int status, Map<String, Object> json, String text) {
     }
 
-    /** 约 400KB 的一页文本——三次灌入即越过 1MB 配额。 */
-    private static String bigText() {
-        return "配额测试语料：成本口径决定结论。".repeat(30_000);
+    private Resp get(String path, String session) throws Exception {
+        return call("GET", path, null, session);
     }
 
-    private String addSource(String session, String cid, String sid) throws Exception {
-        Resp resp = call("POST", "/api/courses/" + cid + "/sources", map(
-                "source", map("id", sid, "name", sid + ".md", "type", "notes",
-                        "pages", List.of(map("label", "第 1 页", "text", bigText()))),
-                "cards", List.of(), "sourceOnly", true), session);
-        return resp.status() == 403 ? "403" : String.valueOf(resp.status());
+    private Resp post(String path, Object body, String session) throws Exception {
+        return call("POST", path, body, session);
     }
 
-    @Test
-    void sourcesBlockedOnceQuotaExceededButReadExportDeleteStayOpen() throws Exception {
-        String session = signUp("配额住户");
-        Resp course = call("POST", "/api/courses", map("name", "配额课", "cover", 1,
-                "exam", "2026-12-30", "goal", 80, "minutes", 30), session);
-        assertEquals(200, course.status(), course.text());
-        String cid = (String) course.json().get("id");
-
-        String blocked = null;
-        for (int k = 1; k <= 8 && blocked == null; k++) {
-            String out = addSource(session, cid, "s" + k);
-            if ("403".equals(out)) {
-                blocked = String.valueOf(k);
-            } else {
-                assertEquals("200", out, "第 " + k + " 次灌入应成功");
-            }
+    private static Map<String, Object> map(Object... kv) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (int i = 0; i < kv.length; i += 2) {
+            out.put((String) kv[i], kv[i + 1]);
         }
-        assertNotNull(blocked, "八次 400KB 灌入内必须触发 403");
-
-        Resp denied = call("POST", "/api/courses/" + cid + "/sources", map(
-                "source", map("id", "sx", "name", "sx.md", "type", "notes",
-                        "pages", List.of(map("label", "第 1 页", "text", "小"))),
-                "cards", List.of(), "sourceOnly", true), session);
-        assertEquals(403, denied.status());
-        assertTrue(String.valueOf(denied.json().get("error")).contains("存储空间已满"), denied.text());
-        assertFalse(denied.text().contains("/opt"), "文案不泄露路径");
-        assertFalse(denied.text().contains("quota"), "文案不说内部词");
-
-        // 读、导出、删除永远畅通
-        assertEquals(200, call("GET", "/api/workspace", null, session).status());
-        assertEquals(200, call("GET", "/api/backup", null, session).status());
-        assertEquals(200, call("DELETE", "/api/courses/" + cid, null, session).status());
+        return out;
     }
 
-    @Test
-    void backupImportAndMigrateAlsoRespectQuota() throws Exception {
-        String session = signUp("备份住户");
-        // 先把库灌过限
-        Resp course = call("POST", "/api/courses", map("name", "备份课", "cover", 1,
-                "exam", "2026-12-30", "goal", 80, "minutes", 30), session);
-        String cid = (String) course.json().get("id");
-        for (int k = 1; k <= 8; k++) {
-            if ("403".equals(addSource(session, cid, "b" + k))) {
-                break;
-            }
-        }
-        Resp importDenied = call("POST", "/api/backup/import", map("kind", "zhiyu-backup",
-                "version", 2, "data", map("name", "x", "courses", List.of())), session);
-        assertEquals(403, importDenied.status(), importDenied.text());
-        assertTrue(String.valueOf(importDenied.json().get("error")).contains("存储空间已满"));
+    // ---------------------------------------------------------------- 造超限账户
 
-        // migrate 的顺序纪律：已有课程先 409（与配额无关），空库才轮到配额检查——防御性双保险
-        Resp migrateOrder = call("POST", "/api/migrate", map("kind", "zhiyu-backup",
-                "version", 1, "data", map("name", "x")), session);
-        assertEquals(409, migrateOrder.status(), migrateOrder.text());
-    }
-
-    @Test
-    void quotaIsPerAccountNotGlobal() throws Exception {
-        String first = signUp("先住的人");
-        Resp course = call("POST", "/api/courses", map("name", "占满课", "cover", 1,
-                "exam", "2026-12-30", "goal", 80, "minutes", 30), first);
-        String cid = (String) course.json().get("id");
-        for (int k = 1; k <= 8; k++) {
-            if ("403".equals(addSource(first, cid, "q" + k))) {
-                break;
-            }
-        }
-        // 第二个人全新空库，写入照常——配额按账户隔离
-        String second = signUp("后住的人");
-        Resp course2 = call("POST", "/api/courses", map("name", "新课", "cover", 1,
-                "exam", "2026-12-30", "goal", 80, "minutes", 30), second);
-        assertEquals(200, course2.status(), course2.text());
-        assertEquals("200", addSource(second, (String) course2.json().get("id"), "fresh"));
-    }
-
-    @Test
-    void usedBytesSumsWalAndShmAndZeroForMissing() throws Exception {
-        String session = signUp("尺子住户");
-        String uid = accounts.uidByName("尺子住户");
+    /** 直接把租户库写到超过 1MB 配额（绕开控制器，模拟“历史写入把库养大”）。 */
+    private String overQuotaUser(String name) throws Exception {
+        String token = register(name);
+        String uid = accounts.uidForToken(token);
         assertNotNull(uid);
-        Resp course = call("POST", "/api/courses", map("name", "尺子课", "cover", 1,
-                "exam", "2026-12-30", "goal", 80, "minutes", 30), session);
-        // 中语料（约 240KB UTF-8）：确保建库但不撞 1MB 配额
-        Resp r1 = call("POST", "/api/courses/" + course.json().get("id") + "/sources", map(
-                "source", map("id", "r1", "name", "r1.md", "type", "notes",
-                        "pages", List.of(map("label", "第 1 页", "text", "小语料。".repeat(20_000)))),
-                "cards", List.of(), "sourceOnly", true), session);
-        assertEquals(200, r1.status(), r1.text());
-        long before = envs.usedBytes(uid);
-        assertTrue(before > 0, "建库后占用应大于 0");
-        // 小写入继续增长（400KB 巨块会撞 1MB 配额，那不是本用例要测的）
-        Resp tiny = call("POST", "/api/courses/" + course.json().get("id") + "/sources", map(
-                "source", map("id", "r2", "name", "r2.md", "type", "notes",
-                        "pages", List.of(map("label", "第 1 页", "text", "小语料。".repeat(2000)))),
-                "cards", List.of(), "sourceOnly", true), session);
-        assertEquals(200, tiny.status(), tiny.text());
-        long after = envs.usedBytes(uid);
-        assertTrue(after > before, "再写入后占用应增长（含 WAL）：" + before + " -> " + after);
-        assertEquals(0L, envs.usedBytes("no-such-uid-xyz"), "不存在的账户计 0");
+        Store store = envs.forUid(uid).store;
+        Map<String, Object> course = store.createCourse(map("name", "超限填充课", "cover", 1,
+                "exam", "2026-12-30", "goal", 80, "minutes", 30));
+        String cid = (String) course.get("id");
+        List<Map<String, Object>> pages = new ArrayList<>();
+        String big = "海".repeat(500_000); // 一页约 1.5MB UTF-8，稳超 1MB 配额
+        for (int i = 0; i < 2; i++) {
+            pages.add(map("label", "第" + i + "页", "text", big));
+        }
+        store.addSource(cid, map("source", map("id", "s-fill", "name", "大部头资料", "type", "notes",
+                "pages", pages), "sourceOnly", true, "cards", List.of()));
+        assertTrue(envs.usedBytes(uid) > 1024 * 1024,
+                "前提不成立：usedBytes 应已越过 1MB，实际 " + envs.usedBytes(uid));
+        return token;
+    }
+
+    // ---------------------------------------------------------------- 场景断言
+
+    @Test
+    void addSourceOverQuotaIsRejectedAndLibraryUnchanged() throws Exception {
+        String token = overQuotaUser("超限甲");
+        Resp resp = post("/api/courses/any/sources", map("source",
+                map("id", "s-new", "name", "新资料", "type", "notes",
+                        "pages", List.of(map("label", "p", "text", "短"))),
+                "sourceOnly", true, "cards", List.of()), token);
+        assertEquals(403, resp.status(), resp.text());
+        assertTrue(resp.text().contains("存储空间已满"), resp.text());
+        // 中文说明、不泄露内部路径/体积
+        assertFalse(resp.text().contains(".db3"), resp.text());
+        assertFalse(resp.text().contains(dataDir.toString()), resp.text());
+        assertFalse(resp.text().matches("(?s).*\\d+\\s*(MB|KB).*"), resp.text());
+        // 库内容不变：还是那门课、那份资料
+        Resp ws = get("/api/workspace", token);
+        assertEquals(200, ws.status());
+        assertTrue(ws.text().contains("超限填充课"));
+        assertTrue(ws.text().contains("大部头资料"));
+        assertFalse(ws.text().contains("新资料"));
+    }
+
+    @Test
+    void backupImportOverQuotaIsRejectedAndLibraryUnchanged() throws Exception {
+        String token = overQuotaUser("超限乙");
+        Resp resp = post("/api/backup/import", map("kind", "zhiyu-backup", "version", 2,
+                "data", map("name", "乙", "courses", List.of())), token);
+        assertEquals(403, resp.status(), resp.text());
+        assertTrue(resp.text().contains("存储空间已满"), resp.text());
+        // importBackup 成功会整体替换工作区：课程还在即证明未受理
+        Resp ws = get("/api/workspace", token);
+        assertEquals(200, ws.status());
+        assertTrue(ws.text().contains("超限填充课"), "超限导入后库内容必须不变");
+    }
+
+    @Test
+    void migrateOverQuotaIsRejectedBeforeBodyIsAccepted() throws Exception {
+        // 超限且已有课程：新顺序下 403 先于 409（“存储空间已满”更可行动），且不必传完请求体。
+        String token = overQuotaUser("超限丙");
+        Resp resp = post("/api/migrate", v1Payload("迁移载荷不该被受理"), token);
+        assertEquals(403, resp.status(), resp.text());
+        assertTrue(resp.text().contains("存储空间已满"), resp.text());
+    }
+
+    @Test
+    void generateStartIsGatedForOverQuotaAccounts() throws Exception {
+        // 生成管线在后台线程写库（无 Current 上下文），必须在启动时就拦；
+        // 测试环境没配模型——若不先 403，控制器会回 503，两种状态码即分辨了检查次序。
+        String token = overQuotaUser("超限丁");
+        Resp ws = get("/api/workspace", token);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> courses = (List<Map<String, Object>>) ws.json().get("courses");
+        String cid = (String) courses.get(0).get("id");
+        Resp resp = post("/api/courses/" + cid + "/generate", map(), token);
+        assertEquals(403, resp.status(), resp.text());
+        assertTrue(resp.text().contains("存储空间已满"), resp.text());
+    }
+
+    @Test
+    void readsExportAndDeleteStayOpenAndSlimmingReopensTheGates() throws Exception {
+        String token = overQuotaUser("超限戊");
+        // 读与导出永不拦
+        assertEquals(200, get("/api/workspace", token).status());
+        Resp backup = get("/api/backup", token);
+        assertEquals(200, backup.status(), backup.text());
+        assertTrue(backup.text().contains("大部头资料"));
+
+        // 删课（不拦）之后额度必须即时回落——逻辑口径的用意：瘦身真的能把写门重开，
+        // 而不是“删除成功但磁盘不缩、三扇门永久 403”的死循环。
+        Resp ws = get("/api/workspace", token);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> courses = (List<Map<String, Object>>) ws.json().get("courses");
+        String cid = (String) courses.get(0).get("id");
+        assertEquals(200, call("DELETE", "/api/courses/" + cid, null, token).status());
+
+        String uid = accounts.uidForToken(token);
+        assertTrue(envs.usedBytes(uid) < 1024 * 1024,
+                "删空之后逻辑占用应回落到配额内，实际 " + envs.usedBytes(uid));
+
+        // 重开验证：新课文 + 正常小资料写入恢复放行
+        assertEquals(200, post("/api/courses", map("name", "瘦身后新课", "cover", 1,
+                "exam", "2026-12-30", "goal", 80, "minutes", 30), token).status());
+        Resp ws2 = get("/api/workspace", token);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> again = (List<Map<String, Object>>) ws2.json().get("courses");
+        String fresh = (String) again.get(0).get("id");
+        Resp added = post("/api/courses/" + fresh + "/sources", map("source",
+                map("id", "s-ok", "name", "小资料", "type", "notes",
+                        "pages", List.of(map("label", "p1", "text", "一行正文"))),
+                "sourceOnly", true, "cards", List.of()), token);
+        assertEquals(200, added.status(), added.text());
+    }
+
+    @Test
+    void debateRoundsAreCappedInAccountModeOnlyUnderQuota() throws Exception {
+        String token = register("帽子手"); // 未超限：证明帽不是配额门的替身，是独立的字节帽
+        assertEquals(200, post("/api/threads", map("title", "字节帽线索"), token).status());
+        Resp ws = get("/api/workspace", token);
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> threads = (List<Map<String, Object>>) ws.json().get("threads");
+        String tid = (String) threads.get(0).get("id");
+
+        Resp bloated = post("/api/threads/" + tid + "/debates", map("rounds",
+                List.of(map("junk", "水".repeat(40_000))), "outcome", "胜"), token);
+        assertEquals(400, bloated.status(), bloated.text());
+        assertTrue(bloated.text().contains("答辩记录过长"), bloated.text());
+
+        Resp legit = post("/api/threads/" + tid + "/debates", map("rounds",
+                List.of(map("kind", "控", "ok", true, "hits", 1, "total", 2, "hint", false)),
+                "outcome", "险胜", "boosts", 1), token);
+        assertEquals(200, legit.status(), legit.text());
+    }
+
+    // ---------------------------------------------------------------- 直接装配的注册
+
+    private static final HttpClient RAW = HttpClient.newBuilder()
+            .followRedirects(HttpClient.Redirect.NEVER).build();
+
+    /** 与 AccountRoutesTest 同款：从 Set-Cookie 里取会话令牌。 */
+    private String register(String name) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/auth/register"))
+                .timeout(Duration.ofSeconds(30))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(PyJson.dumps(
+                        map("name", name, "password", PASSWORD)), StandardCharsets.UTF_8))
+                .build();
+        HttpResponse<byte[]> resp = RAW.send(req, HttpResponse.BodyHandlers.ofByteArray());
+        assertEquals(200, resp.statusCode(), new String(resp.body(), StandardCharsets.UTF_8));
+        for (String cookie : resp.headers().allValues("Set-Cookie")) {
+            String pair = cookie.split(";")[0].trim();
+            if (pair.startsWith("zhiyu_session=")) {
+                return pair.substring("zhiyu_session=".length());
+            }
+        }
+        fail("注册必须下发会话 Cookie");
+        return null;
+    }
+
+    private static Map<String, Object> v1Payload(String courseName) {
+        return map("version", 1, "name", "迁移者", "courses", List.of(
+                map("id", "c-mig", "name", courseName, "cover", 1, "exam", "2026-12-30",
+                        "goal", 80, "minutes", 30, "sources", List.of(), "points", List.of())));
     }
 }
