@@ -2880,6 +2880,39 @@ public class Store {
         return ids;
     }
 
+    /**
+     * 逻辑占用（字节）= (page_count − freelist_count) × page_size：真正承载数据的页，
+     * 不含删除后留在盘上等复用的空闲页。每用户存储配额（user-storage-quota）用它做主口径：
+     * SQLite 不开 auto_vacuum，删除不会让文件变小，物理口径下“删光数据也超限”等于把用户
+     * 永久锁在写门外，而逻辑口径在删除后立即回落。量不到（PRAGMA 异常）返回 -1，由调用方
+     * 回退到物理大小——配额宁可少拦，不可误拦。
+     */
+    public long logicalBytes() {
+        if (path.toString().equals(":memory:")) {
+            return -1;
+        }
+        lock.lock();
+        try (Connection conn = connect(); Statement st = conn.createStatement()) {
+            long pageSize = pragmaLong(st, "PRAGMA page_size");
+            long pages = pragmaLong(st, "PRAGMA page_count");
+            long free = pragmaLong(st, "PRAGMA freelist_count");
+            if (pageSize <= 0 || pages < 0 || free < 0) {
+                return -1;
+            }
+            return Math.max(0, pages - free) * pageSize;
+        } catch (SQLException e) {
+            return -1;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private static long pragmaLong(Statement st, String pragma) throws SQLException {
+        try (ResultSet rs = st.executeQuery(pragma)) {
+            return rs.next() ? rs.getLong(1) : -1;
+        }
+    }
+
     /** Fold the WAL back into the main db file so copying it is safe again. */
     public void checkpoint() {
         if (path.toString().equals(":memory:")) {
