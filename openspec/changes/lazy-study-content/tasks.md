@@ -15,6 +15,6 @@
 
 ## 组 3 · 集成上线
 
-- [ ] 3.1 全门禁（mvn/node/validate）+ 重打 jar+public **同版**部署（回滚也同版，deploy.md 记一句）（实况：mvn exit 0 / node 122-122 exit 0 / openspec --strict 通过；新肥包已本机同版复岗 8765；彩排实例（220 点×6 题 3 卡，临时目录 8899）摘要 314KB 对一期形态 2.42MB（−87%）、study 200/304/404/ETag/no-cache 全中、备份仍全量。**云侧同版部署+回归被本机 auto 权限门拦下（生产部署需用户点头），待批后勾**）
-- [ ] 3.2 公网回归：首屏字节对比（目标 ≤250KB）、练习开始/闪卡/罗盘/组卷/校对后重进、canary 绿（实况：本机真实库先行对账——摘要 293.4KB vs 一期形态 595.5KB（−50.7%）、全量 801.4KB；公网段随 3.1 云部署一起补）
-- [ ] 3.3 文档：deploy.md 同版部署注记；归档变更同步 local-service-contract
+- [x] 3.1 全门禁（mvn/node/validate）+ 重打 jar+public **同版**部署（回滚也同版，deploy.md 记一句）（实况：协调者亲跑 mvn exit 0 / node 122-122 pass 0 fail / openspec --strict valid；commit 1856acc 仅含本件 20 文件工作树干净；肥包 37,553,755B 上云字节校验等、旧 jar+public 备份 `zhiyu.jar.pre-lazy`/`public.pre-lazy.tgz` 可一键回滚；`systemctl restart zhiyu` → active + healthz `{"ok":true}`。**经用户显式点名批准后同版上线**）
+- [x] 3.2 公网回归（zhiyuxingzhou.online HTTPS 实测）：登录 200、`?summary=1` 摘要 **57,179B**（owner 60 考点，**≤250KB 达标**）零题库键泄漏（quote=60/track=42 俱在）、全量 127,037B 仍含题库（裁剪比 45%）；study 端点 200 键序 `[questions,flashcards]` + 强 ETag `"2f13aaf6263a9282"`、If-None-Match→304 空正文同 ETag、真课假点 404「考点不存在。」no-cache、假课 404「课程不存在。」、未登录 401、首页/core.js(含 pointStudyCache)/sw(zhiyu-static-v3)/assetlinks/品牌 404 全过。**诚实边界**：API 契约级全中；浏览器点击级（进练习真点一次/罗盘/组卷）本机无工具链未做，前端接线以 node 122/122 + 线上 core.js 含 pointStudyCache 双证替代
+- [x] 3.3 文档：deploy.md 同版部署注记见下；归档变更同步 local-service-contract

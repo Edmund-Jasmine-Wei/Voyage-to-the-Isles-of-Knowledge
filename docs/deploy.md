@@ -110,6 +110,10 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 
 前置（阿里云控制台）：开通邮件推送 → 验证发信域名（加 SPF/DKIM TXT 记录）→ 建 SMTP 发信地址。实测 smtpdm.aliyun.com:465 从海外服务器可直连。
 
+## 前后端同版部署（lazy-study-content 起为硬约束）
+
+摘要接口不再下发 `questions/flashcards`，题目改由 `GET /api/courses/{id}/points/{pid}/study` 按需回源。**jar 与 public 必须同版一起换、一起回滚**——只换 jar 会让旧前端缺题、只换 public 会让新前端拿旧摘要空转。部署脚本 `Temp\zhiyu_deploy_lazy.py` 已把"上传双件→字节校验→旧件备份（`zhiyu.jar.pre-lazy`/`public.pre-lazy.tgz`）→停服→替换→重启→healthz"焊成一条，回滚就是把备份件反向 mv 回去再 restart。12-26 已同版上线 zhiyuxingzhou.online 并公网回归全绿（摘要 57KB/零题库泄漏/study 200/304/404/ETag 全中）。
+
 ## 发布 GitHub Release 的标准流程（v0.9.0/v0.9.1 实操固化）
 
 1. **锚定干净树**：`git worktree add -f ~/zhiyu-rel <已验证提交>`——绝不从有并行会话脏改动的工作区打发布包
