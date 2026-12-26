@@ -82,6 +82,15 @@ code{font-family:ui-monospace,Consolas,monospace;font-size:.92em;background:#e6e
 .author b{font-family:var(--serif);color:var(--warm);font-size:17px;letter-spacing:1px}
 .author p{font-size:14.6px;color:#5a4632;margin-top:6px}
 
+/* 更新日志 */
+.ship{background:var(--paper);padding:clamp(40px,6vw,64px) 0}
+.ship h2{margin-bottom:26px}
+.log{list-style:none;display:grid;gap:0;max-width:760px}
+.log li{display:flex;gap:18px;padding:13px 0;border-bottom:1px dashed var(--line);align-items:baseline}
+.log li:last-child{border-bottom:0}
+.log b{flex:0 0 92px;font:650 13px/1.6 var(--serif);color:var(--warm);letter-spacing:.5px}
+.log span{font-size:14.6px;color:var(--text);line-height:1.7}
+
 /* 问答 */
 .faq{padding:clamp(40px,6vw,66px) 0 clamp(56px,8vw,84px)}
 .faq details{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-top:12px;overflow:hidden}
