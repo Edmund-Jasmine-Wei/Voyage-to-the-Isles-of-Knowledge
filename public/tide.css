@@ -217,3 +217,42 @@ body:has(#tidemap) #app{margin-left:0;padding:0;max-width:none;width:100%}
  /* 描边光晕随字号同比收，否则小字会被晕糊（选择器需带 #tidemap 才压得住后段的 text 规则） */
  #tidemap .td-chart .td-annot{stroke-width:2.8px}
 }
+/* ===== 浮出水面时刻（tide-surfacing）：镜像沉没带构图，金色向上 ===== */
+/* 右列容器：播报在上、浮出榜紧贴其下（平铺进 .td-duo 会被海图行高压到图表下面） */
+.td-castcol{display:flex;flex-direction:column;gap:clamp(14px,2vw,20px);min-width:0;align-self:start;position:sticky;top:16px}
+.td-surface{position:relative;border:1px solid #d7b47855;border-radius:16px;
+ background:linear-gradient(#132238,#0e1b2e);box-shadow:0 20px 50px #050d1888,inset 0 1px 0 #efd19912;
+ padding:clamp(14px,1.8vw,22px)}
+.td-surface::before{content:"";position:absolute;left:clamp(14px,1.8vw,22px);right:clamp(14px,1.8vw,22px);top:0;height:2px;pointer-events:none;
+ background:linear-gradient(90deg,transparent,#d7b47877,transparent)} /* 浮出水位：一条会发光的浪脊线 */
+.td-surf-kick{font:600 11px/1 Consolas,monospace;letter-spacing:.24em;color:#b0956a;margin:0 0 10px}
+.td-surface h3{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;
+ font:700 clamp(17px,1.6vw,21px)/1.5 Georgia,"Songti SC",serif;color:var(--ivory,#efd199);text-shadow:0 0 22px #efd19926}
+.td-surf-sub{font:400 12px/1.6 "Segoe UI","PingFang SC",sans-serif;color:#8fa5c0;letter-spacing:0;text-shadow:none}
+.td-surf-list{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:9px}
+.td-surf-row{position:relative}
+.td-surf-go{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;text-align:left;min-height:44px;
+ border:1px solid #22354d;border-radius:12px;background:#0f1c2e;padding:10px 12px 10px 34px;transition:border-color .18s,background .18s}
+.td-surf-go:hover{border-color:#d7b47888;background:#14243a}
+.td-surf-go b{max-width:100%;font:600 16px/1.4 Georgia,"Songti SC",serif;color:#f2f6fc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.td-surf-meta{font-size:12px;color:#8fa5c0}
+.td-surf-meta em{font-style:normal;font-weight:700;color:#e6c9a0}
+/* 上浮气泡：行首一颗金点从行底浮向水面；reduced-motion 下由下方规则整颗撤走 */
+.td-surf-bub{position:absolute;left:13px;bottom:8px;width:7px;height:7px;border-radius:50%;opacity:0;pointer-events:none;
+ background:radial-gradient(circle at 35% 30%,#f7e3b4,#d7b478);box-shadow:0 0 8px #efd19966;
+ animation:td-surf-up 3.8s ease-in infinite}
+.td-surf-row:nth-child(2n) .td-surf-bub{animation-delay:1.3s}
+.td-surf-row:nth-child(3n) .td-surf-bub{animation-delay:2.4s}
+@keyframes td-surf-up{0%{transform:translateY(10px) scale(.7);opacity:0}18%{opacity:.9}100%{transform:translateY(-34px) scale(1.05);opacity:0}}
+.td-surf-more{font-size:12px;color:#8ba1bd;margin-top:9px}
+.td-surf-empty{margin-top:12px;padding:13px 14px;border:1px dashed #33445a;border-radius:12px;text-align:center;
+ font:italic 13.5px/1.7 Georgia,"Songti SC",serif;color:#9fb4cd}
+.td-surf-note{font-size:11.5px;line-height:1.75;color:#7e93ad;border-top:1px dashed #33445a;margin:14px 0 0;padding-top:10px}
+.td-surf-note b{color:#b0956a}
+@media (max-width:900px){
+ /* 单列：播报+庆祝整列提到海图前（庆祝在播报之后、海图之前） */
+ .td-castcol{order:-1;position:static}
+}
+@media (prefers-reduced-motion:reduce){
+ .td-surf-bub{display:none}
+}

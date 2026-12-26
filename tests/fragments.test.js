@@ -377,6 +377,48 @@ test('记忆潮汐：艾宾浩斯保持率、60% 沉没线、大号播报与捞�
   assert.ok(!/NaN/.test(html), '无 NaN 渲染');
 });
 
+test('潮汐浮出水面：今昨窗口口径、滞后线、到期互斥、截断与空态', () => {
+  const run = fragmentsApp();
+  run(fs.readFileSync(require.resolve('../public/tide.js'), 'utf8'));
+  const d = n => run(`dateKey(${-n})`);
+  const today = run('dateKey()');
+  run(`state=${JSON.stringify({ name: '同学', courses: [{ id: 'c1', name: '课', points: [
+    { id: 's1', title: '今天捞回', track: { day: d(0), correct: 2, miss: 0, tries: 2, next: '2099-01-01' } },
+    { id: 's2', title: '昨天捞回', track: { day: d(1), correct: 4, miss: 0, tries: 4, next: '2099-01-01' } },
+    { id: 's3', title: '昨天但没到线', track: { day: d(1), correct: 2, miss: 0, tries: 2, next: '2099-01-01' } },
+    { id: 's4', title: '三天前的强者', track: { day: d(3), correct: 5, miss: 0, tries: 5, next: '2099-01-01' } },
+    { id: 's5', title: '到期未清', track: { day: d(1), correct: 5, miss: 0, tries: 5, next: today } },
+    { id: 's6', title: '没答对过', track: { day: d(0), correct: 0, miss: 1, tries: 1, next: '2099-01-01' } },
+  ] }], fragments: [], threads: [] })};`);
+  const data = JSON.parse(run(`JSON.stringify(tideSignals(state.courses,'${today}'))`));
+  assert.deepEqual(data.surfaced.map(r => r.p.id), ['s1', 's2'], 'R≥0.8+答对+今昨窗口才入榜，按保持率降序');
+  assert.ok(Math.abs(data.surfaced[0].R - 1) < 1e-9, '今天练的 R=1');
+  assert.ok(data.surfaced[1].R > 0.9 && data.surfaced[1].R < 1, '昨天 S=16 → R≈94%');
+  assert.ok(!data.surfaced.some(r => r.p.id === 's3'), 'R≈0.78 未达 0.8 浮出线（与 0.6 沉没线间的滞后带）不入榜');
+  assert.ok(!data.surfaced.some(r => r.p.id === 's4'), '3 天前的高记忆不入榜——庆祝窗口只有今昨两天');
+  assert.ok(!data.surfaced.some(r => r.p.id === 's5'), '到期项不庆祝，留在沉没带待捞');
+  assert.ok(!data.surfaced.some(r => r.p.id === 's6'), 'correct=0（只练没答对）不入榜');
+  const sunkIds = new Set(data.sunken.map(r => r.p.id));
+  assert.ok(sunkIds.has('s5') && data.surfaced.every(r => !sunkIds.has(r.p.id)), '浮出榜与沉没带互斥');
+  run('pop=(t,h)=>{globalThis.__pop=[t,h]};render=()=>{};notify=()=>{};');
+  const html = run('tideView()');
+  assert.match(html, /SURFACED · 浮出水面时刻/, '浮出面板标题');
+  assert.match(html, /已稳在安全线上 1 天/, '昨天捞回：已稳 1 天');
+  assert.match(html, /今天刚练过，已稳在安全线上/, '今天捞回不写"0 天"');
+  assert.match(html, /与沉没带同源/, '口径：同一衰减模型');
+  assert.match(html, /估算，不是测量 · 不打分不预测/, '文案红线');
+  assert.match(html, /data-do="jump-point"[^>]*data-p="s2"/, '点击条目回考点详情');
+  assert.ok(!/NaN/.test(html), '无 NaN 渲染');
+  // 上限截断：8 个符合 → 只画 6 条，余量显式说明
+  run(`state.courses[0].points=Array.from({length:8},(_,i)=>({id:'q'+i,title:'捞'+i,track:{day:dateKey(0),correct:4,miss:0,tries:4,next:'2099-01-01'}}));`);
+  const h8 = run('tideView()');
+  assert.equal((h8.match(/data-do="jump-point"/g) || []).length, 6, '面板最多渲染 6 条');
+  assert.match(h8, /…还有 2 个/, '截断显式说明，不静默');
+  // 空态
+  run(`state.courses[0].points=[{id:'z1',title:'沉底的',track:{day:'${d(14)}',correct:0,miss:0,tries:1,next:'2099-01-01'}}];`);
+  assert.match(run('tideView()'), /还没有考点浮上来——先去把沉着的捞一把/, '空态文案');
+});
+
 /* —— AI 增强二期（ai-debate-boost）：默认关、静默回退、借模型计数 —— */
 function boostApp(replySrc) {
   const run = fragmentsApp();

@@ -5,7 +5,9 @@
    沉没线 = 保持率 60%；到期（next ≤ 今天）一律沉。模型估算，不是测量，不预测分数。
    呈现：衰减曲线画成浪——横轴天数、纵轴保持率；60% 安全线是会动的浪脊；
    考点骑在自己的衰减位置上，线下的字被水吞（越深越糊），线上的灯还亮。
-   右侧大号播报面板负责"今晚先捞谁"，图里小字只是注记（可关）。 */
+   右侧大号播报面板负责"今晚先捞谁"，图里小字只是注记（可关）。
+   播报下方是"浮出水面"榜（tide-surfacing）：近两天亲手答对、保持率估算回到 80% 浮出线
+   以上且未到期的考点在此庆祝——同一 ebb() 输出、同一公式，与沉没带互斥，零新写。 */
 let tideAnnotate = true;
 const TIDE_SAFE = 0.6;
 function dayNum(key) { const [y, m, d] = String(key || '').split('-').map(Number); return y * 372 + m * 31 + d; }
@@ -35,11 +37,18 @@ function tideSignals(courses, today) {
       const sig = (due ? '到期' : e.R < TIDE_SAFE ? '遗忘中' : '记得') +
         ` · 保持 ${Math.round(e.R * 100)}% · ${e.t} 天未练` + ((Number(tr.miss) || 0) ? ` · 答错 ×${tr.miss}` : '');
       rows.push({ p, c, due, miss: Number(tr.miss) || 0, stale: e.t, depth, sig, R: e.R, t: e.t, S: e.S,
+        correct: Number(tr.correct) || 0,
         scheduled: tr.next === today, last: e.lastDay, next: tr.next || '' });
     }
   }
   const sunken = rows.filter(r => r.depth >= 1).sort((a, b) => a.R - b.R || (b.due ? 1 : 0) - (a.due ? 1 : 0));
-  return { tracked, sunken, afloat: rows.filter(r => r.depth < 1).sort((a, b) => b.R - a.R), all: rows };
+  /* 浮出带：近两天亲手答对、R≥0.8（高于 60% 沉没线，留滞后带防榜单振荡）、且未到期。
+     到期项留在沉没带待捞，练完排期推进后自然浮出——两榜互斥，同一考点不既催又恭喜。
+     日期用字符串精确匹配今/昨，防未来脏日期借 t=max(0,…) 混入。 */
+  const yest = addDaysKey(today, -1);
+  const surfaced = rows.filter(r => r.R >= 0.8 && r.correct >= 1 && !r.due && (r.last === today || r.last === yest))
+    .sort((a, b) => b.R - a.R || a.t - b.t);
+  return { tracked, sunken, afloat: rows.filter(r => r.depth < 1).sort((a, b) => b.R - a.R), surfaced, all: rows };
 }
 function tideBroadcast(data, today) {
   const n = data.sunken.length;
@@ -58,6 +67,24 @@ function tideBroadcast(data, today) {
    <p class="td-cast-model">模型：R = e<sup>−t/S</sup>（艾宾浩斯）。t=距上次练习天数；S=记忆强度：答对一次翻倍（封顶30天）、答错一次减半（封底0.5天）。<b>估算，不是测量；不预测分数。</b></p>
   </aside>`;
 }
+/* 浮出水面榜：镜像沉没带构图，金色向上。数据全部来自 tideSignals 的派生行，零新写。 */
+function tideSurfacing(data, today) {
+  const list = data.surfaced || [];
+  const top = list.slice(0, 6);
+  return `<section class="td-surface" aria-label="浮出水面时刻">
+   <p class="td-surf-kick">SURFACED · 浮出水面时刻</p>
+   <h3>浮出水面<span class="td-surf-sub">近两天亲手答对、保持率估算回到 80% 浮出线以上${list.length ? ` · 共 ${list.length} 个` : ''}</span></h3>
+   ${top.length ? `<ul class="td-surf-list">${top.map(r => `<li class="td-surf-row">
+     <span class="td-surf-bub" aria-hidden="true"></span>
+     <button type="button" class="td-surf-go" data-do="jump-point" data-c="${h(r.c.id)}" data-p="${h(r.p.id)}">
+      <b>${h(r.p.title)}</b>
+      <span class="td-surf-meta">${h(r.c.name)} · ${r.last === today ? '今天刚练过，已稳在安全线上' : `已稳在安全线上 ${r.t} 天`} · 保持率 <em>${Math.round(r.R * 100)}%</em></span>
+     </button></li>`).join('')}</ul>
+    ${list.length > top.length ? `<p class="td-surf-more">…还有 ${list.length - top.length} 个</p>` : ''}`
+    : '<p class="td-surf-empty">还没有考点浮上来——先去把沉着的捞一把。</p>'}
+   <p class="td-surf-note">口径：按同一衰减模型 R = e<sup>−t/S</sup> 估算，与沉没带同源；只认今昨两天的练习。<b>估算，不是测量 · 不打分不预测。</b></p>
+  </section>`;
+}
 function tideView() {
   const today = dateKey();
   const data = tideSignals(state.courses, today);
@@ -65,7 +92,7 @@ function tideView() {
     ? `<div class="td-empty"><p class="td-calm">海面平静——还没有复习记录。</p>
        <p class="dim">潮汐要等你练过才有浪：每条练习记录都会变成一颗骑在遗忘曲线上的考点。先去练一组。</p>
        ${btn('home', '去资料里练一组', 'flash')}</div>`
-    : `<div class="td-duo">${tideChart(data, today)}${tideBroadcast(data, today)}</div>${tidePlan(data.sunken.slice(0, 3), today)}`;
+    : `<div class="td-duo">${tideChart(data, today)}<div class="td-castcol">${tideBroadcast(data, today)}${tideSurfacing(data, today)}</div></div>${tidePlan(data.sunken.slice(0, 3), today)}`;
   return `<div class="td-page" id="tidemap">
    <header class="td-bar">
     <a class="td-back" href="#plan">${ico('left', 15)}返回青灯</a>
