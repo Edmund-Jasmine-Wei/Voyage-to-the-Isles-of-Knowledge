@@ -2,8 +2,8 @@
 
 ## 组 1 · 后端
 
-- [ ] 1.1 Store：threads.ensureColumn case_no；启动迁移回填（created 升序）；createThread 取 max+1；threadDict 输出 caseNo；存量旧库升级路径测试
-- [ ] 1.2 Store.cleanRounds：round text 截断 180 字符（叠加既有 32KB 帽内）；Java 测试（案号递增/不复用/回填、text 截断、旧记录无 text 读出不变）
+- [x] 1.1 Store：threads.ensureColumn case_no；启动迁移回填（created 升序）；createThread 取 max+1；threadDict 输出 caseNo；存量旧库升级路径测试
+- [x] 1.2 Store.cleanRounds：round text 截断 180 字符（叠加既有 32KB 帽内）；Java 测试（案号递增/不复用/回填、text 截断、旧记录无 text 读出不变）
 
 ## 组 2 · 前端（debate.js/debate.css/fragments.js）
 

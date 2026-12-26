@@ -161,6 +161,8 @@ public class Store {
             ensureColumn(conn, "fragments", "self_ok", "ALTER TABLE fragments ADD COLUMN self_ok INTEGER NOT NULL DEFAULT 0");
             ensureColumn(conn, "fragments", "self_next", "ALTER TABLE fragments ADD COLUMN self_next INTEGER NOT NULL DEFAULT 0");
             ensureColumn(conn, "debates", "boosts", "ALTER TABLE debates ADD COLUMN boosts INTEGER NOT NULL DEFAULT 0");
+            ensureColumn(conn, "threads", "case_no", "ALTER TABLE threads ADD COLUMN case_no INTEGER NOT NULL DEFAULT 0");
+            backfillCaseNos(conn);
         } catch (SQLException | IOException e) {
             throw new Problem("数据库初始化失败。", 500);
         } finally {
@@ -555,6 +557,7 @@ public class Store {
             }
         }
         thread.put("open", questions);
+        thread.put("caseNo", (int) Math.max(0, number(rs, "case_no", 0)));
         thread.put("created", rs.getLong("created"));
         thread.put("updated", rs.getLong("updated"));
         List<Object> fragmentIds = new ArrayList<>();
@@ -615,7 +618,12 @@ public class Store {
             return rounds;
         }
         for (Object raw : Check.array(value, 8, 0, "答辩记录最多 8 个回合。")) {
-            rounds.add(Check.record(raw));
+            Map<String, Object> round = new LinkedHashMap<>(Check.record(raw));
+            Object text = round.get("text");
+            if (text instanceof String str && str.length() > 180) {
+                round.put("text", str.substring(0, 180));
+            }
+            rounds.add(round);
         }
         return rounds;
     }
@@ -803,9 +811,49 @@ public class Store {
         return out;
     }
 
+    /** 案号回填：存量 case_no<=0 的行按 created 升序接在现有最大号之后（只跑一次，幂等）。 */
+    private static void backfillCaseNos(Connection conn) {
+        try (Statement st = conn.createStatement()) {
+            long next = 0;
+            try (ResultSet rs = st.executeQuery("SELECT MAX(case_no) FROM threads")) {
+                if (rs.next()) {
+                    next = Math.max(0, rs.getLong(1));
+                }
+            }
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT id FROM threads WHERE case_no<=0 ORDER BY created, rowid")) {
+                java.util.List<String> ids = new java.util.ArrayList<>();
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        ids.add(rs.getString(1));
+                    }
+                }
+                if (!ids.isEmpty()) {
+                    try (PreparedStatement up = conn.prepareStatement("UPDATE threads SET case_no=? WHERE id=?")) {
+                        for (String id : ids) {
+                            up.setLong(1, ++next);
+                            up.setString(2, id);
+                            up.executeUpdate();
+                        }
+                    }
+                }
+            }
+        } catch (SQLException legacy) {
+            // 旧库异常不阻塞启动：案号回退层兜底
+        }
+    }
+
+    private static long nextCaseNo(Connection conn) throws SQLException {
+        try (Statement st = conn.createStatement(); ResultSet rs = st.executeQuery("SELECT MAX(case_no) FROM threads")) {
+            return rs.next() ? Math.max(0, rs.getLong(1)) + 1 : 1;
+        }
+    }
+
     private static void insertThread(Connection conn, Map<String, Object> t, long position) throws SQLException {
         try (PreparedStatement ps = conn.prepareStatement(
-                "INSERT INTO threads(id,title,note,claim,open_json,created,updated,position) VALUES(?,?,?,?,?,?,?,?)")) {
+                "INSERT INTO threads(id,title,note,claim,open_json,created,updated,position,case_no) VALUES(?,?,?,?,?,?,?,?,?)")) {
+            Object imported = t.get("caseNo");
+            long caseNo = imported instanceof Number n && n.longValue() > 0 ? n.longValue() : nextCaseNo(conn);
             Object claim = t.get("claim");
             ps.setString(1, (String) t.get("id"));
             ps.setString(2, (String) t.get("title"));
@@ -815,6 +863,7 @@ public class Store {
             ps.setLong(6, ((Number) t.get("created")).longValue());
             ps.setLong(7, ((Number) t.get("updated")).longValue());
             ps.setLong(8, position);
+            ps.setLong(9, caseNo);
             ps.executeUpdate();
         }
         int i = 0;
