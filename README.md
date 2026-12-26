@@ -107,6 +107,8 @@ scripts/                 对拍夹具再生脚本（仅维护者、需要 python
 openspec/                规格与变更档案（spec-driven）
 docs/java-parity-map.md  Python→Java 测试映射与已保留偏差
 docs/user-guide.md  给新用户的五分钟上手指南（可直接发给同学）
+docs/app-plan.md  App 化路线（TWA 优先，含成本诚实账）
+docs/privacy.md  隐私政策（App 与商店上架用）
 docs/practice-rooms-review.md  练习三室与主线的数据闭环评估
 docs/deploy.md  上云部署手册（云档案/注册模式/备份/邮件找回）
 ```
