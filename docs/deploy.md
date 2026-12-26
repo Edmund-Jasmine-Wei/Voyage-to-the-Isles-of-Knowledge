@@ -121,7 +121,7 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 3. APK：`~/zhiyu-twa` 里 sed 抬 versionCode/versionName → gradle assembleRelease（JAVA_HOME=C:\jdk-21）→ 产物即签名 release 包
 4. 建 Release：`curl` GitHub API，token 用 `printf ... | git credential fill` 现取现用（**绝不 cat/打印**，auto 模式分类器也拦）；`target_commitish` 填 **40 位 SHA** 而非分支名，tag 就锚在测过的提交上
 5. 上传资产：uploads.github.com，35MB 包必带 `--retry 3 --retry-all-errors` + 失败循环
-6. 文案指向 **releases/latest**（site/index.html 已改成永不过期写法），别把版本号焊死在下载链接里
+6. 文案指向 **releases/latest**（site/index.html 已改成永不过期写法），别把版本号焊死在下载链接里；**例外**：站点"安卓 App"卡片与 FAQ 用的是 v0.9.1 版 APK 直链 + `site/assets/apk-qr.png` 二维码——换版后要同步改这两处直链，并用 `segno.make(url).save(..., scale=6, border=2, dark='#0e1c26', light='#f2ede2')` 重生成二维码
 7. 收尾：`git worktree remove`；API 复查 `releases/tags/vX.Y.Z` 的资产名与字节数
 
 ## 凭据卫生
