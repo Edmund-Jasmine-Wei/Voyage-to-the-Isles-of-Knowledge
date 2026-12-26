@@ -59,20 +59,17 @@ function header(){
   ${navLink('plan')}${navLink('wrong')}${navLink('tide')}</nav>
  <nav aria-labelledby="nav-game"><div class="nav-title" id="nav-game">游戏</div>
   ${navLink('game')}</nav>
- <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${volatile?'临时模式':bootError?'服务异常':accountMode?'我的账户':'本机工作区'}</small></span>${ico('gear')}</button>${accountMode?'<button type="button" class="profile-logout" id="codes-btn" title="备用码与口令找回" aria-label="备用码与口令找回">备用码</button><button type="button" class="profile-logout" id="logout-btn" title="退出登录" aria-label="退出登录">退出登录</button>':''}</div></div>
+ <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${volatile?'临时模式':bootError?'服务异常':accountMode?'我的账户':'本机工作区'}</small></span>${ico('gear')}</button>${accountMode?'<button type="button" class="profile-logout" id="logout-btn" title="退出登录" aria-label="退出登录">退出登录</button>':''}</div></div>
  <div class="mobile-top"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行舟</a>${iconBtn('search-all','search','搜索全部资料')}${iconBtn('menu','menu','更多功能')}</div>
  ${slot?'':tools}`;
  $('#foot').innerHTML=`<nav aria-label="主导航">${navLink('home')}${navLink('course')}${iconBtn('import','plus','上传资料','', 'mobile-add')}${navLink('sea')}${navLink('shelf')}</nav>`;
  // 退出登录按钮只在账户模式出现（app.js 不在本变更改动范围，故直接绑 onclick，不走 data-do 分发）。
  const lb=$('#logout-btn');if(lb)lb.onclick=()=>authLogout();
- const cb=$('#codes-btn');if(cb)cb.onclick=()=>{if(typeof authOpenCodes==='function')authOpenCodes()};
- const cbm=$('#codes-btn-modal');if(cbm)cbm.onclick=()=>{closeModal();if(typeof authOpenCodes==='function')authOpenCodes()};
 }
 function mobileMenu(){
  const dark=document.documentElement.dataset.theme==='dark';
- pop('学习与设置',`<nav class="aux-nav">${navLink('threads')}${navLink('plan')}${navLink('wrong')}${navLink('game')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}${accountMode?'<button type="button" class="btn white" id="m-codes">备用码</button><button type="button" class="btn white" id="m-logout">退出登录</button>':''}</nav>`,'compact');
+ pop('学习与设置',`<nav class="aux-nav">${navLink('threads')}${navLink('plan')}${navLink('wrong')}${navLink('game')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}${accountMode?'<button type="button" class="btn white" id="m-logout">退出登录</button>':''}</nav>`,'compact');
  const ml=$('#m-logout');if(ml)ml.onclick=()=>authLogout();
- const mcs=$('#m-codes');if(mcs)mcs.onclick=()=>{closeModal();if(typeof authOpenCodes==='function')authOpenCodes()};
 }
 async function searchAll(){
  pop('搜索课程、资料、考点、碎片与线索',`<label class="search">${ico('search')}<input id="omni-query" type="search" autofocus placeholder="输入课程、文件、原文、碎片或线索关键词"></label><div id="results" aria-label="搜索结果"></div>`);
