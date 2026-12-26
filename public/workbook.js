@@ -150,6 +150,22 @@ const symbols=[
   $('.wb-stem')?.focus({preventScroll:true});
   revealEntry();
   if(root().getBoundingClientRect().top<0)window.scrollTo(0,0);
+  upgrade(x);
+ }
+ // 摘要形态不带题库（lazy-study-content）：激活哪张工单就按需补哪张的题库。
+ // 只在未作答、题面确实变了的时候换题并重排台面——不打断正在写的答案，也不无谓地抢焦点。
+ async function upgrade(row){
+  if(!row||typeof ensurePointStudy!=='function')return;
+  const before=front(row);
+  try{await ensurePointStudy(row.c.id,row.p.id)}catch(e){return}
+  if(item!==row||row.result||row.busy)return;
+  const s=row.s;
+  if(s&&(s.selected||s.picked&&s.picked.size))return;
+  const fresh=prepare(row.p);
+  if(!fresh||front({...row,s:fresh})===before)return;
+  row.s=fresh;
+  renderDesk();
+  $('.wb-stem')?.focus({preventScroll:true});
  }
  function revealEntry(){
   const entry=$('.wb-entry[aria-current=true]'),list=$('#wb-list');
@@ -245,7 +261,7 @@ const symbols=[
   }
   if(item.busy)return;
   switch(wb){
-   case 'card':return launchStudy(item.c,'flash',item.p,[item.p]);
+   case 'card':return withStudyLoad(target,()=>launchStudy(item.c,'flash',item.p,[item.p]));
    case 'pick':return pickOption(+i);
    case 'flip':item.s.flipped=true;renderDesk();$('#wb [data-wb=knew]').focus({preventScroll:true});return;
    case 'submit':case 'skip':case 'knew':case 'forgot':return judge(wb);
@@ -288,6 +304,7 @@ const symbols=[
    item.s.selected=e.target.value;$('#wb [data-wb=submit]').disabled=!ready(item.s);
   };
   renderDesk();revealEntry();
+  if(item)upgrade(item);
  }
  if(typeof document!=='undefined')document.addEventListener('keydown',shortcut);
  return {view,mount};

@@ -32,6 +32,15 @@ function pickForPoint(p,mode){
  const q=qs.find(x=>['single','judge'].includes(x.type))||qs.find(x=>formatOf(x)==='fill')||qs.find(x=>x.type==='multi')||qs[0];
  return q?prepItem(p,q):null;
 }
+// 摘要形态下考点只剩派生题面（question/answer/blank/key/choices），真题库要先按需回填再用。
+// ensurePointStudy 不在本文件的作用域里（quiz 测试只挂 practice.js），用 typeof 守卫；
+// 内存里已有题库（全量形态/已回灌）则瞬时跳过，不发请求。
+const hasStudy=p=>typeof pointHasStudy==='function'?pointHasStudy(p):(Array.isArray(p?.questions)||Array.isArray(p?.flashcards));
+async function loadStudy(c,pt){
+ if(typeof ensurePointStudy!=='function'||hasStudy(pt))return false;
+ await ensurePointStudy(c.id,pt.id);
+ return true;
+}
 function beginQuiz(c,mode,items,qtype,continuation){
  if(!items.length)return notify(mode==='blank'?'还没有可挖空的题目。可以先试试综合练习。':'当前没有可练的题目。');
  practice={c,mode,items,qtype,i:0,deadline:Date.now()+items.length*60000,results:[],end:false,
@@ -40,33 +49,46 @@ function beginQuiz(c,mode,items,qtype,continuation){
   compass:!!(continuation?.compass&&continuation?.returnTo&&['mix','wrong'].includes(mode))};
  navigate('study/'+c.id);
 }
-function launchStudy(c,mode,p,subset){
+async function launchStudy(c,mode,p,subset){
  // Return to the exact same learning path, even after one or more retry rounds.
  const continuation=practice?.end&&practice.c===c&&practice.returnTo&&!subset&&!p?practice:null;
  const path=subset||continuation?.scope;
  const pool=path?[...path]:(mode==='today'?todayPlan(c).points:mode==='single'?[p]:mode==='wrong'?ranking(c).filter(missed):ranking(c));
- if(!pool.length){notify('当前没有可练的考点。');return}
+ if(!pool.length){notify('当前没有可练的考点。');return false}
  if(mode==='mock'&&!path)pool.sort(()=>Math.random()-.5);
- const items=[];
+ const items=[];let failed=0;
  for(const pt of pool){
+  // 逐点按需装载（组卷满 10 题就停手，绝不为凑一组成员课全扫）；失败的考点用派生题面兜底，
+  // 中文说明挂出来——不假装题库完整，也不因个别装载失败卡死整组。
+  try{await loadStudy(c,pt)}catch{failed++}
   const previous=mode==='wrong'||(mode==='single'&&missed(pt))?pt.track?.mode:null;
   const target=mode==='flash'||mode==='blank'?mode:previous==='flash'||previous==='blank'?previous:'mix';
   const item=pickForPoint(pt,target)||(target!==mode&&pickForPoint(pt,'mix'));
   if(item)items.push(item);
   if(!path&&mode!=='today'&&items.length===10)break;
  }
- beginQuiz(c,mode,items,null,continuation);
+ if(failed)notify(`${failed} 个考点的题目装载失败，本组已用现有内容兜底。`,6000);
+ beginQuiz(c,mode,items,null,continuation); // 空组时它自己中文提示并原地停留
+ return items.length>0;
 }
-function launchTypeStudy(c,qtype){
- const items=[];
- for(const p of c.points){
-  if(qtype==='flash'){const card=cardOf(p);if(card)items.push(prepItem(p,null,card,'flash'));continue}
-  for(const q of questionsOf(p)){
-   if(qtype==='short'?openTypes(q):q.type===qtype)items.push(prepItem(p,q));
+async function launchTypeStudy(c,qtype){
+ const items=[];let failed=0;
+ if(qtype==='flash'){
+  // 闪卡取的就是第一张：派生字段（question/answer）与它同内容，摘要形态无需回源。
+  for(const p of c.points){const card=cardOf(p);if(card)items.push(prepItem(p,null,card,'flash'))}
+ }else{
+  for(const p of c.points){
+   try{await loadStudy(c,p)}catch{failed++} // 装载失败也用派生题面兜底（与旧离线行为对齐）
+   for(const q of questionsOf(p)){
+    if(qtype==='short'?openTypes(q):q.type===qtype)items.push(prepItem(p,q));
+   }
+   if(items.length>=10)break; // 够一组成即止：按需逐点，不做全课扫描
   }
  }
- if(!items.length){notify('这门课还没有该题型的题目。');return}
+ if(failed)notify(`${failed} 个考点的题目装载失败，可用题以现有内容兜底。`,6000);
+ if(!items.length){notify('这门课还没有该题型的题目。');return false}
  beginQuiz(c,'type',items.sort(()=>Math.random()-.5).slice(0,10),qtype);
+ return true;
 }
 function questionWord(s){return s.format==='flash'?s.card.front:s.q.stem}
 function answerList(q){return Array.isArray(q.answer)?q.answer:[q.answer]}

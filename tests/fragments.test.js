@@ -964,3 +964,134 @@ test('接线：找回样式与 core 的 mail 标志都到位，口令不落 DOM 
   assert.match(workspace, /id="codes-btn"/);
   assert.match(workspace, /typeof authOpenCodes==='function'/, '取不到 auth.js 时静默跳过');
 });
+
+/* —— 学习内容按需取（lazy-study-content 组 2）：pointStudyCache 并发去重、回灌、失败不缓存、
+      drop 后重取、volatile 直读，以及消费点（launchStudy→beginQuiz）接线与装载反馈。 —— */
+function studyApp() {
+  const run = fragmentsApp();
+  run(fs.readFileSync(require.resolve('../public/practice.js'), 'utf8'));
+  // 摘要形态：考点不带 questions/flashcards（quote、派生字段仍在）。p1 有派生题面可兜底，p2 什么都没有。
+  run(`state=${JSON.stringify({
+    version: 2, name: '同学', initialized: true,
+    courses: [{
+      id: 'c1', name: '经济学', cover: 0, goal: 80, minutes: 30, updated: 1, history: [], sources: [],
+      points: [
+        { id: 'p1', title: '机会成本', quote: '机会成本指放弃的最大代价。', blank: '机会成本：____', key: '放弃的最大代价', choices: [] },
+        { id: 'p2', title: '沉没成本', quote: '沉没成本不可回收。' },
+      ],
+    }],
+    fragments: [], threads: [],
+  })};`);
+  run(`globalThis.calls=[];globalThis.__study={questions:[{id:'q1',type:'single',stem:'真实题干（  ）',options:['甲','乙'],answer:'甲',keyPoints:[],explanation:''}],flashcards:[{id:'f1',front:'正面',back:'背面'}]};
+    request=async(method,url)=>{calls.push([method,url]);
+      if(url==='/api/courses/c1/points/p1/study')return __study;
+      throw Error('考点不存在。');};
+    navigate=r=>{globalThis.__nav=r};render=()=>{};notify=m=>{globalThis.__notes=(globalThis.__notes||[]).concat(m)};`);
+  return run;
+}
+
+test('ensurePointStudy：并发去重、把真题库回灌进 state 考点、已回灌不再请求', async () => {
+  const run = studyApp();
+  await run('Promise.all([ensurePointStudy("c1","p1"),ensurePointStudy("c1","p1")])');
+  assert.equal(run('calls.length'), 1, '同一键并发只发一次 study 请求');
+  assert.equal(run('calls[0][1]'), '/api/courses/c1/points/p1/study', '端点形状与契约逐字一致');
+  assert.equal(run('state.courses[0].points[0].questions[0].stem'), '真实题干（  ）', '回灌到 state 里那个考点');
+  assert.equal(run('state.courses[0].points[0].flashcards[0].back'), '背面');
+  assert.equal(run('pointHasStudy(state.courses[0].points[0])'), true);
+  await run('ensurePointStudy("c1","p1")');
+  assert.equal(run('calls.length'), 1, '内存已有题库：瞬时直读，不再回源');
+});
+
+test('ensurePointStudy：失败不留缓存，下次调用自然重试', async () => {
+  const run = studyApp();
+  const err = await run('ensurePointStudy("c1","p2").then(()=>null,e=>e.message)');
+  assert.equal(err, '考点不存在。', '中文 404 原样抛出');
+  assert.equal(run('state.courses[0].points[1].questions'), undefined, '失败不写考点对象');
+  assert.equal(run('pointStudyCache.has("c1:p2")'), false, '失败的 Promise 绝不留在缓存里');
+  run(`request=async(method,url)=>{calls.push([method,url]);
+    if(url==='/api/courses/c1/points/p2/study')return {questions:[{id:'q9',type:'judge',stem:'判断',options:['对','错'],answer:'对'}],flashcards:[]};
+    throw Error('考点不存在。');};`);
+  await run('ensurePointStudy("c1","p2")');
+  assert.equal(run('calls.filter(c=>c[1].endsWith("/study")).length'), 2, '重试真的再发了一次');
+  assert.equal(run('state.courses[0].points[1].questions[0].stem'), '判断');
+});
+
+test('dropPointStudy：回灌后重取；考点前缀与整课、整表清理', async () => {
+  const run = studyApp();
+  await run('ensurePointStudy("c1","p1")');
+  assert.equal(run('pointStudyCache.has("c1:p1")'), true);
+  run('dropPointStudy("c1","p1")');
+  assert.equal(run('pointStudyCache.has("c1:p1")'), false, '校对 PATCH 后旧缓存作废');
+  // 模拟刷新首屏：同 id 考点回到摘要形态（内存里没了题库），缓存已清 → 必须重新回源
+  run(`state.courses[0].points[0]={id:'p1',title:'机会成本',quote:'机会成本指放弃的最大代价。',blank:'机会成本：____',key:'放弃的最大代价',choices:[]};`);
+  await run('ensurePointStudy("c1","p1")');
+  assert.equal(run('calls.filter(c=>c[1].endsWith("/study")).length'), 2, 'drop 后重新取');
+  assert.equal(run('state.courses[0].points[0].questions[0].stem'), '真实题干（  ）');
+  await run('ensurePointStudy("c1","p1")'); // 再灌一次缓存（p2 键此刻在吗？p2 未取，不放）
+  run('pointStudyCache.set("c1:px",Promise.resolve());pointStudyCache.set("c2:py",Promise.resolve());');
+  run('dropPointStudy("c1")');
+  assert.equal(run('pointStudyCache.has("c1:p1")'), false);
+  assert.equal(run('pointStudyCache.has("c1:px")'), false, '前缀清按 courseId:');
+  assert.equal(run('pointStudyCache.has("c2:py")'), true, '别课不受牵连');
+  run('dropPointStudy()');
+  assert.equal(run('pointStudyCache.size'), 0, '无参=整表清（恢复备份用）');
+});
+
+test('ensurePointStudy：volatile 临时模式直读内存，不发请求也不缓存', async () => {
+  const run = studyApp();
+  run('volatile=true;');
+  await run('ensurePointStudy("c1","p1")');
+  assert.equal(run('calls.length'), 0, '临时模式零请求');
+  assert.equal(run('pointStudyCache.size'), 0, '临时模式不建缓存');
+  assert.equal(run('state.courses[0].points[0].questions'), undefined, '内存没有就是没有，不装样子');
+});
+
+test('消费点接线：launchStudy 先装载题库再 beginQuiz 组卷（回灌题面进练习）', async () => {
+  const run = studyApp();
+  await run('launchStudy(state.courses[0],"mix",null,[state.courses[0].points[0]])');
+  assert.equal(run('calls[0][1]'), '/api/courses/c1/points/p1/study', '组卷前先回源');
+  assert.equal(run('practice.items.length'), 1);
+  assert.equal(run('practice.items[0].q.stem'), '真实题干（  ）', '用的是题库里的真题，不是派生兜底');
+  assert.equal(run('__nav'), 'study/c1', '装载成功才进练习页');
+});
+
+test('装载失败：中文提示并原地停留，不进练习页、不弹空题面', async () => {
+  const run = studyApp();
+  await run('launchStudy(state.courses[0],"mix",null,[state.courses[0].points[1]])');
+  const notes = run('globalThis.__notes||[]');
+  assert.ok(notes.some(m => /装载失败/.test(m)), '中文说明装载失败数');
+  assert.ok(notes.some(m => /当前没有可练的题目/.test(m)), '空组仍由 beginQuiz 给原地提示');
+  assert.ok(run('!practice'), '没开组：留在原界面');
+  assert.equal(run('globalThis.__nav||null'), null, '不跳练习路由');
+});
+
+test('withStudyLoad：装载期禁用按钮挂“正在准备题目…”，结束后复原', async () => {
+  const run = fragmentsApp();
+  run('globalThis.el={disabled:false,textContent:"",innerHTML:"开始复习",isConnected:true};');
+  await run('withStudyLoad(el,()=>{globalThis.__mid=[el.disabled,el.textContent];return Promise.resolve(1)})');
+  assert.equal(run('JSON.stringify(__mid)'), JSON.stringify([true, '正在准备题目…']), '作业执行时按钮是禁用+中文装载文案');
+  assert.equal(run('el.disabled'), false);
+  assert.equal(run('el.innerHTML'), '开始复习', '复原原按钮内容');
+  run('globalThis.el2={disabled:false,textContent:"",innerHTML:"x",isConnected:false};');
+  await run('withStudyLoad(el2,()=>{el2.textContent="正在准备题目…";return 1})');
+  assert.equal(run('el2.disabled'), true, '按钮已随页面销毁就不动它');
+});
+
+test('接线：study 缓存件与消费点前置各就各位', () => {
+  const root = path.join(__dirname, '..', 'public');
+  const core = fs.readFileSync(path.join(root, 'core.js'), 'utf8');
+  const practice = fs.readFileSync(path.join(root, 'practice.js'), 'utf8');
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  const sea = fs.readFileSync(path.join(root, 'sea.js'), 'utf8');
+  const imports = fs.readFileSync(path.join(root, 'imports.js'), 'utf8');
+  assert.match(core, /const pointStudyCache=new Map\(\);/);
+  assert.match(core, /job\.catch\(\(\)=>pointStudyCache\.delete\(key\)\);/, '失败不留缓存');
+  assert.match(core, /if\(volatile\)return Promise\.resolve\(p\);/, '临时模式直读内存');
+  assert.match(practice, /async function launchStudy\(/);
+  assert.match(practice, /async function launchTypeStudy\(/);
+  assert.match(practice, /await loadStudy\(c,pt\)/, '组卷循环逐点装载');
+  assert.match(app, /case 'study':return withStudyLoad\(el,\(\)=>launchStudy\(c,d\.mode,p\)\);/);
+  assert.match(app, /case 'edit-point':return p&&withStudyLoad\(/, '校对入口先装载');
+  assert.match(sea, /async function studyPath\(\)[\s\S]{0,200}await launchStudy\(c,'mix',null,pts\)/);
+  assert.match(imports, /apiSend\('PATCH','\/api\/points\/'\+p\.id[\s\S]{0,80}dropPointStudy\(c\.id,p\.id\)/, 'PATCH 成功后弃缓存');
+});

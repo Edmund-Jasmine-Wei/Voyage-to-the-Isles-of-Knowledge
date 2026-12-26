@@ -380,6 +380,7 @@ function importDialog(asText=false,c){
      const payload=cards.length?{source,cards}:{source,cards,sourceOnly:true};
      const result=await api(`/api/courses/${destination}/sources`,payload);
      dropSourceText(destination,source.id); // 重试沿用同一 id：让可能的重写覆盖旧缓存
+     dropPointStudy(destination); // 同理：重试重建的考点可能沿用旧 id，整课前缀清掉陈旧题库缓存
      row.saved=true;
      row.added=result.added;
     }catch(err){row.error=err.message}
@@ -511,6 +512,7 @@ function editPoint(c,p){
   save.textContent='正在保存…';
   try{
    const updated=await apiSend('PATCH','/api/points/'+p.id,{...data,choices:options});
+   dropPointStudy(c.id,p.id); // 题库被重写而考点 id 不变：旧缓存作废，下次按需回源（与 dropSourceText 同理）
    Object.assign(p,updated);
    if(form.isConnected){closeModal();render(false);notify('已更新考点和练习。')}
   }catch(err){alert.textContent=err.message;alert.focus()}

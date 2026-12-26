@@ -175,10 +175,12 @@ function reflectText(p,edge,x){
  if(edge.kind==='keyword')return `${a}与${b}用到了相同的词，在两处的含义有什么区别？`;
  return `用自己的话说说，${a}和${b}分别解决了什么问题？`;
 }
-function studyPath(){
+async function studyPath(){
  const {c,pts,p}=seaVisit;
- launchStudy(c,'mix',null,pts);
- if(practice){practice.returnTo='sea/'+c.id+'/'+p.id;practice.compass=true}
+ // launchStudy 现在先逐点装载题库再成组；罗盘皮肤要在确认开组后才贴上去，
+ // 否则会误贴到上一轮的旧 practice 对象。
+ const started=await launchStudy(c,'mix',null,pts);
+ if(started&&practice){practice.returnTo='sea/'+c.id+'/'+p.id;practice.compass=true}
 }
 // A compact, source-grounded outline. Use a sentence from the point itself,
 // and label the actual evidence on each link instead of inferring causality.

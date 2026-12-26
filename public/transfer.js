@@ -48,6 +48,7 @@
   async function applyImport(json, message) {
     try {
       const ws = await api('/api/backup/import', json);
+      dropPointStudy(); // 恢复/导入整表替换：同 id 考点的内容可能不同，全量作废题库缓存
       state = ws;
       ui.scope='all'; ui.panel='points'; ui.wrongCourse='all';
       if (typeof timer !== 'undefined') clearInterval(timer);

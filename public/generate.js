@@ -43,6 +43,7 @@ function startGenPolling(c){
    if(job.status!=='pending'&&job.status!=='running'){
     stopGenPoll();
     if(job.status==='done'&&before!==job.status){
+     dropPointStudy(c.id); // 生成会重写题库且考点 id 可能沿用：先弃缓存再取新摘要
      await refresh();
      if(route[1]===c.id){render(false);notify('AI 生成完成，已保存新的知识点、题目和闪卡。',4500)}
     }
@@ -74,7 +75,7 @@ async function startGeneration(c){
   genJob=await api(`/api/courses/${c.id}/generate`,{});
   renderGenPanel(c);
   if(genJob.status==='pending'||genJob.status==='running')startGenPolling(c);
-  else if(genJob.status==='done'){await refresh();render(false)}
+  else if(genJob.status==='done'){dropPointStudy(c.id);await refresh();render(false)}
  }catch(e){notify(e.message,6000)}
 }
 async function cancelGeneration(c){
@@ -90,6 +91,7 @@ async function rollbackGeneration(c){
  confirmBox('回退 AI 内容','将用上一版 AI 生成的知识点、题目和闪卡替换当前 AI 内容（本地整理内容不受影响）。确定回退吗？',async()=>{
   try{
    await apiSend('POST',`/api/courses/${c.id}/generation/rollback`,{});
+   dropPointStudy(c.id); // 回退换掉同 id 考点的题目内容：旧缓存必须作废
    await refresh();render(false);notify('已回退到上一版 AI 内容。');
   }catch(e){notify(e.message,5000)}
  },'确认回退',true);

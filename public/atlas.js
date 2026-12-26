@@ -127,14 +127,14 @@ function atlasMount(){
    q('#reader .row.active')?.focus({preventScroll:true});
    return;
   }
-  if(d.mode){launchStudy(course,d.mode);return;}
+  if(d.mode){withStudyLoad(el,()=>launchStudy(course,d.mode));return;}
   if(d.a==='full'){navigate('course/'+encodeURIComponent(course.id));return;}
   if(d.a==='thread'){navigate('darkroom');return;}
   if(d.a==='search'){AE.openSearch(kt,course,i=>{select(i,false,true);q('#reader .row.active')?.focus({preventScroll:true});});return;}
   if(d.a==='library'){AE.openLibrary(kt,course);return;}
   if(d.a==='fragments'){AE.openFragments(kt,{courseId:course.id,actions:true});return;}
   if(d.a==='read'){if(sourceOf(course,currentPoint()))showSource(course,currentPoint());return;}
-  if(d.a==='quiz'){launchStudy(course,'single',currentPoint());return;}
+  if(d.a==='quiz'){withStudyLoad(el,()=>launchStudy(course,'single',currentPoint()));return;}
   if(d.a==='save'){
    const pt=currentPoint();if(!pt)return;
    if(AE.hasPoint(course,pt)){AE.openFragments(kt,{courseId:course.id,actions:true});return;}

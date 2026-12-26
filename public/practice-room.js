@@ -413,7 +413,7 @@ function setupMix(ctx){
   if(name==='submit')submitNow();
   else if(name==='skip')skipNow();
   else if(name==='next')nextNow();
-  else if(name==='again')launchStudy(a.c,'mix');
+  else if(name==='again')withStudyLoad(act,()=>launchStudy(a.c,'mix'));
  });
  sheet.addEventListener('input',e=>{
   if(e.target.id!=='fillInput')return;
@@ -667,7 +667,8 @@ function setupMock(ctx){
  });
  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
  result.addEventListener('click',e=>{
-  if(e.target.closest('[data-mock-again]'))launchStudy(a.c,'mock');
+  const again=e.target.closest('[data-mock-again]');
+  if(again)withStudyLoad(again,()=>launchStudy(a.c,'mock'));
  });
  bindHome(ctx,beforeHome);
 
@@ -944,7 +945,7 @@ function setupWrong(ctx){
  doneView.addEventListener('click',e=>{
   const act=e.target.closest('[data-act]');
   if(act&&act.dataset.act==='again'){
-   launchStudy(a.c,'wrong',null,items.map(s=>s.p));
+   withStudyLoad(act,()=>launchStudy(a.c,'wrong',null,items.map(s=>s.p)));
   }
  });
  bindHome(ctx);

@@ -97,6 +97,9 @@ function sourceList(c){
   return `<div class="task"><span class="round">${ico('file')}</span><div class="flex"><b>${h(s.name)}</b><p class="dim">${types[s.type]}　${s.pages.length} 个片段${n?`　已拾取 ${n} 条碎片`:''}</p></div>${btn('file-points','看考点','','white small',`data-s="${h(s.id)}"`)}${btn('read','查看原文','','soft small',`data-s="${s.id}"`)}</div>`;
  }).join('')||empty('folder','还没有资料','可导入文件或粘贴课堂笔记。',btn('add','添加资料','plus'))
 }
+function pointActions(c,p){
+ return `<div class="actions"><a class="btn sea-btn small" href="#sea/${h(c.id)}/${h(p.id)}">${ico("compass",16)}在行海中串联</a>${btn('edit-point','校对','edit','white small',`data-p="${p.id}"`)}${btn('ai','提问','ai','white small',`data-p="${p.id}"`)}${btn('study','练习','flash','soft small',`data-mode="single" data-p="${p.id}"`)}</div>`;
+}
 function pointDetail(c,p){
  const examples=p.examples||[], misconceptions=p.misconceptions||[], questions=p.questions||[], cards=p.flashcards||[];
  const names=Object.fromEntries(c.points.map(x=>[x.id,x.title]));
@@ -138,9 +141,25 @@ function pointList(c,q='',chapter=''){
  <div class="flex"><strong>${h(p.title)}</strong><div class="dim">${h(p.section)}　${h(p.reason)}</div></div>
  ${p.origin==='ai'?'<span class="chip">AI 生成</span>':allLocal?'':'<span class="chip gray">本地整理</span>'}
  ${p.priority===3?'<span class="chip warm">重点</span>':''}<span class="chip ${missed(p)?'red':p.track?.ok?'':'gray'}">${missed(p)?'待重练':p.track?.ok?'已掌握':'未练习'}</span>${ico('down',17)}</summary>
- <div class="detail-body">${pointDetail(c,p)}
- <div class="actions"><a class="btn sea-btn small" href="#sea/${h(c.id)}/${h(p.id)}">${ico("compass",16)}在行海中串联</a>${btn('edit-point','校对','edit','white small',`data-p="${p.id}"`)}${btn('ai','提问','ai','white small',`data-p="${p.id}"`)}${btn('study','练习','flash','soft small',`data-mode="single" data-p="${p.id}"`)}</div></div></details>`).join('')+more||empty('search','没有符合条件的考点','请更换筛选条件或搜索词。')
+ <div class="detail-body">${pointDetail(c,p)}${pointActions(c,p)}</div></details>`).join('')+more||empty('search','没有符合条件的考点','请更换筛选条件或搜索词。')
 }
+// 摘要形态不带题目/闪卡：考点详情折叠首次展开时按需回灌，随后只重渲染详情体。
+// 折叠本身不被阻塞（引文、例子、误区都在手）；装载失败中文提示、原地留旧内容，下次展开可重试。
+if(typeof document!=='undefined')document.addEventListener('toggle',e=>{
+ const d=e.target;
+ if(!d||d.tagName!=='DETAILS'||!d.open||!String(d.id).startsWith('point-')||d.dataset.studyLoad)return;
+ if(typeof ensurePointStudy!=='function'||typeof pointHasStudy!=='function'||typeof current!=='function')return;
+ const c=current();if(!c)return;
+ const p=c.points.find(x=>x.id===d.id.slice(6));if(!p||pointHasStudy(p))return;
+ d.dataset.studyLoad='1';
+ ensurePointStudy(c.id,p.id).then(()=>{
+  const body=d.querySelector('.detail-body');
+  if(body&&d.isConnected)body.innerHTML=pointDetail(c,p)+pointActions(c,p);
+ }).catch(err=>{
+  d.dataset.studyLoad='';
+  notify((err&&err.message)||'题目加载失败，请稍后重试。',5000);
+ });
+},true);
 function pointsMore(){
  const host=$('#points');if(!host)return;
  const before=pointPageLimit;

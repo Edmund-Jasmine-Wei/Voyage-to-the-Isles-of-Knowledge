@@ -131,6 +131,45 @@ function ensureSourceText(courseId,sourceId){
  }
  return job.then(pages=>{if(s.pages!==pages)s.pages=pages;return s.pages});
 }
+// 学习内容按需取：摘要形态的考点不带 questions/flashcards（派生字段 question/answer/blank/key/choices 仍在），
+// 按 (courseId:pointId) 取一次、内存缓存 Promise——与 sourceTextCache 同构：并发共享、失败不留缓存、
+// resolve 时把 questions/flashcards 回灌到 state 里那个考点对象（!== 才赋值，避免重复挂引用）。
+// volatile（无服务/临时模式）直读内存，不发请求也不缓存。
+// 失效依据：校对 PATCH 重写题库后由写入方 dropPointStudy（review 端点只写进度、不动题库，无需清）；
+// 删课按课程前缀清，导入恢复整表清；AI 生成完成/回退题目内容会换、考点 id 可能沿用，也要清。
+const pointStudyCache=new Map();
+const pointHasStudy=p=>!!p&&(Array.isArray(p.questions)||Array.isArray(p.flashcards));
+function dropPointStudy(courseId,pointId){
+ const prefix=courseId==null?'':pointId==null?courseId+':':courseId+':'+pointId;
+ for(const key of [...pointStudyCache.keys()])if(key.startsWith(prefix))pointStudyCache.delete(key);
+}
+function ensurePointStudy(courseId,pointId){
+ const c=getCourse(courseId),p=c?.points.find(x=>x.id===pointId);
+ if(!p)return Promise.resolve(null);
+ if(volatile)return Promise.resolve(p);
+ if(pointHasStudy(p))return Promise.resolve(p);
+ const key=courseId+':'+pointId;
+ let job=pointStudyCache.get(key);
+ if(!job){
+  job=apiGet(`/api/courses/${courseId}/points/${pointId}/study`)
+   .then(r=>({questions:(r&&r.questions)||[],flashcards:(r&&r.flashcards)||[]}));
+  job.catch(()=>pointStudyCache.delete(key));
+  pointStudyCache.set(key,job);
+ }
+ return job.then(study=>{
+  if(p.questions!==study.questions)p.questions=study.questions;
+  if(p.flashcards!==study.flashcards)p.flashcards=study.flashcards;
+  return p;
+ });
+}
+// 装载反馈壳（与 showSource 同纪律）：准备题目期间禁用按钮并挂中文进度文案，按钮已随页面
+// 销毁就不动它；作业本身负责失败时的中文 notify 与原地停留（不弹半道题面）。
+function withStudyLoad(el,job,text='正在准备题目…'){
+ if(!el)return Promise.resolve().then(job);
+ const label=el.innerHTML;
+ el.disabled=true;el.textContent=text;
+ return Promise.resolve().then(job).finally(()=>{if(el.isConnected){el.disabled=false;el.innerHTML=label}});
+}
 // 跨课全扫（棱镜/搜索/航线卡）入口：并行（限 4）补齐全部缺文本的资料，onProgress(已完成,总数)。
 async function ensureAllText(onProgress){
  const queue=[];

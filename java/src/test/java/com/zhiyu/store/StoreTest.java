@@ -44,6 +44,11 @@ class StoreTest {
         return ((Number) value).longValue();
     }
 
+    /** 按 id 取课程投影——新课 prepend 在最前，按下标取会随建课次序漂移。 */
+    private static Map<String, Object> courseOf(List<Map<String, Object>> courses, String id) {
+        return courses.stream().filter(c -> id.equals(c.get("id"))).findFirst().orElseThrow();
+    }
+
     private static long countRows(Store store, String table) throws Exception {
         try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + store.getPath());
              Statement st = conn.createStatement();
@@ -417,7 +422,8 @@ class StoreTest {
 
     /** 摘要相对全量允许缺失的字段（裁剪集合）与允许新增的字段，二者之外必须逐字段一致。 */
     private static final java.util.Set<String> SUMMARY_DROPS = java.util.Set.of(
-            "courses[].sources[].pages[].text", "courses[].points[].body", "courses[].points[].explanation");
+            "courses[].sources[].pages[].text", "courses[].points[].body", "courses[].points[].explanation",
+            "courses[].points[].questions", "courses[].points[].flashcards");
     private static final java.util.Set<String> SUMMARY_ADDS = java.util.Set.of("courses[].sources[].pageCount");
 
     /**
@@ -450,6 +456,36 @@ class StoreTest {
         }
     }
 
+    /** 一课六点、每点六题三卡的题海 fixture：贴近真实库里"题目闪卡占摘要大头"的画像。 */
+    private static List<Map<String, Object>> heavyStudyPoints() {
+        StringBuilder longText = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            longText.append("边际效用递减规律指出，连续增加一单位投入所带来的增量满足会逐渐下降");
+        }
+        String body = longText.toString();
+        List<Map<String, Object>> points = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            List<Object> questions = new ArrayList<>();
+            for (int j = 0; j < 6; j++) {
+                questions.add(m("type", "single", "stem", "题干" + i + "第" + j + "问：" + body,
+                        "options", list("选项甲" + i + j, "选项乙" + i + j, "选项丙" + i + j, "选项丁" + i + j),
+                        "answer", "选项甲" + i + j, "keyPoints", list("要点甲", "要点乙"),
+                        "explanation", "解析：" + body.substring(0, Math.min(body.length(), 120)),
+                        "difficulty", 2, "sourceId", "s1", "page", 0, "quote", body));
+            }
+            List<Object> flashcards = new ArrayList<>();
+            for (int j = 0; j < 3; j++) {
+                flashcards.add(m("front", "卡片正面" + i + "-" + j, "back", "卡片背面：" + body,
+                        "sourceId", "s1", "page", 0, "quote", body));
+            }
+            points.add(m("key", "heavy-" + i, "section", "第二章", "title", "重点概念" + i,
+                    "body", body, "explanation", "讲解" + i, "examples", list("例子"), "misconceptions", list(),
+                    "importance", 4, "priority", 3, "reason", "高频考点", "sourceId", "s1", "page", 0,
+                    "quote", body, "prerequisites", list(), "questions", questions, "flashcards", flashcards));
+        }
+        return points;
+    }
+
     @Test
     @SuppressWarnings("unchecked")
     void summaryWorkspaceIsFieldByFieldProjectionOfFull() throws Exception {
@@ -458,6 +494,9 @@ class StoreTest {
         Map<String, Object> fragment = s.addFragment(m("courseId", "c1", "sourceId", "s1", "page", 0,
                 "quote", "机会成本是被放弃的最佳替代方案的价值。", "note", "对比线索", "tags", list("重点")));
         s.createThread(m("title", "成本对比", "fragmentIds", list(fragment.get("id"))));
+        // 题海课：保证"题目+闪卡占摘要大头"的体积断言考的是真结构，而不是靠小样本侥幸
+        s.createCourse(m("id", "c-heavy", "name", "题海课"));
+        s.replaceAiPoints("c-heavy", heavyStudyPoints(), "m1");
 
         Map<String, Object> full = s.workspace();
         Map<String, Object> brief = s.workspaceSummary();
@@ -465,11 +504,12 @@ class StoreTest {
         assertSummaryIsProjection(full, brief, "");
 
         // 裁剪确实生效（防止哪天两边都留全文却仍"对账通过"）
+        // 新课排在最前（position=MIN-1），一律按 id 取，别按下标赌顺序
         List<Map<String, Object>> courses = (List<Map<String, Object>>) full.get("courses");
         List<Map<String, Object>> briefCourses = (List<Map<String, Object>>) brief.get("courses");
-        Map<String, Object> fullSource = (Map<String, Object>) ((List<Object>) courses.get(0)
+        Map<String, Object> fullSource = (Map<String, Object>) ((List<Object>) courseOf(courses, "c1")
                 .get("sources")).get(0);
-        Map<String, Object> briefSource = (Map<String, Object>) ((List<Object>) briefCourses.get(0)
+        Map<String, Object> briefSource = (Map<String, Object>) ((List<Object>) courseOf(briefCourses, "c1")
                 .get("sources")).get(0);
         Map<String, Object> fullPage = (Map<String, Object>) ((List<Object>) fullSource.get("pages")).get(0);
         Map<String, Object> briefPage = (Map<String, Object>) ((List<Object>) briefSource.get("pages")).get(0);
@@ -477,17 +517,25 @@ class StoreTest {
         assertEquals(List.of("label"), new ArrayList<>(briefPage.keySet()));
         assertEquals(fullPage.get("label"), briefPage.get("label"));
         assertEquals(1, num(briefSource.get("pageCount")));
-        Map<String, Object> fullPoint = (Map<String, Object>) ((List<Object>) courses.get(0)
+        Map<String, Object> fullPoint = (Map<String, Object>) ((List<Object>) courseOf(courses, "c1")
                 .get("points")).get(0);
-        Map<String, Object> briefPoint = (Map<String, Object>) ((List<Object>) briefCourses.get(0)
+        Map<String, Object> briefPoint = (Map<String, Object>) ((List<Object>) courseOf(briefCourses, "c1")
                 .get("points")).get(0);
         assertTrue(fullPoint.containsKey("body") && fullPoint.containsKey("explanation"));
         assertFalse(briefPoint.containsKey("body"));
         assertFalse(briefPoint.containsKey("explanation"));
-        // 摘要里练习进度与题卡仍在（首屏要显示风险与卡片）
+        // 全量形态题目闪卡照常在场（对账基准本身没被误伤）
+        assertFalse(((List<Object>) fullPoint.get("questions")).isEmpty());
+        assertFalse(((List<Object>) fullPoint.get("flashcards")).isEmpty());
+        // lazy-study-content：摘要不再整包下发题目与闪卡，改为 /points/{pid}/study 按需取
+        assertFalse(briefPoint.containsKey("questions"));
+        assertFalse(briefPoint.containsKey("flashcards"));
+        // 但练习进度、引用与题面推导字段必须原样保留（首屏要显示风险、遮词与题面）
         assertEquals(fullPoint.get("track"), briefPoint.get("track"));
-        assertEquals(fullPoint.get("questions"), briefPoint.get("questions"));
-        assertEquals(fullPoint.get("flashcards"), briefPoint.get("flashcards"));
+        assertEquals(fullPoint.get("quote"), briefPoint.get("quote"));
+        for (String keep : new String[]{"question", "answer", "blank", "key", "choices"}) {
+            assertEquals(fullPoint.get(keep), briefPoint.get(keep), "摘要应保留推导字段：" + keep);
+        }
         // 顶层字段与碎片、线索保持全量
         assertEquals(full.get("version"), brief.get("version"));
         assertEquals(full.get("name"), brief.get("name"));
@@ -498,6 +546,26 @@ class StoreTest {
         assertEquals(full, s.workspace());
         assertEquals(Json.dumps(brief), Json.dumps(s.workspaceSummary()));
         assertTrue(Json.dumps(brief).length() < Json.dumps(full).length());
+
+        // 体积收紧（lazy-study-content 1.1）：把每个考点的题目与闪卡按原键序塞回去，
+        // 即还原出拆分前（一期）摘要；study 前的摘要必须小于它的一半——考的是
+        // "题目闪卡占摘要大头"这一结构事实，题海 fixture 不足一半时该测试立刻示红。
+        Map<String, Object> phaseOne = (Map<String, Object>) Json.parse(Json.dumps(brief));
+        List<Map<String, Object>> poCourses = (List<Map<String, Object>>) phaseOne.get("courses");
+        for (int i = 0; i < ((List<Object>) full.get("courses")).size(); i++) {
+            List<Object> fPoints = (List<Object>) ((Map<String, Object>)
+                    ((List<Object>) full.get("courses")).get(i)).get("points");
+            List<Object> poPoints = (List<Object>) poCourses.get(i).get("points");
+            for (int j = 0; j < fPoints.size(); j++) {
+                Map<String, Object> fp = (Map<String, Object>) fPoints.get(j);
+                ((Map<String, Object>) poPoints.get(j)).put("questions", fp.get("questions"));
+                ((Map<String, Object>) poPoints.get(j)).put("flashcards", fp.get("flashcards"));
+            }
+        }
+        int briefBytes = Json.dumps(brief).length();
+        int phaseOneBytes = Json.dumps(phaseOne).length();
+        assertTrue(briefBytes * 2 < phaseOneBytes,
+                "题目闪卡应占摘要一半以上：" + phaseOneBytes + " -> " + briefBytes);
     }
 
     @Test
@@ -516,6 +584,51 @@ class StoreTest {
         Problem missingCourse = assertThrows(Problem.class, () -> s.sourcePagesJson("nope", "s1"));
         assertEquals(404, missingCourse.status);
         assertEquals("课程不存在。", missingCourse.getMessage());
+    }
+
+    // --------------------------------------------- 考点学习内容按需取（1.2）
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void pointStudyJsonMatchesFullShapeAndGuardsMembership() throws Exception {
+        Store s = makeStore();
+        s.migrateV1(v1Workspace());
+        s.createCourse(m("id", "c-heavy", "name", "题海课"));
+        s.replaceAiPoints("c-heavy", heavyStudyPoints(), "m1");
+        s.createCourse(m("id", "c-empty", "name", "空题课"));
+        s.replaceAiPoints("c-empty", List.of(basePoint()), "m1");
+        List<Map<String, Object>> courses = (List<Map<String, Object>>) s.workspace().get("courses");
+
+        // 题海考点：study 形状与 workspace() 全量形态逐字段、逐字节一致（两侧同一投影代码）
+        Map<String, Object> heavy = (Map<String, Object>)
+                ((List<Object>) courseOf(courses, "c-heavy").get("points")).get(0);
+        String heavyId = (String) heavy.get("id");
+        Map<String, Object> study = s.pointStudyJson("c-heavy", heavyId);
+        assertEquals(List.of("questions", "flashcards"), new ArrayList<>(study.keySet()));
+        assertEquals(heavy.get("questions"), study.get("questions"));
+        assertEquals(heavy.get("flashcards"), study.get("flashcards"));
+        assertEquals(6, ((List<Object>) study.get("questions")).size());
+        assertEquals(3, ((List<Object>) study.get("flashcards")).size());
+        assertEquals(Json.dumps(heavy.get("questions")), Json.dumps(study.get("questions")));
+        assertEquals(Json.dumps(heavy.get("flashcards")), Json.dumps(study.get("flashcards")));
+
+        // 没题目的考点：两键仍在、值为空数组——"缺键"与"0 题"不许是两种语义
+        Map<String, Object> emptyPoint = (Map<String, Object>)
+                ((List<Object>) courseOf(courses, "c-empty").get("points")).get(0);
+        Map<String, Object> empty = s.pointStudyJson("c-empty", (String) emptyPoint.get("id"));
+        assertEquals(List.of(), empty.get("questions"));
+        assertEquals(List.of(), empty.get("flashcards"));
+
+        // 404 三分：缺课→"课程不存在。"；缺点或点不属该课→"考点不存在。"
+        Problem noCourse = assertThrows(Problem.class, () -> s.pointStudyJson("nope", "p1"));
+        assertEquals(404, noCourse.status);
+        assertEquals("课程不存在。", noCourse.getMessage());
+        Problem noPoint = assertThrows(Problem.class, () -> s.pointStudyJson("c1", "nope"));
+        assertEquals(404, noPoint.status);
+        assertEquals("考点不存在。", noPoint.getMessage());
+        Problem foreign = assertThrows(Problem.class, () -> s.pointStudyJson("c1", heavyId));
+        assertEquals(404, foreign.status);
+        assertEquals("考点不存在。", foreign.getMessage());
     }
 
     // ------------------------------------------------------ GenerationStorage

@@ -397,22 +397,8 @@ public class Store {
             ps.setString(1, cid);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Map<String, Object> q = new LinkedHashMap<>();
-                    q.put("id", rs.getString("id"));
-                    q.put("type", rs.getString("type"));
-                    q.put("stem", rs.getString("stem"));
-                    q.put("options", Json.decoded(rs.getString("options_json"), new ArrayList<>()));
-                    q.put("answer", "multi".equals(rs.getString("type"))
-                            ? Json.decoded(rs.getString("answer"), new ArrayList<>())
-                            : rs.getString("answer"));
-                    q.put("keyPoints", Json.decoded(rs.getString("key_points_json"), new ArrayList<>()));
-                    q.put("explanation", rs.getString("explanation"));
-                    q.put("difficulty", Math.toIntExact(rs.getLong("difficulty")));
-                    q.put("origin", rs.getString("origin"));
-                    q.put("sourceId", rs.getString("source_id"));
-                    q.put("page", Math.toIntExact(rs.getLong("page")));
-                    q.put("quote", rs.getString("quote"));
-                    questionsByPoint.computeIfAbsent(rs.getString("point_id"), k -> new ArrayList<>()).add(q);
+                    questionsByPoint.computeIfAbsent(rs.getString("point_id"), k -> new ArrayList<>())
+                            .add(questionDict(rs));
                 }
             }
         }
@@ -423,15 +409,8 @@ public class Store {
             ps.setString(1, cid);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    Map<String, Object> f = new LinkedHashMap<>();
-                    f.put("id", rs.getString("id"));
-                    f.put("front", rs.getString("front"));
-                    f.put("back", rs.getString("back"));
-                    f.put("origin", rs.getString("origin"));
-                    f.put("sourceId", rs.getString("source_id"));
-                    f.put("page", Math.toIntExact(rs.getLong("page")));
-                    f.put("quote", rs.getString("quote"));
-                    cardsByPoint.computeIfAbsent(rs.getString("point_id"), k -> new ArrayList<>()).add(f);
+                    cardsByPoint.computeIfAbsent(rs.getString("point_id"), k -> new ArrayList<>())
+                            .add(flashcardDict(rs));
                 }
             }
         }
@@ -693,6 +672,57 @@ public class Store {
                 throw new Problem("资料不存在。", 404);
             }
             return pagesJson;
+        });
+    }
+
+    /**
+     * 按需取单个考点的题目与闪卡（lazy-study-content）：键序与字段投影复用 courseDict 的
+     * {@link #questionDict}/{@link #flashcardDict}，与 workspace() 全量形态逐字段逐字节一致——
+     * 摘要形态裁掉这两列后，这是练习侧唯一的补齐通道。
+     * 课程不存在、考点不存在或考点不属于该课程时抛 404 语义的 Problem（openspec 契约文案）。
+     */
+    public Map<String, Object> pointStudyJson(String courseId, String pointId) {
+        return readTx(conn -> {
+            if (fetchCourse(conn, courseId) == null) {
+                throw new Problem("课程不存在。", 404);
+            }
+            String pointCourse;
+            try (PreparedStatement ps = conn.prepareStatement("SELECT course_id FROM points WHERE id=?")) {
+                ps.setString(1, pointId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        throw new Problem("考点不存在。", 404);
+                    }
+                    pointCourse = rs.getString(1);
+                }
+            }
+            if (!courseId.equals(pointCourse)) {
+                throw new Problem("考点不存在。", 404);
+            }
+            List<Object> questions = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT * FROM questions WHERE point_id=? ORDER BY position, rowid")) {
+                ps.setString(1, pointId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        questions.add(questionDict(rs));
+                    }
+                }
+            }
+            List<Object> flashcards = new ArrayList<>();
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT * FROM flashcards WHERE point_id=? ORDER BY position, rowid")) {
+                ps.setString(1, pointId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        flashcards.add(flashcardDict(rs));
+                    }
+                }
+            }
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("questions", questions);
+            out.put("flashcards", flashcards);
+            return out;
         });
     }
 
@@ -1187,7 +1217,49 @@ public class Store {
         return deleted[0];
     }
 
-    /** 摘要形态（summary=true）跳过 body 与 explanation，其余字段与全量形态逐一对齐。 */
+    /**
+     * 题目行投影（openspec lazy-study-content）：courseDict 的全量形态与 study 按需端点共用
+     * 同一份代码，两条通道取到的题目必须逐字段一致，故不允许各写一份。
+     * 字段名与顺序即对外契约，勿动。
+     */
+    private static Map<String, Object> questionDict(ResultSet rs) throws SQLException {
+        Map<String, Object> q = new LinkedHashMap<>();
+        q.put("id", rs.getString("id"));
+        q.put("type", rs.getString("type"));
+        q.put("stem", rs.getString("stem"));
+        q.put("options", Json.decoded(rs.getString("options_json"), new ArrayList<>()));
+        q.put("answer", "multi".equals(rs.getString("type"))
+                ? Json.decoded(rs.getString("answer"), new ArrayList<>())
+                : rs.getString("answer"));
+        q.put("keyPoints", Json.decoded(rs.getString("key_points_json"), new ArrayList<>()));
+        q.put("explanation", rs.getString("explanation"));
+        q.put("difficulty", Math.toIntExact(rs.getLong("difficulty")));
+        q.put("origin", rs.getString("origin"));
+        q.put("sourceId", rs.getString("source_id"));
+        q.put("page", Math.toIntExact(rs.getLong("page")));
+        q.put("quote", rs.getString("quote"));
+        return q;
+    }
+
+    /** 闪卡行投影：同上，全量形态与 study 端点的唯一出处。 */
+    private static Map<String, Object> flashcardDict(ResultSet rs) throws SQLException {
+        Map<String, Object> f = new LinkedHashMap<>();
+        f.put("id", rs.getString("id"));
+        f.put("front", rs.getString("front"));
+        f.put("back", rs.getString("back"));
+        f.put("origin", rs.getString("origin"));
+        f.put("sourceId", rs.getString("source_id"));
+        f.put("page", Math.toIntExact(rs.getLong("page")));
+        f.put("quote", rs.getString("quote"));
+        return f;
+    }
+
+    /**
+     * 摘要形态（summary=true）跳过 body、explanation 与整包 questions/flashcards
+     * （lazy-study-content 二期），其余字段（含 quote、track 与由题卡推导的
+     * question/answer/blank/key/choices）与全量形态逐一对齐。
+     * 注意：摘要缺列不影响备份/迁移/对等——那些路径永远走 workspace() 全量形态。
+     */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> pointDict(Map<String, Object> row, List<Map<String, Object>> questions,
                                                  List<Map<String, Object>> flashcards, List<Object> prerequisites,
@@ -1210,8 +1282,11 @@ public class Store {
         point.put("page", row.get("page"));
         point.put("quote", row.get("quote"));
         point.put("prerequisites", new ArrayList<>(prerequisites));
-        point.put("questions", new ArrayList<>(questions));
-        point.put("flashcards", new ArrayList<>(flashcards));
+        if (!summary) {
+            // 摘要形态整包裁掉题目与闪卡，练习装载改走 /points/{pid}/study 按需取
+            point.put("questions", new ArrayList<>(questions));
+            point.put("flashcards", new ArrayList<>(flashcards));
+        }
 
         Map<String, Object> card = flashcards.isEmpty() ? null : flashcards.get(0);
         Map<String, Object> question = null;

@@ -1269,10 +1269,52 @@
     if (!packId || !entry) return;
 
     var question = chooseQuestion(entry);
-    var optionsBox = root.querySelector('#replyOptions');
-    var resultEl = root.querySelector('#replyResult');
+    var optionsBox = null;
+    var resultEl = null;
     var answered = false;
     var shelving = false;
+
+    // 题目块可以被"随信一问按需装载"整块换掉（见下方 upgradeQuestion），
+    // 所以所有节点引用都在 bindQuestion 里现查，换完 DOM 重新调用即可复挂。
+    function bindQuestion() {
+      optionsBox = root.querySelector('#replyOptions');
+      resultEl = root.querySelector('#replyResult');
+      answered = false;
+      if (question && question.kind === 'fill') {
+        var fillForm = root.querySelector('#replyFill');
+        if (fillForm) fillForm.addEventListener('submit', onFillSubmit);
+      }
+    }
+
+    function onFillSubmit(event) {
+      event.preventDefault();
+      if (answered) return;
+      var form = event.currentTarget;
+      var input = form.querySelector('#replyFillInput');
+      var raw = input ? input.value : '';
+      var normalized = normalizeCompare(raw);
+      if (!normalized) {
+        if (resultEl) {
+          resultEl.hidden = false;
+          resultEl.classList.remove('is-correct');
+          resultEl.innerHTML = '<strong>还没有作答</strong>先写下你的答案，再点「对答案」。';
+        }
+        if (input) {
+          input.setAttribute('aria-invalid', 'true');
+          input.focus();
+        }
+        return;
+      }
+      if (input) input.removeAttribute('aria-invalid');
+      clearAnswered();
+      var ok = normalized === normalizeCompare(question.answer);
+      if (input) input.disabled = true;
+      var submit = form.querySelector('button[type="submit"]');
+      if (submit) submit.disabled = true;
+      showResult(resultEl, question, ok, raw);
+      var pending = recordAttempt(entry, question, ok, raw);
+      if (pending) pending.then(function () { refreshProgress(root, entry); }, function () { /* mark() 自己会提示错误 */ });
+    }
 
     function clearAnswered() { answered = true; }
 
@@ -1384,38 +1426,35 @@
       }
     });
 
-    if (question && question.kind === 'fill') {
-      var form = root.querySelector('#replyFill');
-      if (form) {
-        form.addEventListener('submit', function (event) {
-          event.preventDefault();
-          if (answered) return;
-          var input = form.querySelector('#replyFillInput');
-          var raw = input ? input.value : '';
-          var normalized = normalizeCompare(raw);
-          if (!normalized) {
-            if (resultEl) {
-              resultEl.hidden = false;
-              resultEl.classList.remove('is-correct');
-              resultEl.innerHTML = '<strong>还没有作答</strong>先写下你的答案，再点「对答案」。';
-            }
-            if (input) {
-              input.setAttribute('aria-invalid', 'true');
-              input.focus();
-            }
-            return;
-          }
-          if (input) input.removeAttribute('aria-invalid');
-          clearAnswered();
-          var ok = normalized === normalizeCompare(question.answer);
-          if (input) input.disabled = true;
-          var submit = form.querySelector('button[type="submit"]');
-          if (submit) submit.disabled = true;
-          showResult(resultEl, question, ok, raw);
-          var pending = recordAttempt(entry, question, ok, raw);
-          if (pending) pending.then(function () { refreshProgress(root, entry); }, function () { /* mark() 自己会提示错误 */ });
-        });
-      }
+    bindQuestion();
+
+    // 随信一问按需装载（lazy-study-content）：摘要形态的考点不带 questions/flashcards，
+    // 首轮渲染走派生题面（question/blank/key/choices，仍是真实首题）。这里在挂载后逐点
+    // 回源（上限 12 点，够第一道题为止），若从真题库挑出了不同的题、且用户还没作答，
+    // 才整页重渲染并复挂绑定——绝不动已给出的作答。装载失败静默保留派生题（题是真的，只是浅）。
+    if (entry.course && typeof ensurePointStudy === 'function' && typeof pointHasStudy === 'function') {
+      (async function upgradeQuestion() {
+        var pts = entry.points || [];
+        var scanned = 0;
+        for (var i = 0; i < pts.length && scanned < 12; i++) {
+          var pt = pts[i];
+          if (!pt || !pt.id || pointHasStudy(pt)) continue;
+          scanned++;
+          try { await ensurePointStudy(entry.course.id, pt.id); } catch (e) { return; }
+        }
+        if (answered) return;
+        var next = chooseQuestion(entry);
+        var same = (!next && !question) || !!next && !!question &&
+          next.kind === question.kind && next.pointIndex === question.pointIndex && next.prompt === question.prompt;
+        if (same) return;
+        question = next;
+        var tmp = document.createElement('div');
+        tmp.innerHTML = detailView(packId);
+        var fresh = tmp.querySelector('#tidepost');
+        if (!fresh) return;
+        root.innerHTML = fresh.innerHTML; // root 自身与挂在它上面的点击代理保留，只换页面内容
+        bindQuestion();
+      })();
     }
   }
 

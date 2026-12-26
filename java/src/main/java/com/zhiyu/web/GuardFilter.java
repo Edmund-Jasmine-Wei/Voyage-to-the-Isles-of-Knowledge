@@ -100,10 +100,15 @@ public class GuardFilter extends OncePerRequestFilter {
 
     /**
      * 资料原文按需取路由的形状（/api/courses/{id}/sources/{sid}/text）。
-     * 它是 /api/* 里唯一的例外：正文不可变、带内容强 ETag，允许浏览器缓存但每次必须回源校验。
+     * 它与下面的 study 路由是 /api/* 里仅有的例外：正文稳定、带内容强 ETag，
+     * 允许浏览器缓存但每次必须回源校验。
      */
     private static final Pattern SOURCE_TEXT_ROUTE =
             Pattern.compile("^/api/courses/[^/]+/sources/[^/]+/text$");
+
+    /** 考点学习内容按需取路由的形状（/api/courses/{id}/points/{pid}/study），同样 no-cache 回源校验。 */
+    private static final Pattern POINT_STUDY_ROUTE =
+            Pattern.compile("^/api/courses/[^/]+/points/[^/]+/study$");
 
     /** 允许短缓存的静态图片扩展名（JS/CSS 不在此列——升级后必须即时可见）。 */
     private static final Pattern MEDIA_EXT =
@@ -113,11 +118,13 @@ public class GuardFilter extends OncePerRequestFilter {
         // The exact header set of server.LocalHandler.reply(), relaxed for static
         // assets: API payloads must never be cached, while files revalidate via
         // ETag/If-None-Match (StaticDispatcher), so reloads answer 304 instead of
-        // re-downloading the bundle. 资料原文路由同理放宽为 no-cache（仍每次回源校验，
-        // 只省正文传输）；含练习进度的 /api/workspace 保持 no-store，写后即读必须即时可见。
+        // re-downloading the bundle. 资料原文与考点学习内容两条按需路由同理放宽为
+        // no-cache（仍每次回源校验，只省正文传输）；含练习进度的 /api/workspace
+        // 保持 no-store，写后即读必须即时可见。
         String uri = request.getRequestURI();
         boolean api = uri.startsWith("/api/");
-        boolean revalidatable = SOURCE_TEXT_ROUTE.matcher(uri).matches();
+        boolean revalidatable = SOURCE_TEXT_ROUTE.matcher(uri).matches()
+                || POINT_STUDY_ROUTE.matcher(uri).matches();
         // 图片走 5 分钟轻缓存：路由重建 <img> 时浏览器直接取内存副本，
         // 不再每次回源校验——修掉云端切页 logo 白闪（ETag 仍在，5 分钟后照旧回源）。
         boolean media = !api && MEDIA_EXT.matcher(uri).find();

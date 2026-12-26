@@ -145,6 +145,18 @@ public class WebApiController {
         ApiController.writeRevalidatable(response, request, out);
     }
 
+    /**
+     * 考点学习内容按需取：返回该考点的 questions 与 flashcards，字段与全量形态逐一对
+     * （lazy-study-content）；摘要形态不再下发这两列，练习侧进题面前从这里补齐。
+     * 与原文路由同规格：强 ETag + If-None-Match → 304，见 {@link ApiController#writeRevalidatable}。
+     */
+    @GetMapping("/api/courses/{id}/points/{pid}/study")
+    public void pointStudy(@PathVariable("id") String id, @PathVariable("pid") String pid,
+                           HttpServletRequest request, HttpServletResponse response) throws IOException {
+        requireCourse(id);
+        ApiController.writeRevalidatable(response, request, store().pointStudyJson(id, pid));
+    }
+
     /** 分页参数必须是非负整数（纯数字），否则 400 中文错误；缺省时用 fallback。 */
     private static int nonNegativeInt(HttpServletRequest request, String name, int fallback) {
         String raw = request.getParameter(name);

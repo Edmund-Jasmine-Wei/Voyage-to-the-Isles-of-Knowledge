@@ -683,8 +683,13 @@ class WebApiRoutesTest {
     @Test
     @Order(9)
     @SuppressWarnings("unchecked")
-    void workspaceSummaryTrimsOnlyPageTextAndPointBodies() throws Exception {
+    void workspaceSummaryTrimsPageTextPointBodiesAndStudyContent() throws Exception {
         String id = seedHeavyCourse("摘要课");
+        // 给考点记一次练习：track 是首屏常驻字段，摘要裁剪题目闪卡时不许顺带裁掉进度
+        String probePoint = (String) first((List<Map<String, Object>>)
+                courseOf(get("/api/workspace").json(), id).get("points")).get("id");
+        assertEquals(200, post("/api/courses/" + id + "/review",
+                map("pointId", probePoint, "ok", true, "mode", "blank")).status());
 
         Resp full = get("/api/workspace");
         assertEquals(200, full.status());
@@ -715,8 +720,17 @@ class WebApiRoutesTest {
         Map<String, Object> briefPoint = first((List<Map<String, Object>>) briefCourse.get("points"));
         assertFalse(briefPoint.containsKey("body"));
         assertFalse(briefPoint.containsKey("explanation"));
-        // 除裁剪项外，其余字段（含练习进度、题目与卡片）与全量形态逐字一致
-        assertEquals(without(fullPoint, "body", "explanation"), without(briefPoint));
+        // lazy-study-content 二期：题目与闪卡整包从摘要里裁掉，练习装载改走 /points/{pid}/study
+        assertFalse(((List<Object>) fullPoint.get("questions")).isEmpty());
+        assertFalse(((List<Object>) fullPoint.get("flashcards")).isEmpty());
+        assertFalse(briefPoint.containsKey("questions"), "摘要不应再整包下发题目");
+        assertFalse(briefPoint.containsKey("flashcards"), "摘要不应再整包下发闪卡");
+        // quote 与 track 常驻保留，且与全量形态逐字一致
+        assertEquals(fullPoint.get("quote"), briefPoint.get("quote"));
+        assertTrue(briefPoint.containsKey("track"), "做过练习的考点摘要必须仍有 track");
+        // 除裁剪项外，其余字段（含题面推导 question/answer/blank/key/choices）与全量形态逐字一致
+        assertEquals(without(fullPoint, "body", "explanation", "questions", "flashcards"),
+                without(briefPoint));
         assertEquals(without(fullCourse, "sources", "points"), without(briefCourse, "sources", "points"));
         assertEquals(without(fullSource, "pages"), without(briefSource, "pages", "pageCount"));
         // 顶层字段与碎片/线索保持一致
@@ -740,7 +754,93 @@ class WebApiRoutesTest {
         assertEquals(List.of("id", "name", "type", "pages"), new ArrayList<>(backupSource.keySet()));
         assertTrue(((String) first((List<Map<String, Object>>) (Object) backupSource.get("pages"))
                 .get("text")).contains(HEAVY_SENTENCE), "备份必须仍含资料原文");
-        assertTrue(first((List<Map<String, Object>>) backupCourse.get("points")).containsKey("body"));
+        Map<String, Object> backupPoint = first((List<Map<String, Object>>) backupCourse.get("points"));
+        assertTrue(backupPoint.containsKey("body"), "备份必须仍含考点正文");
+        // 诚实红线：摘要怎么裁都与备份无关——全量形态永远是备份源，题目闪卡一题不少
+        assertEquals(fullPoint.get("questions"), backupPoint.get("questions"), "备份必须仍含全量题目");
+        assertEquals(fullPoint.get("flashcards"), backupPoint.get("flashcards"), "备份必须仍含全量闪卡");
+    }
+
+    @Test
+    @Order(10)
+    @SuppressWarnings("unchecked")
+    void pointStudyRouteMatchesFullShapeAndAnswersNotFound() throws Exception {
+        String id = seedHeavyCourse("学习课");
+        String other = seedHeavyCourse("对照课");
+        Map<String, Object> full = get("/api/workspace").json();
+        Map<String, Object> fullPoint = first((List<Map<String, Object>>) courseOf(full, id).get("points"));
+        Map<String, Object> otherPoint = first((List<Map<String, Object>>) courseOf(full, other).get("points"));
+        String pid = (String) fullPoint.get("id");
+        String path = "/api/courses/" + id + "/points/" + pid + "/study";
+
+        Resp study = get(path);
+        assertEquals(200, study.status());
+        assertEquals(List.of("questions", "flashcards"), new ArrayList<>(study.json().keySet()));
+        // 与全量形态逐字段等：按需取与整包取必须是同一个形状
+        assertEquals(fullPoint.get("questions"), study.json().get("questions"));
+        assertEquals(fullPoint.get("flashcards"), study.json().get("flashcards"));
+
+        // 与全量形态的 JSON 字节也对得上（ETag 就是对最终字节算的，差一字节即在这里示红）
+        assertEquals(Json.dumps(fullPoint.get("questions")), Json.dumps(study.json().get("questions")));
+        assertEquals(Json.dumps(fullPoint.get("flashcards")), Json.dumps(study.json().get("flashcards")));
+
+        // 三种 404：缺课、缺点、点不属该课，全部中文文案
+        Resp noCourse = get("/api/courses/missing/points/" + pid + "/study");
+        assertEquals(404, noCourse.status());
+        assertTrue(noCourse.text().contains("课程不存在。"));
+        Resp noPoint = get("/api/courses/" + id + "/points/nope/study");
+        assertEquals(404, noPoint.status());
+        assertTrue(noPoint.text().contains("考点不存在。"));
+        Resp foreign = get("/api/courses/" + id + "/points/" + otherPoint.get("id") + "/study");
+        assertEquals(404, foreign.status());
+        assertTrue(foreign.text().contains("考点不存在。"));
+    }
+
+    @Test
+    @Order(11)
+    @SuppressWarnings("unchecked")
+    void pointStudyRouteIsRevalidatableAndNoCache() throws Exception {
+        String id = seedHeavyCourse("缓存学习课");
+        Map<String, Object> full = get("/api/workspace").json();
+        Map<String, Object> point = first((List<Map<String, Object>>) courseOf(full, id).get("points"));
+        String pid = (String) point.get("id");
+        String path = "/api/courses/" + id + "/points/" + pid + "/study";
+
+        java.net.http.HttpResponse<byte[]> firstHit = raw("GET", path, null);
+        assertEquals(200, firstHit.statusCode());
+        String etag = firstHit.headers().firstValue("ETag").orElse("");
+        // 强 ETag：与原文路由、静态文件同一算法（SHA-256 前 8 字节十六进制，带引号无 W/）
+        assertTrue(etag.matches("\"[0-9a-f]{16}\""), "ETag 形状：" + etag);
+        // 仅 study 与 text 两条形状放宽为 no-cache，其余 /api/* 仍 no-store
+        assertEquals("no-cache", firstHit.headers().firstValue("Cache-Control").orElse(""));
+
+        java.net.http.HttpResponse<byte[]> hit = raw("GET", path, etag);
+        assertEquals(304, hit.statusCode());
+        assertEquals(0, hit.body().length, "304 必须空正文");
+        assertEquals(etag, hit.headers().firstValue("ETag").orElse(""));
+        assertEquals("no-cache", hit.headers().firstValue("Cache-Control").orElse(""));
+
+        java.net.http.HttpResponse<byte[]> stale = raw("GET", path, "\"0000000000000000\"");
+        assertEquals(200, stale.statusCode());
+        assertArrayEquals(firstHit.body(), stale.body());
+
+        // 校对题目 → 内容变 → ETag 变，旧条件请求不再命中；新内容再问又可 304
+        assertEquals(200, patch("/api/points/" + pid,
+                map("blank", "校对后的新题干____", "key", "新答案", "choices", List.of())).status());
+        java.net.http.HttpResponse<byte[]> after = raw("GET", path, etag);
+        assertEquals(200, after.statusCode(), "校对后旧 ETag 必须失效");
+        String newEtag = after.headers().firstValue("ETag").orElse("");
+        assertNotEquals(etag, newEtag);
+        assertTrue(new String(after.body(), StandardCharsets.UTF_8).contains("校对后的新题干"));
+        assertEquals(304, raw("GET", path, newEtag).statusCode(), "新内容再问必须可命中");
+
+        // 与原文路由一致的既有语义：404 路径也按 URI 形状落进 no-cache 列
+        assertEquals("no-cache", raw("GET", "/api/courses/missing/points/p1/study", null)
+                .headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("no-store", raw("GET", "/api/courses/" + id + "/generation", null)
+                .headers().firstValue("Cache-Control").orElse(""));
+        assertEquals("no-store", raw("GET", "/api/courses/" + id + "/points/" + pid + "/studyx", null)
+                .headers().firstValue("Cache-Control").orElse(""));
     }
 
     /** 去掉若干键后的浅拷贝，用于"摘要 = 全量裁剪"的逐字段对账。 */

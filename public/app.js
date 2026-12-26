@@ -167,7 +167,7 @@ function render(scroll=true){
 async function removeCourses(cs){
  try{
   for(const c of cs)await apiSend('DELETE','/api/courses/'+c.id);
-  for(const c of cs)dropSourceText(c.id);
+  for(const c of cs){dropSourceText(c.id);dropPointStudy(c.id)}
   state.courses=state.courses.filter(c=>!cs.includes(c));ui.wrongCourse='all';navigate('home');
  }catch(e){notify(e.message,5000)}
 }
@@ -217,7 +217,7 @@ document.addEventListener('click',e=>{
  case 'all-files':ui.allFiles=!ui.allFiles;el.closest('section').outerHTML=recentSources();return;
  case 'open-sea':return navigate('sea/'+c.id);
  case 'outline-sea':return openOutline();
- case 'sea-study':return studyPath();
+ case 'sea-study':return withStudyLoad(el,studyPath);
  case 'more-modes':return moreModes(c);
  case 'preview-sample':return turnGallery(+d.i);
  case 'sample-next':return turnGallery(ui.sample+1);
@@ -326,10 +326,12 @@ document.addEventListener('click',e=>{
   return navigate('course/'+c.id+suffix);
  }
  case 'points-more':return pointsMore();
- case 'edit-point':return editPoint(c,p);
+ // 校对要先拿到真实题库：摘要形态下 p.questions 缺席，complex 判定会误走旧 PATCH 通道（丢题库）。
+ case 'edit-point':return p&&withStudyLoad(el,()=>ensurePointStudy(c.id,p.id)
+  .then(()=>editPoint(c,p),err=>notify((err&&err.message)||'校对内容加载失败，请稍后重试。',5000)),'正在准备校对内容…');
  case 'ai':return openTutor(c,p);
- case 'study':return launchStudy(c,d.mode,p);
- case 'study-type':return launchTypeStudy(c,d.type);
+ case 'study':return withStudyLoad(el,()=>launchStudy(c,d.mode,p));
+ case 'study-type':return withStudyLoad(el,()=>launchTypeStudy(c,d.type));
  case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':return quizAction(action,d);
  case 'backup':return exportBackup();
  case 'restore':return chooseRestore();
