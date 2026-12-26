@@ -123,8 +123,9 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 3. APK：`~/zhiyu-twa` 里 sed 抬 versionCode/versionName → gradle assembleRelease（JAVA_HOME=C:\jdk-21）→ 产物即签名 release 包
 4. 建 Release：`curl` GitHub API，token 用 `printf ... | git credential fill` 现取现用（**绝不 cat/打印**，auto 模式分类器也拦）；`target_commitish` 填 **40 位 SHA** 而非分支名，tag 就锚在测过的提交上
 5. 上传资产：uploads.github.com，35MB 包必带 `--retry 3 --retry-all-errors` + 失败循环
-6. 文案指向 **releases/latest**（site/index.html 已改成永不过期写法），别把版本号焊死在下载链接里；**例外（换版必改四处 APK 直链）**：站点"安卓 App"卡片、FAQ、**App 内「更多功能」菜单**（workspace.js，测试已钉死）都用 v0.9.1 版 APK 直链 + `site/assets/apk-qr.png` 二维码——换版后同步改直链，并用 `segno.make(url).save(..., scale=6, border=2, dark='#0e1c26', light='#f2ede2')` 重生成二维码
-7. 收尾：`git worktree remove`；API 复查 `releases/tags/vX.Y.Z` 的资产名与字节数
+6. **下载入口一律走自有域名稳定直链**（12-27 起因 GitHub 对国内移动网按出口 IP 浮动 403，发布物必须自托管）：站点首屏/扫码卡/FAQ、App 内「更多功能」、README 全部指向 `https://zhiyuxingzhou.online/dl/zhiyu-latest.apk` 与 `/dl/zhiyu-latest.zip`——**文件名不含版本号，发版后这些链接与二维码永远不用改**。GitHub Release 降级为海外镜像（页面只留"历史版本/海外镜像"入口）
+7. **发布物同步上服务器**（每次发版必做，替代旧的"改直链"仪式）：上传 `zhiyu-latest.apk`+`zhiyu-latest.zip`（新字节的副本）与带版本名副本到 `/opt/zhiyu/dl/`，逐字节校验，再 curl 自家域名回读确认 200+字节一致；`sw.js` 对 `/dl/` 已直通不缓存（大文件不进 SW 桶），改过 workspace.js 等壳文件时记得滚 CACHE 尾号（当前 v5）。二维码只在 URL 变化时重生成：`segno.make(url, error='m').save(path, scale=6, border=2, dark='#0e1c26', light='#f2ede2')`
+8. 收尾：`git worktree remove`；API 复查 `releases/tags/vX.Y.Z` 的资产名与字节数
 
 ## 凭据卫生
 

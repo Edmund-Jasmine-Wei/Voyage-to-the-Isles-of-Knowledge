@@ -3,7 +3,7 @@
    导航请求断网回退缓存的壳 "/"——深链的路由在壳内用 hash 解析。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
    缓存名随发版滚动（v3→v4），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v4';
+const CACHE = 'zhiyu-static-v5';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。
@@ -63,6 +63,7 @@ self.addEventListener('fetch', e => {
   // 探活端点直通不缓存（对抗验收 FE-6）：影子缓存会让断网后的补传前置探测吃到旧 200，
   // 「假 Wi-Fi 防空烧」与「旧后端保险丝」两道防线一起失效。core.js 侧同步用 cache:'no-store'。
   if (url.pathname === '/healthz') return;
+  if (url.pathname.startsWith('/dl/')) return; // 发布物直连 Caddy file_server，支持 Range，不进 SW 缓存
   if (url.pathname === '/sw.js') return;
   if (e.request.mode === 'navigate') {
     // 断网打开首页或任意深链：导航回退缓存的壳；壳都没有才报错页。

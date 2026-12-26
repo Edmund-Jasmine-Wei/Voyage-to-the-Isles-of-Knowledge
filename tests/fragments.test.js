@@ -685,7 +685,7 @@ test('账户模式已登录：顶栏与移动菜单出现退出登录，登出�
   app.run('mobileMenu()');
   assert.match(app.nodes.get('#modal').innerHTML, /id="m-logout"[^>]*>退出登录</);
   assert.equal(typeof app.nodes.get('#m-logout').onclick, 'function');
-  assert.match(app.nodes.get('#modal').innerHTML, /href="https:\/\/github\.com\/[^"]*releases\/download\/v0\.9\.1\/zhiyu-v0\.9\.1\.apk"[^>]*target="_blank"/, '更多功能钉死安卓 App 直链（换版时同步 deploy.md 清单）');
+  assert.match(app.nodes.get('#modal').innerHTML, /href="https:\/\/zhiyuxingzhou\.online\/dl\/zhiyu-latest\.apk"[^>]*target="_blank"/, '更多功能钉死安卓 App 自有域名直链');
   await app.run('authLogout()');
   const out = app.calls.find(c => c[1] === '/api/auth/logout');
   assert.equal(out[0], 'POST');
