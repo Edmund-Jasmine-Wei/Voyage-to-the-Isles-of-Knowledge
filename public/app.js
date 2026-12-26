@@ -139,7 +139,7 @@ function render(scroll=true){
  main.className='wrap '+(page==='home'?'home':hubPage?'hub-shell':'inner');
  main.innerHTML=bootBanner()+
  (learning&&!c?empty('book','先添加一份学习资料','上传文件或从观澜添加示例课。',btn('import','上传资料','upload')):
- page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='lobby'?lobbyView():page==='tide'?tideView():page==='plan'?qingdengView():(page==='shelf'||page==='pack')?tidepostView():page==='inbox'?inboxView():page==='catalog'?catalogView(c):page==='atlas'?atlasView():page==='darkroom'?darkroomView():page==='methods'?methodsView():page==='wrong'?zhujuanView():page==='learn'?learnHub():page==='review'?reviewHub():home());
+ page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='lobby'?lobbyView():page==='tide'?tideView():page==='plan'?qingdengView():(page==='shelf'||page==='pack')?tidepostView():page==='inbox'?inboxView():page==='catalog'?catalogView(c):page==='atlas'?atlasView():page==='darkroom'?darkroomView():page==='weekly'?weeklyPageHtml(computeWeekly(state,dateKey()),computeWeekly(state,addDaysKey(weekKeyBounds(dateKey()).from,-1))):page==='methods'?methodsView():page==='wrong'?zhujuanView():page==='learn'?learnHub():page==='review'?reviewHub():home());
  header();
  if(page==='home')selectBook(selectedCourse(),true);
  if(hubPage)hubMount();

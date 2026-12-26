@@ -1,5 +1,5 @@
 'use strict';
-const sections={home:'我的资料',learn:'知新',review:'温故',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',pack:'拆信',inbox:'我的资料',catalog:'知屿',atlas:'群屿图志',darkroom:'证据暗房',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',methods:'循证',game:'海难法庭',lobby:'海难法庭'};
+const sections={home:'我的资料',learn:'知新',review:'温故',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',pack:'拆信',inbox:'我的资料',catalog:'知屿',atlas:'群屿图志',darkroom:'证据暗房',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',methods:'循证',weekly:'每周航迹',game:'海难法庭',lobby:'海难法庭'};
 const navIcons={home:'home',learn:'island',review:'plan',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',tide:'moon',methods:'flask',game:'shipwreck'};
 const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享',methods:'科学方法'};
 const pref=(key,value)=>{
@@ -173,6 +173,7 @@ function home(){
   <div class="ah-btns">${btn('study',cur.points.length?'开始复习':'添加资料','flash','start',`data-c="${h(cur.id)}" data-mode="${cur.points.length?'today':'add'}"`)}<a class="ah-browse" href="#course/${h(cur.id)}/files">${ico('book',17)}翻阅资料</a></div>
  </div>${order.length>1?`<div class="ah-control">${iconBtn('home-prev','left','上一门课')}<b>${at+1}</b><span>/ ${order.length}</span>${iconBtn('home-next','right','下一门课')}</div>`:''}</section>
  ${homeGuide()}
+ ${typeof weeklyCardHtml==='function'?weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly'}):''}
  <div class="ah-bottom">
   <section><div class="ah-head"><h2>我的课程</h2><label class="sort">${ico('sort',15)}<select id="sort" aria-label="课程排序">${pick([['recent','最近学习'],['exam','考试时间'],['mastered','掌握进度']],ui.sort)}</select>${ico('down',14)}</label></div>
    ${order.map(c=>courseRow(c,c===cur)).join('')}</section>

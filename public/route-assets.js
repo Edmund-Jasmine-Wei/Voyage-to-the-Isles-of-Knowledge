@@ -13,6 +13,7 @@
   darkroom:{css:[],js:['ae-kit.js','darkroom.js'],shadowCss:['darkroom.css']},
   study:{css:[],js:['practice-templates.js','practice-room.js'],shadowCss:['practice-mix.css','practice-mock.css','practice-wrong.css']},
   methods:{css:['methods.css'],js:['methods.js']},
+ weekly:{css:[],js:[]},
   learn:{css:['hub.css'],js:['hub.js']},
   review:{css:['hub.css'],js:['hub.js']}
  };

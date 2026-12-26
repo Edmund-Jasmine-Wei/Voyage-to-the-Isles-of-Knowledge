@@ -237,5 +237,11 @@ test('weekly.js 顶层零副作用：纯定义文件，可被任意接线时机�
   assert.doesNotMatch(src, /addEventListener|setTimeout|localStorage|fetch\(/);
   // 接线前的保险：首页与 index.html 此刻不应引用 weekly（本任务只做模块本体）
   const idx = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.doesNotMatch(idx, /weekly\.js/, '本任务不接首页线，接线清单在 weekly.js 顶部注释');
+  assert.match(idx, /<script src="weekly\.js"><\/script>/, '首页线已接：脚本随核加载');
+  const ws = fs.readFileSync(path.join(__dirname, '../public/workspace.js'), 'utf8');
+  assert.match(ws, /weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly'\}\)/, 'home 卡已插');
+  const ap = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
+  assert.match(ap, /page==='weekly'\?weeklyPageHtml\(/, '详情页路由已挂');
+  const ra = fs.readFileSync(path.join(__dirname, '../public/route-assets.js'), 'utf8');
+  assert.match(ra, /weekly:\{css:\[\],js:\[\]\}/, '路由组已登记（样式内嵌无额外资源）');
 });
