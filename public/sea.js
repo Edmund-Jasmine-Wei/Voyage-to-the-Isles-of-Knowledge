@@ -104,7 +104,7 @@ function seaReadingHTML(c,pts,edges,byId,p,index){
  <div class="v-action">${seaPracticeHTML(c,p)}
   <button type="button" class="v-study" data-do="sea-study">${ico('flash',17)}${pts.length>1?'开始串联练习':'开始考点练习'}</button>
   ${pts.length>1?`<button type="button" class="v-outline" data-do="outline-sea">${ico('book',16)}全组串讲</button>`:''}</div>
- <p class="v-note">星图顺序由前置知识、原文提及、共同关键词在本机整理；虚线为同组快捷方式，可点开出处核对。</p>`;
+ <p class="v-note">星图顺序按前置知识、原文提及、共同关键词整理；虚线为同组快捷方式，可点开出处核对。</p>`;
 }
 function seaView(c){
  if(!c.points.length)return studyTitle(c,true)+`<section class="panel">${noPoints(c)}</section>`;
@@ -124,11 +124,12 @@ function seaView(c){
   <div class="v-navlist" id="v-navlist">
    <nav aria-label="知新"><span>知新</span><a href="#home">我的资料</a><a href="#atlas/${h(c.id)}">知屿</a><a href="#sea/${h(c.id)}" aria-current="page">行海</a><a href="#darkroom">线索</a><a href="#shelf">观澜</a></nav>
    <nav aria-label="温故"><span>温故</span><a href="#plan">复习计划</a><a href="#wrong">错题本${wrongAll?` <em>${wrongAll}</em>`:''}</a></nav>
+   <button type="button" class="v-nav-settings" data-do="settings" aria-label="设置与备份">${ico('gear',16)}设置与备份</button>
   </div>
   <div class="v-tools">
    <button type="button" data-do="search-all" aria-label="搜索资料" title="搜索资料">${ico('search',19)}</button>
-   <button type="button" data-do="generate" data-c="${h(c.id)}" class="v-upload" title="AI 生成考点">${ico('ai',18)}<span>AI 生成</span></button>
-   <button type="button" data-do="add" title="添加资料">${ico('plus',19)}<span>添加资料</span></button>
+   <button type="button" data-do="generate" data-c="${h(c.id)}" class="v-upload" aria-label="AI 生成考点" title="AI 生成考点">${ico('ai',18)}<span>AI 生成</span></button>
+   <button type="button" data-do="add" aria-label="添加资料" title="添加资料">${ico('plus',19)}<span>添加资料</span></button>
    <button type="button" data-do="course-menu" data-c="${h(c.id)}" aria-label="课程选项" title="课程选项">${ico('more',19)}</button>
    <button type="button" class="v-user" data-do="settings" aria-label="设置与备份" title="设置与备份">${h(Array.from(state.name)[0]||'同')}</button>
    <button type="button" class="v-menu" aria-label="学习导航" aria-expanded="false" aria-controls="v-navlist">${ico('menu',20)}</button>

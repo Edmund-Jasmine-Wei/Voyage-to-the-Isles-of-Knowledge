@@ -338,15 +338,16 @@ public class AuthController {
             AuthFilter.write(request, response, 401, Map.of("mail", mailer.enabled()));
             return;
         }
-        ApiController.write(response, request, identity(name, true, accounts.emailOf(uid)));
+        ApiController.write(response, request, identity(name, true, accounts.emailOf(uid), accounts.isAdmin(uid)));
     }
 
-    /** 账户身份的形状：{@code {name, account, mail, email}}；mail=通道是否开通，email=已绑地址（可空）。 */
-    private Map<String, Object> identity(String name, boolean account, String email) {
+    /** 账户身份的形状：{@code {name, account, mail, email, admin}}；邮箱与管理员标记只回给本人。 */
+    private Map<String, Object> identity(String name, boolean account, String email, boolean admin) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", name);
         out.put("account", account);
         out.put("mail", mailer.enabled());
+        out.put("admin", admin);
         if (email != null && !email.isBlank()) {
             out.put("email", email);
         }

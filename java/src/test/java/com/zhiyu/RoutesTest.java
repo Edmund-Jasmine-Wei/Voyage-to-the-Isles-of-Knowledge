@@ -29,6 +29,7 @@ class RoutesTest {
     static void props(DynamicPropertyRegistry registry) throws Exception {
         publicDir = Files.createTempDirectory("zhiyu-public");
         Files.writeString(publicDir.resolve("index.html"), "OK");
+        Files.writeString(publicDir.resolve("404.html"), "<!doctype html><title>404</title><p>PAGE404</p>");
         registry.add("zhiyu.public", () -> publicDir.toString());
     }
 
@@ -96,6 +97,16 @@ class RoutesTest {
         Resp missing = request("GET", "/missing.js");
         assertEquals(404, missing.status());
         assertTrue(missing.body().contains("找不到文件。"));
+
+        Resp missingPage = request("GET", "/no-such-page");
+        assertEquals(404, missingPage.status());
+        assertTrue(missingPage.body().contains("PAGE404"));
+        assertTrue(missingPage.conn().getHeaderField("Content-Type").startsWith("text/html"));
+
+        Resp headPage = request("HEAD", "/no-such-page");
+        assertEquals(404, headPage.status());
+        assertEquals("", headPage.body());
+        assertTrue(headPage.conn().getHeaderField("Content-Type").startsWith("text/html"));
     }
 
     @Test

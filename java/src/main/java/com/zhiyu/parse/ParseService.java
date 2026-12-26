@@ -190,11 +190,20 @@ public final class ParseService {
         List<Map<String, Object>> pages = new ArrayList<>();
         List<String> missing = new ArrayList<>();
         long total = 0;
+        int invisible = 0;
+        int broken = 0;
+        int repaired = 0;
         for (Page entry : entries) {
             if (pages.size() + missing.size() >= maxPages) {
                 throw new Problem("材料超过 2000 页，请拆分后导入。", 413);
             }
-            String text = entry.text().replace("\u0000", "").trim();
+            TextNoise.Result cleaned = TextNoise.clean(entry.text());
+            String text = cleaned.text();
+            invisible += cleaned.invisible();
+            broken += cleaned.broken();
+            if (cleaned.repairedMojibake()) {
+                repaired++;
+            }
             if (text.isEmpty()) {
                 missing.add(entry.label());
                 continue;
@@ -216,6 +225,15 @@ public final class ParseService {
             List<String> first = missing.subList(0, Math.min(6, missing.size()));
             String places = String.join("、", first) + (missing.size() > 6 ? "等" : "");
             warnings.add(places + "未提取到文字，已跳过。图片或扫描页请先做 OCR。");
+        }
+        if (repaired > 0) {
+            warnings.add("检测到疑似编码乱码，已自动修复 " + repaired + " 页。");
+        }
+        if (invisible > 0) {
+            warnings.add("已清理 " + invisible + " 个不可见字符（如零宽字符、控制符）。");
+        }
+        if (broken > 0) {
+            warnings.add("已移除 " + broken + " 个无法识别的乱码字符，建议核对原文件。");
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("pages", pages);

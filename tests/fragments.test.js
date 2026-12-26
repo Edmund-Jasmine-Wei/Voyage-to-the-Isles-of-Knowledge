@@ -814,7 +814,7 @@ test('备用码重设失败：错码文案落错误行，按钮恢复可点', as
 test('注册成功当场弹备用码层（含下载），确认之后才刷新进主界面', async () => {
   const app = recoverApp({ 'POST /api/auth/register': { json: { name: '新同学', codes: FIVE } } });
   await app.run('initDB().then(()=>null,e=>e)');
-  app.run("authSetTab('register');$('#ag-name').value='新同学';$('#ag-pass').value='chaojia-mima-2026';");
+  app.run("authSetTab('register');$('#ag-name').value='新同学';$('#ag-pass').value='chaojia-mima-2026';$('#ag-pass2').value='chaojia-mima-2026';");
   await app.run('authSubmit()');
   const call = app.calls.find(c => c[1] === '/api/auth/register');
   assert.deepEqual(call[2], { name: '新同学', password: 'chaojia-mima-2026' });
@@ -828,6 +828,16 @@ test('注册成功当场弹备用码层（含下载），确认之后才刷新�
   assert.equal(app.run('dl.length'), 1, '下载入口可点');
   app.run('$("#ac-close").onclick()');
   assert.equal(app.reloads(), 1, '确认后刷新，登录态接管主界面');
+});
+
+test('注册时两次密码不一致：本地拦下，不发注册请求', async () => {
+  const app = recoverApp({ 'POST /api/auth/register': { json: { name: '新同学', codes: FIVE } } });
+  await app.run('initDB().then(()=>null,e=>e)');
+  app.run("authSetTab('register');$('#ag-name').value='新同学';$('#ag-pass').value='chaojia-mima-2026';$('#ag-pass2').value='bu-yiyang-2026';");
+  await app.run('authSubmit()');
+  assert.ok(!app.calls.some(c => c[1] === '/api/auth/register'), '确认密码不一致不得提交');
+  assert.match(app.run("$('#ag-error').textContent"), /不一致/);
+  assert.equal(app.run("$('#ag-pass2').value"), 'bu-yiyang-2026');
 });
 
 test('#reset?t= 落地页：两栏新密码 → POST /api/auth/reset → 跳回登录并提示', async () => {
@@ -945,7 +955,7 @@ test('接线：找回样式与 core 的 mail 标志都到位，口令不落 DOM 
   for (const cls of ['.ag-link', '.ag-banner', '.ag-mail', '.ag-ghost', '.ag-codes', '.ag-layer', '.ag-done']) {
     assert.ok(css.includes(cls + '{') || css.includes(cls + ' '), '找回中心需要样式 ' + cls);
   }
-  assert.match(core, /let accountMode=false,authMail=false,authScriptJob=null,authEmail='';/);
+  assert.match(core, /let accountMode=false,accountAdmin=false,authMail=false,authScriptJob=null,authEmail='';/);
   assert.match(core, /if\(login\)\{err\.login=true;err\.mail=mail\}throw err;/);
   assert.match(core, /authMail=e\.mail===true/);
   assert.match(core, /if\(typeof me\.mail==='boolean'\)authMail=me\.mail;/);

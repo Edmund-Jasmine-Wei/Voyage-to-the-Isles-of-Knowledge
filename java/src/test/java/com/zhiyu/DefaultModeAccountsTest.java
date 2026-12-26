@@ -120,6 +120,15 @@ class DefaultModeAccountsTest {
     }
 
     @Test
+    void adminApisAreUnavailableAndCreateNoAccountFiles() throws Exception {
+        Resp overview = call("GET", "/api/admin/overview", null);
+        assertEquals(403, overview.status(), overview.text());
+        assertTrue(String.valueOf(overview.json().get("error")).contains("账户模式"), overview.text());
+        assertFalse(Files.exists(dataDir.resolve("accounts.db3")));
+        assertFalse(Files.exists(dataDir.resolve("users")));
+    }
+
+    @Test
     void logoutIsIdempotentWithoutSession() throws Exception {
         Resp logout = call("POST", "/api/auth/logout", map());
         assertEquals(200, logout.status(), logout.text());

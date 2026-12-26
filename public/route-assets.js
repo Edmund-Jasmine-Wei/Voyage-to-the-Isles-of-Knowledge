@@ -11,7 +11,10 @@
   catalog:{css:['tidepost.css'],js:['tidepost-pages.js']},
   atlas:{css:[],js:['ae-kit.js','atlas.js'],shadowCss:['atlas.css']},
   darkroom:{css:[],js:['ae-kit.js','darkroom.js'],shadowCss:['darkroom.css']},
-  study:{css:[],js:['practice-templates.js','practice-room.js'],shadowCss:['practice-mix.css','practice-mock.css','practice-wrong.css']}
+  study:{css:[],js:['practice-templates.js','practice-room.js'],shadowCss:['practice-mix.css','practice-mock.css','practice-wrong.css']},
+  methods:{css:['methods.css'],js:['methods.js']},
+  learn:{css:['hub.css'],js:['hub.js']},
+  review:{css:['hub.css'],js:['hub.js']}
  };
  const cssCache=new Map(),jsCache=new Map(),shadowCssCache=new Map(),shadowCssText=new Map();
  function loadShadowCss(href){

@@ -480,3 +480,101 @@ body:has(#kraken) #app{margin-left:0;padding:0;max-width:none;width:100%}
  .db-skipbtn,.db-badgebtn,.db-bad{padding:10px 14px}
  #kraken textarea{font-size:16px}
 }
+
+/* ============================================================
+   court-canvas（样稿 46 · 听证席）追加节 — 案号 / 流程条 / 暂缓与待补庭 /
+   借提示红圆章 / 胜诉余晖对比卡 / 判决书待补区 / 铜版画锚点。
+   全部新规则集中在文末，不改动上方既有规则；色值摘样稿 46
+   （--seal-red #973827 · 铜金 #d9a05b · 琥珀 #e6c9a0）。
+   ============================================================ */
+/* 案号（design §1）：页眉细目与判决书卷号共用的小金字 */
+.db-caseno{font:650 12px/1 var(--book);letter-spacing:.16em;color:var(--ivory);white-space:nowrap}
+
+/* 铜版画锚点（design §7）：页眉徽章脸上的天平·利维坦金线剪影 + 判决书抬头小徽 */
+.db-face{position:relative}
+#kraken .db-face .db-crest{position:absolute;right:-5px;bottom:-6px;width:22px;height:22px;
+ color:#d9a05b;opacity:.88;filter:drop-shadow(0 0 5px #d9a05b4d)}
+.db-dcrest{width:40px;height:40px;color:#8a6a2f;opacity:.92;flex:none}
+.db-dcrest svg{width:40px;height:40px}
+
+/* 流程条（design §3，样稿 .steps）：三态——已过盖章 / 当前亮 / 未到灰；纯展示 */
+.db-flow{position:relative;z-index:2;display:flex;align-items:center;gap:11px;flex-wrap:wrap;
+ padding:12px clamp(14px,2.4vw,30px) 2px}
+.db-flow s{height:1px;flex:1;min-width:14px;max-width:56px;background:#a6bdda33;border:0;text-decoration:none}
+.db-fnode{display:inline-flex;align-items:center;gap:7px;font-size:13px;color:#8ba1bc;white-space:nowrap}
+.db-fnode i{font-style:normal;width:26px;height:26px;border-radius:50%;border:1px solid #8ba1bc55;
+ display:grid;place-items:center;font:13px/1 var(--book);flex:none;transition:all .2s}
+.db-fnode.on{color:var(--ivory);font-weight:600}
+.db-fnode.on i{border-color:#d9a05b;background:#31283a;color:var(--gold-dim);box-shadow:0 0 0 3px #e3bc7d19}
+.db-fnode.done{color:#cfc4b0}
+.db-fnode.done i{background:#efcf92;color:#172137;border-color:#efcf92}
+.db-fnode.hold i{color:#ff9f79;border-color:#ff9f79}
+.db-fnode em{font-style:normal;font-size:10.5px;font-weight:600;letter-spacing:.06em;color:#e08a72;
+ border:1px solid #e08a7266;border-radius:4px;padding:2px 4px;background:#e08a720f}
+
+/* 暂缓与待补庭（design §4）：ask 态的琥珀虚框按钮 + 待补庭横幅 + 禁再缓标牌 */
+.db-deferbtn{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;font-size:13.5px;
+ padding:10px 16px;border:1px dashed #c98a4a99;border-radius:9px;color:#e6c9a0;background:#e0894a0d}
+.db-deferbtn:hover{border-color:var(--ivory);color:#f5deb3;background:#e0894a1c}
+.db-deferbtn svg{color:#d9a05b}
+.db-defnote{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:#9fb4cd;
+ border:1px solid #2a3f58;border-radius:9px;padding:10px 14px}
+.db-defnote svg{color:#5f7891}
+.db-defbanner{display:flex;align-items:flex-start;gap:9px;margin-bottom:14px;font-size:13px;line-height:1.7;
+ color:#e6c9a0;border:1px dashed #c98a4a66;border-radius:11px;background:#e0894a10;padding:11px 15px}
+.db-defbanner svg{width:15px;height:15px;color:#d9a05b;margin-top:3px}
+
+/* 盖标（design §6）：判决书行内"借提示"文字 tag → 红色圆章（数据仍是 hint 字段） */
+.db-ldef{font-size:10.5px;font-weight:600;letter-spacing:.06em;color:#9a4d20;
+ border:1px solid #c98a4a88;border-radius:4px;padding:2px 5px;background:#e0894a14;white-space:nowrap}
+.db-hstamp{position:relative;flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;
+ font:700 13px/1 var(--book);color:#973827;border:1.8px solid #973827;background:#9738270f;
+ outline:1px solid #97382766;outline-offset:-5px;transform:rotate(-11deg);opacity:.92;
+ box-shadow:0 1px 4px #3a2c1633}
+.db-hstamp:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px dashed #9738274d}
+
+/* 胜诉余晖（design §5，样稿 .dvs）：首次 vs 本次，逐 kind 并排折叠原话，零分数零百分比 */
+.db-dvs{margin-top:16px;border:1px solid #8a6a2f66;border-radius:10px;background:#fff6dd5c;overflow:hidden}
+.db-dvs-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;
+ padding:10px 15px;border-bottom:1px solid #8a6a2f4d;background:#e9d5a67a}
+.db-dvs-h b{font:650 13.5px/1.4 var(--book);letter-spacing:.16em;color:#241a08}
+.db-dvs-h span{font-size:11.5px;color:var(--parch-soft)}
+.db-dvs-grid{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);border-bottom:1px dashed #8a6a2f4d}
+.db-dvs-grid:last-child{border-bottom:0}
+.db-dvs-col{padding:12px 15px 14px;min-width:0}
+.db-dvs-col.old{opacity:.94;background:#00000008}
+.db-dvs-col small{display:block;font-size:11px;letter-spacing:.1em;color:var(--parch-soft);margin-bottom:7px}
+.db-dvs-col blockquote{margin:0;font:400 italic 14.5px/1.85 var(--book);color:#3a2c14;
+ border-left:2.5px solid #b98f4a88;padding-left:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.db-dvs-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;
+ padding:12px 16px;border-left:1px dashed #8a6a2f5e;border-right:1px dashed #8a6a2f5e;background:#fff6dd3d}
+.db-dvs-mid b{font:700 clamp(16px,1.7vw,20px)/1.5 var(--book);letter-spacing:.1em;color:#241a08;max-width:150px}
+.db-dvs-mid i{font:normal 10.5px/1.6 var(--sans,sans-serif);font-style:normal;color:var(--parch-soft);max-width:150px}
+.db-dvs-mid .arr{font:400 15px var(--book);color:#6f4a26}
+.db-dvs-miss{font-size:13px;color:#7d6a4a;border-left:2.5px dotted #b39a63;padding-left:12px;line-height:1.8}
+details.db-fold summary{cursor:pointer;list-style:none;display:inline-flex;align-items:center;gap:7px;
+ font-size:12.5px;color:#8a6a2f;border:1px dashed #8a6a2f88;border-radius:8px;padding:6px 11px;background:none}
+details.db-fold summary:hover{color:#4d3c1c;background:#8a6a2f14}
+details.db-fold summary::-webkit-details-marker{display:none}
+details.db-fold summary:before{content:"▸";font-size:12px;transition:transform .2s}
+details.db-fold[open] summary:before{transform:rotate(90deg)}
+details.db-fold blockquote{margin-top:10px}
+
+/* 判决书 · 待补区（design §4）：如实列出待补庭仍未说清的问 */
+.db-pends{margin-top:13px;border:1px dashed #c98a4a99;border-radius:10px;background:#e0894a0d;
+ padding:11px 14px;padding-right:150px}
+.db-pends .db-dwho{margin-bottom:6px}
+.db-pendrow{display:flex;align-items:baseline;gap:10px;font-size:13.5px;color:#5c4a24;padding:4px 0}
+.db-pendrow b{color:#8f3222;font-weight:650;min-width:52px}
+@media (max-width:560px){
+ .db-flow{gap:8px;padding:10px 14px 2px}
+ .db-fnode{font-size:12px;gap:6px}
+ .db-fnode i{width:23px;height:23px;font-size:12px}
+ .db-flow s{min-width:8px}
+ .db-dvs-grid{grid-template-columns:1fr}
+ .db-dvs-mid{border-left:0;border-right:0;border-top:1px dashed #8a6a2f5e;border-bottom:1px dashed #8a6a2f5e;padding:10px}
+ .db-hstamp{width:30px;height:30px;font-size:12px}
+ .db-pends{padding-right:14px}
+ .db-dcrest{width:32px;height:32px}
+ .db-dcrest svg{width:32px;height:32px}
+}

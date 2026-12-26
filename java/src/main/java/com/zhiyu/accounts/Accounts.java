@@ -140,6 +140,21 @@ public class Accounts {
             } catch (SQLException exists) {
                 // 列已存在
             }
+            // 管理后台：首个账户自动成为管理员；停用账户立即失去登录与已有会话。
+            try (Statement col = conn.createStatement()) {
+                col.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
+            } catch (SQLException exists) {
+                // 列已存在
+            }
+            try (Statement col = conn.createStatement()) {
+                col.execute("ALTER TABLE users ADD COLUMN disabled INTEGER NOT NULL DEFAULT 0");
+            } catch (SQLException exists) {
+                // 列已存在
+            }
+            // 老库升级时也要有一个管理员，否则后台永远进不去。
+            st.execute("UPDATE users SET role='admin' "
+                    + "WHERE id=(SELECT id FROM users ORDER BY created, rowid LIMIT 1) "
+                    + "AND NOT EXISTS (SELECT 1 FROM users WHERE role='admin')");
             st.execute("CREATE TABLE IF NOT EXISTS sessions("
                     + "token_hash TEXT PRIMARY KEY,"
                     + "uid TEXT NOT NULL,"
@@ -228,14 +243,21 @@ public class Accounts {
                     }
                 }
             }
+            boolean first = false;
+            try (PreparedStatement count = conn.prepareStatement("SELECT COUNT(*) FROM users");
+                 ResultSet rs = count.executeQuery()) {
+                rs.next();
+                first = rs.getInt(1) == 0;
+            }
             try (PreparedStatement ps = conn.prepareStatement(
-                    "INSERT INTO users(id, name, pw_salt, pw_hash, created, email) VALUES (?,?,?,?,?,?)")) {
+                    "INSERT INTO users(id, name, pw_salt, pw_hash, created, email, role) VALUES (?,?,?,?,?,?,?)")) {
                 ps.setString(1, uid);
                 ps.setString(2, name);
                 ps.setBytes(3, salt);
                 ps.setBytes(4, hash);
                 ps.setString(5, now());
                 ps.setString(6, email == null || email.isBlank() ? null : email.trim());
+                ps.setString(7, first ? "admin" : "user");
                 ps.executeUpdate();
             }
             return uid;
@@ -265,15 +287,17 @@ public class Accounts {
         byte[] salt = null;
         byte[] hash = null;
         String uid = null;
+        boolean disabled = false;
         lock.lock();
         try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(
-                "SELECT id, pw_salt, pw_hash FROM users WHERE lower(name)=lower(?)")) {
+                "SELECT id, pw_salt, pw_hash, disabled FROM users WHERE lower(name)=lower(?)")) {
             ps.setString(1, name);
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
                     uid = rs.getString("id");
                     salt = rs.getBytes("pw_salt");
                     hash = rs.getBytes("pw_hash");
+                    disabled = rs.getInt("disabled") != 0;
                 }
             }
         } catch (SQLException e) {
@@ -288,6 +312,9 @@ public class Accounts {
         }
         if (!matches(hash, pbkdf2(password, salt))) {
             throw new Problem(LOGIN_FAILED, 401);
+        }
+        if (disabled) {
+            throw new Problem("该账号已被停用，请联系站点管理员。", 403);
         }
         return uid;
     }
@@ -320,6 +347,175 @@ public class Accounts {
             throw new Problem("账户库不可用。", 500);
         } finally {
             lock.unlock();
+        }
+    }
+
+    // ---------------------------------------------------------------- 管理后台
+
+    /** 后台列表只暴露必要的账户字段，绝不包含盐、口令哈希或令牌。 */
+    public record AccountInfo(String id, String name, String email, String created,
+                              String role, boolean disabled, int sessions) {
+    }
+
+    private record AccountState(String role, boolean disabled) {
+    }
+
+    /** 当前会话账户是否是可用的管理员。 */
+    public boolean isAdmin(String uid) {
+        if (uid == null || uid.isEmpty()) {
+            return false;
+        }
+        ensure();
+        lock.lock();
+        try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(
+                "SELECT 1 FROM users WHERE id=? AND role='admin' AND disabled=0")) {
+            ps.setString(1, uid);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 后台账户列表：按注册时间排序，附当前有效会话数。 */
+    public List<AccountInfo> listUsers() {
+        ensure();
+        lock.lock();
+        try (Connection conn = connect(); PreparedStatement ps = conn.prepareStatement(
+                "SELECT u.id, u.name, u.email, u.created, COALESCE(u.role,'user') AS role, "
+                        + "COALESCE(u.disabled,0) AS disabled, "
+                        + "(SELECT COUNT(*) FROM sessions s WHERE s.uid=u.id AND s.expires>=?) AS sessions "
+                        + "FROM users u ORDER BY u.created, u.rowid")) {
+            ps.setLong(1, System.currentTimeMillis());
+            List<AccountInfo> out = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new AccountInfo(rs.getString("id"), rs.getString("name"), rs.getString("email"),
+                            rs.getString("created"), rs.getString("role"), rs.getInt("disabled") != 0,
+                            rs.getInt("sessions")));
+                }
+            }
+            return out;
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 停用/恢复账户；停用立即吊销其全部会话，且不允许停用最后一个可用管理员。 */
+    public void setDisabled(String uid, boolean disabled) {
+        ensure();
+        lock.lock();
+        try (Connection conn = connect()) {
+            conn.setAutoCommit(false);
+            try {
+                AccountState state = accountState(conn, uid);
+                if (state == null) {
+                    throw new Problem("账户不存在。", 404);
+                }
+                if (disabled && !state.disabled && "admin".equals(state.role) && enabledAdmins(conn) <= 1) {
+                    throw new Problem("至少保留一个可用的管理员账号。", 400);
+                }
+                try (PreparedStatement ps = conn.prepareStatement("UPDATE users SET disabled=? WHERE id=?")) {
+                    ps.setInt(1, disabled ? 1 : 0);
+                    ps.setString(2, uid);
+                    ps.executeUpdate();
+                }
+                if (disabled) {
+                    deleteSessions(conn, uid);
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException failure) {
+                rollback(conn);
+                throw failure;
+            }
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 设置/取消管理员；不允许取消最后一个可用管理员。 */
+    public void setRole(String uid, boolean admin) {
+        ensure();
+        lock.lock();
+        try (Connection conn = connect()) {
+            conn.setAutoCommit(false);
+            try {
+                AccountState state = accountState(conn, uid);
+                if (state == null) {
+                    throw new Problem("账户不存在。", 404);
+                }
+                boolean currentlyAdmin = "admin".equals(state.role);
+                if (!admin && currentlyAdmin && !state.disabled && enabledAdmins(conn) <= 1) {
+                    throw new Problem("至少保留一个可用的管理员账号。", 400);
+                }
+                try (PreparedStatement ps = conn.prepareStatement("UPDATE users SET role=? WHERE id=?")) {
+                    ps.setString(1, admin ? "admin" : "user");
+                    ps.setString(2, uid);
+                    ps.executeUpdate();
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException failure) {
+                rollback(conn);
+                throw failure;
+            }
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 强制某账户下线：删除其全部会话，已打开的页面下一次请求即失去身份。 */
+    public void revokeAllSessions(String uid) {
+        ensure();
+        lock.lock();
+        try (Connection conn = connect()) {
+            if (accountState(conn, uid) == null) {
+                throw new Problem("账户不存在。", 404);
+            }
+            deleteSessions(conn, uid);
+        } catch (SQLException e) {
+            throw new Problem("账户库不可用。", 500);
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    private static AccountState accountState(Connection conn, String uid) throws SQLException {
+        if (uid == null || uid.isEmpty()) {
+            return null;
+        }
+        try (PreparedStatement ps = conn.prepareStatement("SELECT role, disabled FROM users WHERE id=?")) {
+            ps.setString(1, uid);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return null;
+                }
+                return new AccountState(rs.getString("role"), rs.getInt("disabled") != 0);
+            }
+        }
+    }
+
+    private static int enabledAdmins(Connection conn) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT COUNT(*) FROM users WHERE role='admin' AND disabled=0");
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
+
+    private static void deleteSessions(Connection conn, String uid) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM sessions WHERE uid=?")) {
+            ps.setString(1, uid);
+            ps.executeUpdate();
         }
     }
 
@@ -364,18 +560,21 @@ public class Accounts {
         try (Connection conn = connect()) {
             String uid = null;
             boolean expired = false;
+            boolean disabled = false;
             try (PreparedStatement ps = conn.prepareStatement(
-                    "SELECT uid, expires FROM sessions WHERE token_hash=?")) {
+                    "SELECT s.uid, s.expires, u.disabled FROM sessions s "
+                            + "JOIN users u ON u.id=s.uid WHERE s.token_hash=?")) {
                 ps.setString(1, hash);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
                         uid = rs.getString("uid");
                         expired = rs.getLong("expires") < now;
+                        disabled = rs.getInt("disabled") != 0;
                     }
                 }
             }
-            if (expired) {
-                // 过期即清，会话表不会只增不减
+            if (expired || disabled) {
+                // 过期或被停用的会话立即清掉，会话表不会只增不减
                 drop(conn, hash);
                 return null;
             }

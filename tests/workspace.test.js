@@ -10,7 +10,7 @@ function app() {
   const document = {documentElement:{dataset:{}}, querySelector:()=>({addEventListener(){}}),addEventListener(){}};
   const context = vm.createContext({document,crypto});
   function run(js) {return vm.runInContext(js,context)}
-  for(const name of ['samples','icons','core','views','workspace','connections','sea']) {
+  for(const name of ['samples','icons','core','views','workspace','connections','sea','hub']) {
     run(fs.readFileSync(path.join(__dirname,'../public/'+name+'.js'),'utf8'));
   }
   run('let genJob;state=initial();const c=state.courses[0];');
@@ -107,11 +107,64 @@ test('侧栏以知新、温故、游戏标注入口，分组标题不可点击',
  const groups=[...html.matchAll(/<nav\b[^>]*aria-labelledby="([^"]+)"[^>]*>([\s\S]*?)<\/nav>/g)];
  assert.equal(groups.length,3);
  assert.notEqual(groups[0][1],groups[1][1]);
- const expected=[['知新',['我的资料','知屿','行海','线索','观澜']],['温故',['复习计划','错题本','记忆潮汐']],['游戏',['海难法庭']]];
+ const top=html.match(/<nav\b[^>]*aria-label="常用入口"[^>]*>([\s\S]*?)<\/nav>/);
+ assert.ok(top,'我的资料与循证应有独立的置顶入口');
+ assert.deepEqual([...top[1].matchAll(/<span>([^<]+)<\/span>/g)].map(m=>m[1]),['我的资料','循证']);
+ assert.match(top[1],/<span>循证<\/span><small>科学方法<\/small>/);
+ assert.ok(html.indexOf('aria-label="常用入口"')<html.indexOf('aria-labelledby="nav-learn"'));
+ const expected=[['知新',['知屿','行海','线索','观澜']],['温故',['复习计划','错题本','记忆潮汐']],['游戏',['海难法庭']]];
  groups.forEach(([,id,body],i)=>{
   const [title,links]=expected[i];
   assert.ok(body.trimStart().startsWith('<div class="nav-title" id="'+id+'">'+title+'</div>'));
   assert.equal((body.match(/<a\b/g)||[]).length,links.length);
   assert.deepEqual([...body.matchAll(/<span>([^<]+)<\/span>/g)].map(m=>m[1]),links);
  });
+});
+test('手机底栏五个入口直达知新与温故独立页，我的资料页保留循证指南',()=>{
+ const run=app();
+ run('var nodes={"#header":{innerHTML:""},"#foot":{innerHTML:""}};document.querySelector=q=>nodes[q];header();');
+ const foot=run('nodes["#foot"].innerHTML');
+ assert.deepEqual([...foot.matchAll(/<span>([^<]+)<\/span>/g)].map(m=>m[1]),['我的资料','知新','上传','温故','更多']);
+ assert.match(foot,/href="#learn"/);
+ assert.match(foot,/href="#review"/);
+ assert.doesNotMatch(foot,/group-nav/);
+ assert.match(foot,/class="mobile-add"/);
+ run('route=["learn"];header();');
+ const learnFoot=run('nodes["#foot"].innerHTML');
+ assert.match(learnFoot,/<a href="#learn" aria-current="page">/);
+ run('route=["review"];header();');
+ assert.match(run('nodes["#foot"].innerHTML'),/<a href="#review" aria-current="page">/);
+
+ const learn=run('learnHub()');
+ assert.match(learn,/hub-page--day/);
+ assert.match(learn,/卷一 · 晨岸/);
+ assert.match(learn,/四处可去/);
+ assert.match(learn,/接着读/);
+ assert.match(learn,new RegExp('href="#course/'+run('c.id')+'/files"'));
+ assert.equal((learn.match(/class="hub-place"/g)||[]).length,4);
+ assert.deepEqual([...learn.matchAll(/hub-place-name">([^<]+)</g)].map(m=>m[1]),['知屿','行海','线索','观澜']);
+ assert.match(learn,/href="#darkroom"/);
+ assert.match(learn,/href="#shelf"/);
+
+ const review=run('reviewHub()');
+ assert.match(review,/hub-page--night/);
+ assert.match(review,/卷二 · 夜航/);
+ assert.match(review,/今夜可去/);
+ assert.match(review,/href="#plan"/);
+ assert.match(review,/href="#wrong"/);
+ assert.match(review,/href="#tide"/);
+ assert.equal((review.match(/class="hub-night-row"/g)||[]).length,3);
+ assert.match(review,/潮水会记得你停在哪里/);
+
+ const home=run('home()');
+ assert.match(home,/class="ah-guide"/);
+ assert.match(home,/href="#methods"/);
+ assert.match(home,/先看怎么学/);
+
+ run('state.courses=[];');
+ const freshReview=run('reviewHub()');
+ assert.match(freshReview,/没有要回看的/);
+ const freshLearn=run('learnHub()');
+ assert.match(freshLearn,/hub-empty-day/);
+ assert.match(freshLearn,/data-do="import"/);
 });

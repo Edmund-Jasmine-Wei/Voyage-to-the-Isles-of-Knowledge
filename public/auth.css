@@ -9,7 +9,13 @@
 .ag-mark{width:54px;height:54px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
 .ag-title{margin:12px 0 4px;font-size:29px;font-weight:700;letter-spacing:.34em;text-indent:.34em;
  background:linear-gradient(180deg,#f2ddb0 0%,#d9a05b 78%,#b9834a 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.ag-sub{margin:0 0 24px;color:#8fa8bf;font-size:13px;letter-spacing:.24em;text-indent:.24em}
+.ag-sub{margin:0 0 18px;color:#8fa8bf;font-size:13px;letter-spacing:.16em;text-indent:.16em}
+.ag-points{list-style:none;margin:0 0 20px;padding:0;text-align:left;color:#9db3c9;font-size:12.5px;line-height:1.75}
+.ag-points li{position:relative;padding-left:15px;margin:4px 0}
+.ag-points li::before{content:"";position:absolute;left:2px;top:.72em;width:5px;height:5px;border-radius:50%;background:#d9a05b}
+.ag-field[hidden]{display:none}
+.ag-show{display:flex;align-items:center;gap:7px;margin:-3px 0 12px;color:#8fa8bf;font-size:12px;text-align:left;cursor:pointer}
+.ag-show input{width:auto;margin:0;accent-color:#d9a05b}
 .ag-tabs{display:flex;gap:10px;margin-bottom:22px;border-bottom:1px solid rgba(143,168,191,.24)}
 .ag-tab{flex:1;padding:10px 4px;border:0;border-bottom:2px solid transparent;background:none;
  color:#8fa8bf;font:inherit;font-size:15px;letter-spacing:.2em;text-indent:.2em;cursor:pointer}
@@ -33,6 +39,7 @@
 .profile-logout:hover{color:var(--ink);border-color:var(--muted)}
 
 /* —— 找回中心（password-recovery 组 3）—— 与登录卡同一夜色，鎏金只做提示线。 */
+.ag-guest{margin:14px 0 0}
 .ag-links{margin:14px 0 0;text-align:center}
 .ag-link{border:0;background:none;color:#9fb6cb;font:inherit;font-size:13px;letter-spacing:.06em;
  cursor:pointer;padding:2px 4px;border-radius:6px;text-decoration:underline dotted;text-underline-offset:3px}

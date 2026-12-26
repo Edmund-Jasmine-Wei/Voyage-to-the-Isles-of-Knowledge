@@ -31,7 +31,8 @@ import java.util.regex.Pattern;
 public class GuardFilter extends OncePerRequestFilter {
 
     public static final String CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; "
-            + "img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+            + "img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; "
+            + "form-action 'self'; frame-ancestors 'none'";
 
     /** 云部署档案：空=纯本机（无口令、只回环）。仅当显式配置才放宽，本地双击行为不变。 */
     private final String password;
@@ -124,6 +125,7 @@ public class GuardFilter extends OncePerRequestFilter {
         response.setHeader("Cache-Control", cache);
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+        response.setHeader("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
         response.setHeader("Referrer-Policy", "no-referrer");
         response.setHeader("Content-Security-Policy", CSP);
     }

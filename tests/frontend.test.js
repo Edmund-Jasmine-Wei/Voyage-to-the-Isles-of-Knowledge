@@ -83,7 +83,7 @@ function loadCore(extra = {}, files = ['samples', 'icons', 'core', 'generate']) 
       documentElement: { dataset: {} }, body: node(),
       querySelector, querySelectorAll: () => [], addEventListener() {}, createElement: node,
     },
-    location: { protocol: 'http:', hash: '#home' },
+    location: { protocol: 'http:', hostname: '127.0.0.1', hash: '#home' },
     history: { replaceState() {} },
     window: { scrollTo() {}, addEventListener() {} },
     setTimeout, clearTimeout, setInterval, clearInterval,
@@ -148,7 +148,7 @@ test('the boot banner separates temporary mode from a broken service', () => {
   const src = fs.readFileSync(require.resolve('../public/app.js'), 'utf8');
   const fn = src.match(/function bootBanner\(\)\{[\s\S]*?\n\}/);
   assert.ok(fn, 'app.js 需要一个独立的 bootBanner() 纯函数供 render 使用');
-  const show = vars => vm.runInNewContext('(' + fn[0] + ')()', { h: v => String(v ?? ''), assetBootError: '', ...vars });
+  const show = vars => vm.runInNewContext('(' + fn[0] + ')()', { h: v => String(v ?? ''), assetBootError: '', localRuntime: () => true, ...vars });
 
   const asset = show({ volatile: false, bootError: '本机服务异常', assetBootError: '脚本加载失败' });
   assert.match(asset, /^<div class="note error">页面资源加载失败：脚本加载失败。/);
@@ -165,6 +165,14 @@ test('the boot banner separates temporary mode from a broken service', () => {
   assert.doesNotMatch(broken, /临时模式/);
 
   assert.equal(show({ volatile: false, bootError: '' }), '');
+
+  // 云端部署：不再出现本机文件与服务窗口的指引
+  const hosted = { localRuntime: () => false };
+  assert.match(show({ ...hosted, volatile: true }), /未连接服务器，当前为临时模式/);
+  assert.doesNotMatch(show({ ...hosted, volatile: true }), /\.cmd/);
+  assert.match(show({ ...hosted, volatile: false, bootError: '数据库损坏。' }), /^<div class="note error">服务器异常：数据库损坏。/);
+  assert.match(show({ ...hosted, volatile: false, bootError: '数据库损坏。' }), /联系站点管理员/);
+  assert.match(show({ ...hosted, volatile: false, assetBootError: '脚本加载失败' }), /请检查网络连接后重试/);
 });
 
 test('a paused generation job explains itself without looking like a failure', () => {

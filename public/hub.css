@@ -1,0 +1,364 @@
+/* 手机端独立入口页：知新 · 晨岸 / 温故 · 夜航
+   沿用站点的海岸画册与夜航星图，不跟随桌面端左右分栏。 */
+.hub-page{
+  position:relative;
+  background:var(--bg);
+  color:var(--text);
+}
+.hub-page--day{
+  --hub-title:#112f40;
+  --hub-kicker:#174552;
+  --hub-line-ink:#244856;
+  --hub-rule:var(--line);
+  --hub-focus:var(--accent);
+}
+[data-theme=dark] .hub-page--day{
+  --hub-title:#f3f7f8;
+  --hub-kicker:#e8f2f7;
+  --hub-line-ink:#dbe9ee;
+  --hub-rule:var(--line);
+  --hub-focus:var(--accent);
+}
+.hub-page--night{
+  --hub-night:#0c1625;
+  --hub-night-deep:#080f1b;
+  --hub-ivory:#efd199;
+  --hub-star:#b0ceed;
+  --hub-night-text:#edf3fb;
+  --hub-night-muted:#9fb3c9;
+  --hub-night-line:rgba(176,206,237,.16);
+  --hub-focus:var(--hub-ivory);
+  background:var(--hub-night);
+  color:var(--hub-night-text);
+}
+
+/* 桌面端只作深链落地：窄幅成册，手机端再去掉外框 */
+#app.hub-shell > .hub-page{max-width:820px;overflow:hidden;border-radius:22px;border:1px solid var(--line);box-shadow:0 20px 50px -36px #0a2530}
+#app.hub-shell > .hub-page--night{border-color:var(--hub-night-line);box-shadow:0 24px 60px -30px #020811}
+.hub-hero{
+  position:relative;
+  display:flex;
+  align-items:flex-end;
+  min-height:400px;
+  overflow:hidden;
+  isolation:isolate;
+}
+.hub-hero--day{background:#c9e7f3}
+.hub-coast{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:62% 55%;
+  user-select:none;
+  pointer-events:none;
+}
+.hub-veil{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:linear-gradient(180deg,rgba(251,250,245,.06) 0%,rgba(251,250,245,0) 22%,rgba(251,250,245,.1) 52%,rgba(251,250,245,.72) 84%,var(--bg) 100%);
+}
+[data-theme=dark] .hub-veil{
+  background:linear-gradient(180deg,rgba(7,16,28,.58) 0%,rgba(7,16,28,.22) 36%,rgba(7,16,28,.62) 72%,var(--bg) 100%);
+}
+.hub-hero-copy{
+  position:relative;
+  z-index:2;
+  width:100%;
+  padding:100px 24px 27px;
+}
+.hub-kicker{
+  display:flex;
+  align-items:center;
+  gap:9px;
+  margin:0;
+  color:var(--hub-kicker);
+  font-size:11px;
+  font-weight:600;
+  letter-spacing:.2em;
+  line-height:1.4;
+}
+.hub-kicker::before{content:"";width:18px;height:1px;background:currentColor;opacity:.58}
+.hub-title{
+  margin:6px 0 8px;
+  color:var(--hub-title);
+  font-family:var(--serif);
+  font-weight:900;
+  line-height:.95;
+  letter-spacing:.06em;
+  -webkit-text-stroke:.55px currentColor;
+}
+.hub-hero--day .hub-title{font-size:76px}
+.hub-line{
+  margin:0;
+  color:var(--hub-line-ink);
+  font-family:var(--serif);
+  font-size:15px;
+  letter-spacing:.06em;
+  line-height:1.5;
+}
+
+.hub-hero--night{height:400px;align-items:stretch;background:var(--hub-night)}
+.hub-sky{position:absolute;inset:0;display:block;width:100%;height:100%}
+.hub-night-veil{
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  background:radial-gradient(120% 80% at 0% 26%,rgba(7,16,28,.68) 0%,rgba(7,16,28,.22) 46%,rgba(7,16,28,0) 66%),linear-gradient(180deg,transparent 58%,rgba(7,16,28,.42) 100%);
+}
+.hub-hero--night .hub-hero-copy{position:absolute;top:88px;left:24px;right:24px;padding:0;width:auto}
+.hub-hero--night .hub-kicker{color:var(--hub-ivory)}
+.hub-hero--night .hub-title{
+  color:#f8f3e6;
+  font-size:72px;
+  margin:7px 0 8px;
+  -webkit-text-stroke:0;
+  text-shadow:0 2px 24px rgba(4,10,20,.55);
+}
+.hub-hero--night .hub-line{color:#c9d9ea}
+
+.hub-body{padding:6px 22px 0}
+.hub-body--night{padding:2px 22px 0}
+
+.hub-eyebrow{margin:0 0 5px;color:var(--warm);font-size:10.5px;font-weight:600;letter-spacing:.16em}
+.hub-resume{
+  display:grid;
+  grid-template-columns:auto 1fr auto;
+  align-items:center;
+  gap:14px;
+  width:100%;
+  margin-top:14px;
+  padding:16px 0 18px;
+  border-top:1px solid var(--hub-rule);
+  border-bottom:1px solid var(--hub-rule);
+  background:transparent;
+  color:var(--ink);
+  text-align:left;
+}
+.hub-resume:hover{color:var(--ink)}
+.hub-resume-seal{
+  display:grid;
+  place-items:center;
+  width:30px;
+  height:30px;
+  border:1px solid var(--warm);
+  border-radius:2px;
+  color:var(--warm);
+  background:var(--warm-bg);
+  font-family:var(--serif);
+  font-size:15px;
+  line-height:1;
+  transform:rotate(-3deg);
+}
+.hub-resume-copy{display:block;min-width:0}
+.hub-resume-eyebrow{display:block;color:var(--warm);font-size:10.5px;font-weight:600;letter-spacing:.16em}
+.hub-resume-title{display:block;margin-top:4px;color:var(--hub-title);font-family:var(--serif);font-size:20px;font-weight:700;line-height:1.3;letter-spacing:.01em}
+.hub-resume-meta{display:block;margin-top:3px;color:var(--dim);font-size:12px;line-height:1.4}
+.hub-resume-go{display:block;color:var(--ink);transition:transform .18s ease}
+.hub-resume:hover .hub-resume-go{transform:translateX(3px)}
+.hub-resume:active{background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent) 8%,transparent),transparent)}
+
+.hub-contents{margin-top:27px}
+.hub-contents-head,
+.hub-night-head{
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  margin-bottom:7px;
+}
+.hub-contents-head h3{
+  margin:0;
+  color:var(--hub-title);
+  font-family:var(--serif);
+  font-size:21px;
+  font-weight:700;
+  letter-spacing:.04em;
+}
+.hub-contents-head span{color:var(--dim);font-size:11px;letter-spacing:.08em;white-space:nowrap}
+.hub-place-list{border-top:1px solid var(--hub-rule)}
+.hub-place{
+  display:grid;
+  grid-template-columns:26px 1fr 22px;
+  align-items:center;
+  gap:10px;
+  width:100%;
+  min-height:68px;
+  padding:13px 0;
+  border-bottom:1px solid var(--hub-rule);
+  background:transparent;
+  color:var(--ink);
+  text-align:left;
+}
+.hub-place:hover{color:var(--ink)}
+.hub-place-no{color:var(--warm);font-family:Georgia,"Times New Roman",serif;font-size:15px;font-style:italic;line-height:1;text-align:left;opacity:.88}
+.hub-place-copy{display:block;min-width:0}
+.hub-place-name{display:block;color:var(--hub-title);font-family:var(--serif);font-size:22px;font-weight:700;line-height:1.22;letter-spacing:.04em;transition:color .18s ease}
+.hub-place-note{display:block;margin-top:3px;color:var(--muted);font-size:12px;line-height:1.4;letter-spacing:.01em}
+.hub-place-go{display:flex;justify-content:flex-end;color:var(--hub-title);transition:transform .18s ease}
+.hub-place:hover .hub-place-name{color:var(--accent)}
+.hub-place:hover .hub-place-go{transform:translateX(3px)}
+.hub-place:active{background:color-mix(in srgb,var(--accent) 5%,transparent)}
+
+.hub-empty-day{
+  display:grid;
+  grid-template-columns:112px 1fr;
+  gap:16px;
+  align-items:center;
+  padding:20px 0 8px;
+  border-top:1px solid var(--hub-rule);
+}
+.hub-empty-art{display:block;width:100%;height:auto;color:var(--accent);overflow:visible}
+.hub-empty-copy h3{margin:0 0 5px;color:var(--hub-title);font-family:var(--serif);font-size:24px;font-weight:700;letter-spacing:.03em;line-height:1.3}
+.hub-empty-copy p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.hub-text-action{
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  margin-top:4px;
+  padding:9px 0 5px;
+  border:0;
+  border-bottom:1px solid currentColor;
+  border-radius:0;
+  background:transparent;
+  color:var(--accent);
+  font-size:13px;
+  letter-spacing:.04em;
+}
+.hub-text-action:hover{color:var(--accent)}
+.hub-text-action svg{flex:none;transition:transform .18s ease}
+.hub-text-action:hover svg{transform:translateX(3px)}
+
+/* 温故 · 夜航 */
+.hub-night-empty{margin:10px 0 18px;padding-bottom:15px;border-bottom:1px solid var(--hub-night-line)}
+.hub-night-empty p{margin:0;color:#b8c9db;font-size:13px;line-height:1.8}
+.hub-night-empty .hub-text-action{margin-top:2px;color:var(--hub-ivory);border-bottom-color:rgba(239,209,153,.52)}
+.hub-night-empty .hub-text-action:hover{color:var(--hub-ivory)}
+.hub-night-head{margin:9px 0 7px}
+.hub-night-head h3{
+  margin:0;
+  color:var(--hub-ivory);
+  font-family:var(--serif);
+  font-size:20px;
+  font-weight:700;
+  letter-spacing:.04em;
+}
+.hub-night-head span{color:var(--hub-night-muted);font-size:11px;letter-spacing:.08em;white-space:nowrap}
+.hub-night-list{position:relative}
+.hub-night-list::before{content:"";position:absolute;left:13px;top:38px;bottom:38px;border-left:1px dashed rgba(176,206,237,.18)}
+.hub-night-row{
+  position:relative;
+  display:grid;
+  grid-template-columns:26px 1fr auto;
+  align-items:center;
+  gap:12px;
+  width:100%;
+  min-height:78px;
+  padding:14px 0;
+  border-bottom:1px solid var(--hub-night-line);
+  background:transparent;
+  color:var(--hub-night-text);
+  text-align:left;
+}
+.hub-night-row:first-child{border-top:1px solid var(--hub-night-line)}
+.hub-night-row:hover{color:var(--hub-night-text)}
+.hub-star{display:grid;place-items:center;width:26px;height:26px}
+.hub-star svg{display:block;width:17px;height:17px;filter:drop-shadow(0 0 6px rgba(239,209,153,.3))}
+.hub-star--gold{color:var(--hub-ivory)}
+.hub-star--blue{color:var(--hub-star)}
+.hub-star--pale{color:#f2f2eb}
+.hub-night-copy{display:block;min-width:0}
+.hub-night-name{display:block;color:#f1f5fc;font-family:var(--serif);font-size:22px;font-weight:700;line-height:1.25;letter-spacing:.03em;transition:color .18s ease}
+.hub-night-note{display:block;margin-top:5px;color:var(--hub-night-muted);font-size:12px;line-height:1.5}
+.hub-night-side{display:flex;align-items:center;gap:8px;color:#9db2c9}
+.hub-night-row .hub-night-side svg{display:block;transition:transform .18s ease}
+.hub-night-row:hover .hub-night-name{color:var(--hub-ivory)}
+.hub-night-row:hover .hub-night-side{color:#e0e9f4}
+.hub-night-row:hover .hub-night-side svg{transform:translateX(3px)}
+.hub-night-row:active{background:rgba(255,255,255,.035)}
+.hub-night-quiet{margin:22px 0 0;color:var(--hub-night-muted);font-family:var(--serif);font-size:12px;letter-spacing:.06em;line-height:1.7;text-align:center}
+.hub-page :is(a,button):focus-visible{outline:2px solid var(--hub-focus);outline-offset:3px}
+
+@media (max-width:700px){
+  #app.hub-shell{
+    max-width:none;
+    padding:0 0 calc(126px + env(safe-area-inset-bottom,0px));
+  }
+  #app.hub-shell > .hub-page{
+    max-width:none;
+    margin:0;
+    border:0;
+    border-radius:0;
+    box-shadow:none;
+  }
+  .hub-hero{min-height:400px}
+  .hub-title{-webkit-text-stroke-width:.45px}
+  .hub-hero--day .hub-title{font-size:76px}
+  .hub-hero--night .hub-title{font-size:72px}
+  .hub-hero-copy{padding:100px 22px 27px}
+  .hub-hero--night .hub-hero-copy{top:88px;left:22px;right:22px;padding:0}
+  .hub-body{padding-inline:22px}
+  .hub-empty-day{grid-template-columns:96px 1fr;gap:14px}
+  .hub-place-name,.hub-night-name{font-size:22px}
+
+  body.hub-night-page{
+    --hub-night:#0c1625;
+    --hub-night-deep:#080f1b;
+    --hub-ivory:#efd199;
+    --hub-star:#b0ceed;
+    --hub-night-text:#edf3fb;
+    --hub-night-muted:#9fb3c9;
+    --hub-night-line:rgba(176,206,237,.16);
+    --hub-focus:var(--hub-ivory);
+    background:var(--hub-night);
+  }
+  body.hub-night-page #header .mobile-top{
+    background:rgba(10,20,35,.9);
+    background:color-mix(in srgb,var(--hub-night) 94%,transparent);
+    box-shadow:0 1px 0 var(--hub-night-line);
+  }
+  body.hub-night-page #header .mobile-top .brand{color:#f4f8ff}
+  body.hub-night-page #header .mobile-top .icon{
+    background:rgba(255,255,255,.07);
+    color:#d9e6f4;
+  }
+  body.hub-night-page #foot{
+    background:rgba(12,23,39,.9);
+    background:color-mix(in srgb,var(--hub-night) 93%,transparent);
+    border-color:var(--hub-night-line);
+    box-shadow:0 18px 46px -18px #000c,0 1px 0 #ffffff14 inset;
+  }
+  body.hub-night-page #foot nav a,
+  body.hub-night-page #foot nav button{color:#9fb3c9}
+  body.hub-night-page #foot nav a[aria-current],
+  body.hub-night-page #foot nav button.is-current{
+    background:rgba(239,209,153,.13);
+    color:#f6f8fc;
+  }
+  body.hub-night-page #foot nav a[aria-current] svg{stroke-width:2.2}
+  body.hub-night-page #foot nav .mobile-add{
+    border-color:var(--hub-night);
+    background:linear-gradient(145deg,#f0d8a5,#b58c50);
+    color:#172735;
+    box-shadow:0 12px 26px -9px #000a;
+  }
+  body.hub-night-page #foot nav .mobile-add:hover{color:#172735}
+  body.hub-night-page #toast{bottom:calc(108px + env(safe-area-inset-bottom,0px))}
+}
+
+@media (max-height:720px) and (max-width:700px){
+  .hub-hero{min-height:340px}
+  .hub-hero--night{height:340px}
+  .hub-hero--day .hub-title{font-size:64px}
+  .hub-hero--night .hub-title{font-size:60px}
+  .hub-hero-copy{padding-top:80px;padding-bottom:22px}
+  .hub-hero--night .hub-hero-copy{top:70px}
+}
+
+/* 桌面深链时也不要出现手机端的悬浮底栏 */
+@media (min-width:701px){
+  .hub-page .hub-body{padding-bottom:34px}
+}

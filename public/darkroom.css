@@ -204,3 +204,28 @@ button svg{flex:none}
 #picks .dr-pick-go:hover{color:var(--lamp)}
 .dr-next{display:inline-flex;align-items:center;gap:8px;margin-top:16px;color:#ffad86;text-decoration:none;border-bottom:1px dashed #ff804f66;padding-bottom:2px}
 .dr-next:hover{color:var(--lamp);border-bottom-color:var(--lamp)}
+
+/* Mobile ergonomics for the darkroom: safe-area top, comfortable hit targets,
+   and 16px fields so iOS does not zoom the page when a field gets focus. */
+@media(max-width:730px){
+ .top{height:auto;min-height:56px;padding-top:env(safe-area-inset-top,0px)}
+ .identity,.library{min-height:44px}
+ .identity{display:inline-flex;align-items:center}
+ .square{position:relative}
+ .square::after{content:"";position:absolute;inset:-7px}
+ .caption button{min-width:44px;min-height:44px;justify-content:center}
+ .origin{min-height:44px}
+ .btn{min-height:44px}
+ .decktop .btn{position:relative}
+ .decktop .btn::after{content:"";position:absolute;inset:-7px 0}
+ #drawer .tools button{min-height:44px}
+ #darkroom input,#darkroom textarea,#darkroom select,
+ #kt input,#kt select,#kt textarea{font-size:16px}
+ .bookhead{min-height:44px}
+ .bookhead button{min-width:44px;min-height:44px;justify-content:center}
+ .decktop .btn{min-height:44px}
+ .swap{position:absolute}
+ .swap::after{content:"";position:absolute;inset:-7px}
+ #apply,#all,.dr-next{min-height:44px}
+ .dr-next{align-items:center}
+}

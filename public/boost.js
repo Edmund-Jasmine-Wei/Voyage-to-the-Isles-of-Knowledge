@@ -16,7 +16,7 @@ renderDebate=function(){
  if(bar&&!bar.querySelector('.db-boost')){
   const on=debate.boostOn,live=typeof ai!=='undefined'&&ai&&ai.ai;
   bar.insertAdjacentHTML('beforeend',
-   `<button type="button" class="db-boost${on?' on':''}${live?'':' off'}" data-do="db-boost" aria-pressed="${on}" title="${live?'质询题面由模型改写 · 点击开关':'未接入模型：运行「接入模型.cmd」配置后可用'}">AI 增强 · ${live?(on?'开':'关'):'未接入'}</button>`);
+   `<button type="button" class="db-boost${on?' on':''}${live?'':' off'}" data-do="db-boost" aria-pressed="${on}" title="${live?'质询题面由模型改写 · 点击开关':(accountMode?'未接入模型：联系站点管理员配置后可用':'未接入模型：运行「接入模型.cmd」配置后可用')}">AI 增强 · ${live?(on?'开':'关'):'未接入'}</button>`);
  }
  if(debate.phase==='ask'&&debate.boostOn&&!debate.boostGaveUp){
   const i=debate.i,r=debate.rounds[i],b=debate.roundBoost[i];

@@ -124,3 +124,40 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
 @media(min-width:901px){.folio{max-height:calc(100vh - 180px);overflow:auto}}
 @media(max-width:740px){.mast .to-thread{border:none;padding:0}.mast-end{gap:15px}.mast-end span{display:none}.mast-end svg{width:20px;height:20px}.progress i{display:none}}
 .titlebar{flex-wrap:wrap}
+
+/* Mobile ergonomics: the top toolbar carries five icon actions. Give each a
+   44px target without letting the row push the page sideways; below 380px the
+   brand text and toolbar gap step down so all five still fit. */
+@media(max-width:740px){
+ .mast{gap:8px;padding-top:env(safe-area-inset-top,0px)}
+ .mast .brand{min-height:44px}
+ .mast-end{gap:2px}
+ .mast-end button{min-width:44px;min-height:44px}
+ .mast-end button span{display:none}
+ .course label{min-height:44px}
+ .course select{font-size:16px}
+ .row{min-height:44px}
+ .strip button,.modes button{min-height:44px}
+ #kt button{min-height:44px}
+ #kt input,#kt select,#kt textarea{font-size:16px}
+}
+@media(max-width:380px){
+ .mast{gap:6px}
+ .mast .brand{font-size:18px}
+ .mast .brand svg{width:32px;height:32px}
+ .mast-end{gap:1px}
+}
+@media(max-width:360px){
+ .mast{gap:4px}
+ .mast-end button{min-width:40px}
+}
+@media(max-width:340px){
+ .mast .brand{font-size:0;gap:0}
+ .mast .brand small{display:none}
+ .mast-end button{min-width:40px}
+}
+@media(max-width:740px){
+ .original, .folio button.action, .folio button.keep{
+  display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+ }
+}

@@ -171,6 +171,33 @@ class MaterialsTest {
     }
 
     @Test
+    void cleanInvisibleAndBrokenCharacters() {
+        TextNoise.Result result = TextNoise.clean("概\u200B念\u0007\uffFD");
+        assertEquals("概念", result.text());
+        assertEquals(2, result.invisible());
+        assertEquals(1, result.broken());
+        assertFalse(result.repairedMojibake());
+    }
+
+    @Test
+    void repairsCommonMojibake() {
+        TextNoise.Result result = TextNoise.clean("ä¸­æ–‡");
+        assertEquals("中文", result.text());
+        assertTrue(result.repairedMojibake());
+        assertEquals(0, result.broken());
+    }
+
+    @Test
+    void uploadNoiseIsRemovedAndReported() {
+        String raw = "概\u200B念\u0007 \uFFFD\n\n\n\n考点";
+        Map<String, Object> result = ParseService.parseMaterial("a.md", raw.getBytes(StandardCharsets.UTF_8));
+        assertEquals(List.of(Map.of("label", "第 1–5 行", "text", "概念\n考点")), pages(result));
+        List<String> warnings = warnings(result);
+        assertTrue(warnings.stream().anyMatch(warning -> warning.contains("2 个不可见")), warnings.toString());
+        assertTrue(warnings.stream().anyMatch(warning -> warning.contains("1 个无法识别")), warnings.toString());
+    }
+
+    @Test
     void pdfLocationsAndScans() {
         Map<String, Object> result = ParseService.parseMaterial("考卷.pdf", tinyPdf("exercise"));
         assertEquals(List.of(Map.of("label", "第 2 页", "text", "exercise")), pages(result));

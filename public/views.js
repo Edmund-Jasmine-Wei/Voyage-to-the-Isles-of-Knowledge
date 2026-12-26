@@ -40,7 +40,7 @@ function shelf(){
  ${iconBtn('sample-next','right','下一门')}</div>
  <div class="dots">${SAMPLES.map((x,i)=>`<button data-do="preview-sample" data-i="${i}" aria-label="${h(x.name)}" aria-pressed="${i===ui.sample}"></button>`).join('')}</div>
  <div id="preview-info">${previewCourse(s,exists)}</div></section>
- <section class="panel"><h2>分享我的课程</h2><p class="muted">先检查题目、答案与引文，再下载 JSON 课程包，自行发送给同学。只分享有权分发的内容，原始文件和练习记录留在本机。</p>
+ <section class="panel"><h2>分享我的课程</h2><p class="muted">先检查题目、答案与引文，再下载 JSON 课程包，自行发送给同学。只分享有权分发的内容，原始文件和练习记录${accountMode?'留在你的个人空间':'留在本机'}。</p>
  ${state.courses.filter(x=>x.points.length).map(c=>`<div class="book-row">${bookArt(c)}<div class="flex"><b>${h(c.name)}</b><p class="dim">${c.points.length} 个考点</p></div>${btn('share','预览并分享','share','white small',`data-c="${h(c.id)}"`)}</div>`).join('')||'<p class="dim">暂时没有可分享的考点。</p>'}</section>`;
 }
 function previewCourse(s,exists){
@@ -81,7 +81,7 @@ function courseView(c){
  ${t.n?`<div class="modes">${[['mix','edit'],['flash','flash'],['mock','clock'],['wrong','wrong']].map(([k,icon])=>btn('study',modes[k]+(k==='wrong'?` (${t.wrong})`:''),icon,k==='mix'?'primary':'white',`data-mode="${k}" ${k==='wrong'&&!t.wrong?'disabled':''}`)).join('')}${btn('more-modes','更多练习','down','white')}</div>`:''}</section>
  <section class="panel knowledge"><div class="between"><div class="tabs">${[['points','考点梳理',t.n],['sources','原始资料',c.sources.length],['fragments','碎片',fcount]].map(([key,v,n])=>`<button class="${ui.panel===key?'active':''}" data-do="panel" data-key="${key}">${v} (${n})</button>`).join('')}</div>${iconBtn('ai','ai','课程答疑')}</div>
  ${ui.panel==='fragments'?fragmentList(c):ui.panel==='sources'?sourceList(c):t.n?`<div class="filters">
- <label class="search">${ico('search',17)}<input type="search" id="find" placeholder="搜索考点或内容"></label>
+ <label class="search">${ico('search',17)}<input type="search" id="find" placeholder="搜索考点或内容" aria-label="搜索考点或内容" enterkeyhint="search"></label>
  <select aria-label="按资料筛选" id="source-filter">${pick([['','全部资料'],...c.sources.map(x=>[x.id,x.name])],ui.src)}</select>
  <select aria-label="按章节筛选" id="chapter">${pick([['','全部章节'],...[...new Set(c.points.map(p=>p.section))].map(x=>[x,x])])}</select>
  <select id="scope" aria-label="按状态筛选">${pick([['all','全部考点'],['focus','优先复习'],['new','尚未练习'],['wrong','待重练'],['ok','已掌握']],ui.scope)}</select></div>
@@ -116,13 +116,37 @@ function pointDetail(c,p){
  ${p.reason?`<div class="gen-block"><h4>考点依据</h4><p>${h(p.reason)}</p></div>`:''}
  ${reference(c,p)}${qhtml}${fhtml}`;
 }
+const MOBILE_POINT_PAGE=20;
+let pointPageKey='',pointPageLimit=MOBILE_POINT_PAGE;
 function pointList(c,q='',chapter=''){
  const items=c.points.filter(p=>(!ui.src||p.sourceId===ui.src)&&(!chapter||p.section===chapter)&&[p.title,p.body,p.section,p.explanation].join(' ').toLowerCase().includes(q.trim().toLowerCase())&&({all:true,new:!p.track,focus:p.priority===3,ok:p.track?.ok,wrong:missed(p)})[ui.scope]);
  const allLocal=c.points.every(p=>p.origin!=='ai');
- return items.map(p=>`<details id="point-${p.id}"><summary>
+ const mobile=typeof window!=='undefined'&&window.matchMedia&&window.matchMedia('(max-width:700px)').matches;
+ const activeRoute=typeof route!=='undefined'&&Array.isArray(route)?route:[];
+ if(!mobile){pointPageKey='';pointPageLimit=MOBILE_POINT_PAGE;}
+ else{
+  const key=[c.id,ui.src,ui.scope,q,chapter,activeRoute[0]==='course'?activeRoute[2]||'':''].join('|');
+  if(key!==pointPageKey){pointPageKey=key;pointPageLimit=MOBILE_POINT_PAGE;}
+  if(activeRoute[0]==='course'&&activeRoute[2]){
+   const target=items.findIndex(p=>p.id===activeRoute[2]);
+   if(target>=0)pointPageLimit=Math.max(pointPageLimit,target+1);
+  }
+ }
+ const shown=mobile?items.slice(0,pointPageLimit):items;
+ const more=mobile&&shown.length<items.length?`<div class="points-more"><button type="button" class="btn white" data-do="points-more">继续显示更多考点（余 ${items.length-shown.length} 个）</button></div>`:'';
+ return shown.map(p=>`<details id="point-${p.id}"><summary>
  <div class="flex"><strong>${h(p.title)}</strong><div class="dim">${h(p.section)}　${h(p.reason)}</div></div>
  ${p.origin==='ai'?'<span class="chip">AI 生成</span>':allLocal?'':'<span class="chip gray">本地整理</span>'}
  ${p.priority===3?'<span class="chip warm">重点</span>':''}<span class="chip ${missed(p)?'red':p.track?.ok?'':'gray'}">${missed(p)?'待重练':p.track?.ok?'已掌握':'未练习'}</span>${ico('down',17)}</summary>
  <div class="detail-body">${pointDetail(c,p)}
- <div class="actions"><a class="btn sea-btn small" href="#sea/${h(c.id)}/${h(p.id)}">${ico("compass",16)}在行海中串联</a>${btn('edit-point','校对','edit','white small',`data-p="${p.id}"`)}${btn('ai','提问','ai','white small',`data-p="${p.id}"`)}${btn('study','练习','flash','soft small',`data-mode="single" data-p="${p.id}"`)}</div></div></details>`).join('')||empty('search','没有符合条件的考点','请更换筛选条件或搜索词。')
+ <div class="actions"><a class="btn sea-btn small" href="#sea/${h(c.id)}/${h(p.id)}">${ico("compass",16)}在行海中串联</a>${btn('edit-point','校对','edit','white small',`data-p="${p.id}"`)}${btn('ai','提问','ai','white small',`data-p="${p.id}"`)}${btn('study','练习','flash','soft small',`data-mode="single" data-p="${p.id}"`)}</div></div></details>`).join('')+more||empty('search','没有符合条件的考点','请更换筛选条件或搜索词。')
+}
+function pointsMore(){
+ const host=$('#points');if(!host)return;
+ const before=pointPageLimit;
+ pointPageLimit+=MOBILE_POINT_PAGE;
+ host.innerHTML=pointList(current(),$('#find').value,$('#chapter').value);
+ const rows=[...host.children].filter(x=>x.tagName==='DETAILS');
+ const row=rows[before];
+ if(row){const sum=row.querySelector('summary');if(sum)sum.focus({preventScroll:true});row.scrollIntoView({block:'nearest'});}
 }

@@ -1,4 +1,5 @@
 /* 海岸画册首页（移植自 A 提案）：海天 hero + 课程切换 + 课程/错题双栏 */
+.ah-guide{display:none}
 .ah-bay{position:relative;isolation:isolate;background:#c9e7f3 url('assets/coast.webp') 62% 55%/cover no-repeat;border-radius:var(--round);min-height:clamp(320px,30vw,470px);display:flex;align-items:flex-end;overflow:hidden;box-shadow:var(--shadow)}
 .ah-bay:before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,#f4fbfa6e,#f4fbfa14 46%,transparent 68%);z-index:-1}
 .ah-banner{padding:clamp(24px,3.4vw,52px) clamp(24px,4vw,64px) clamp(56px,5vw,74px);width:min(62%,640px);color:var(--ink)}

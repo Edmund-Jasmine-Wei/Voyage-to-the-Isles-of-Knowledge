@@ -57,9 +57,3 @@
 - **官网**：FAQ 六问上线（安全/收费/找回/手机/BYOK/辩护哲学）；Release v0.9.0 发布并挂直链；仓库 topics 扩到 12
 - **进行中**：password-recovery 集成段（组 1-3 已完成：备用码、邮件通道、找回中心）
 
-## 凌晨补记：配额收官与 CI 修复
-
-- user-storage-quota 实施+对抗审查闭环：9 条确认问题全落地（逻辑占用口径免 VACUUM、backupImport 门、debates 32KB 帽、createJob 门、@Value 容错解析、WAL checkpoint 后量、TOCTOU 记软上限）；QuotaRoutesTest+QuotaDefaultModeTest 全绿
-- **揪出并修复两起"提交早于接线"事故**：① HEAD 曾引用未提交的 Store.logicalBytes（不可编译）② workspace.js 备用码入口漏提交致 CI 双红——均以最小补丁修复，CI 恢复全绿（5d59053）
-- 配额 jar 已构建（HEAD 干净版 37.5MB，Temp/zhiyu-quota-release.jar），**部署被本地到服务器的 TCP 线路中断阻塞**（ICMP 通、22/443 不通；海外 Canary 确认服务器健康）——线路恢复即推
-- 教训：并发会话共享工作区时，"提交的文件集合"必须与"测试引用的文件集合"对齐；提交前在隔离 worktree 跑一次干净 HEAD 测试

@@ -57,6 +57,7 @@ function dbInit(t) {
   const rounds = dbRounds(t);
   return { tid: t.id, rounds, i: 0, pHp: 3, mHp: rounds.length, hints: 0, log: [],
     ammo: threadMembers(t).length, badge: true,
+    deferred: [], di: 0, reviewDefer: false,
     start: Date.now(), phase: 'ask', shownHint: false, answer: '', checked: null };
 }
 // 子弹 = 线索里的碎片。空线索不开庭。
@@ -65,6 +66,36 @@ function dbThread() { return threadById(debate ? debate.tid : ''); }
 function dbElapsed() {
   const s = Math.floor((Date.now() - debate.start) / 1000);
   return [Math.floor(s / 60), s % 60].map(n => String(n).padStart(2, '0')).join(':');
+}
+// 当前正在进行的回合对象（待补庭阶段指向被暂缓的那一问，其余指向 d.i）。
+// reviewDefer：submit 把 phase 从 'defer' 切到 'review' 后，靠它记住这一场核对属于哪一问。
+function dbCurIdx() {
+  const d = debate;
+  if (d.phase === 'defer' || (d.phase === 'review' && d.reviewDefer)) return d.deferred[Math.min(d.di, d.deferred.length - 1)];
+  return Math.min(d.i, d.rounds.length - 1);
+}
+function dbCur() {
+  const d = debate;
+  return d ? d.rounds[dbCurIdx()] : null;
+}
+// 庭里的课程名：由线程碎片的 courseId 归并（跨课程用 / 连接），无线索碎片时回退线程名。
+function dbCourse(t) {
+  const ids = [...new Set(threadMembers(t).map(m => m.f.courseId).filter(Boolean))];
+  const names = ids.map(id => (getCourse(id) || {}).name).filter(Boolean);
+  return names.join(' / ');
+}
+// 每回合一条"终态"记录：暂缓被回面后取回面结果；血量中途耗尽未回面的暂缓，如实记未说清。
+function dbFinals() {
+  const d = debate;
+  return d.rounds.map((r, k) => {
+    const mk = d.log.find(x => x.idx === k && x.deferred);
+    const done = d.log.find(x => x.idx === k && x.deferDone);
+    const first = d.log.find(x => x.idx === k && !x.deferred && !x.deferDone);
+    if (done) return { ...done, wasDeferred: !!mk };
+    if (first) return { ...first, wasDeferred: false };
+    if (mk) return { kind: r.kind, idx: k, ok: false, hits: 0, total: r.keywords.length, hint: !!mk.hint, text: '', wasDeferred: true, unresolved: true };
+    return null;
+  }).filter(Boolean);
 }
 function dbHits(round, answer) {
   return round.keywords.map(k => ({ k, hit: answer.includes(k) }));
@@ -146,6 +177,19 @@ function dbDefs() {
    <symbol id="db-ic-book" viewBox="0 0 16 16"><path d="M8 3.4 C6.6 2.2 4.4 2 2.4 2.6 L2.4 12.8 C4.4 12.2 6.6 12.4 8 13.6 C9.4 12.4 11.6 12.2 13.6 12.8 L13.6 2.6 C11.6 2 9.4 2.2 8 3.4 Z M8 3.4 L8 13.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
    <symbol id="db-ic-replay" viewBox="0 0 16 16"><path d="M13.4 8 A5.4 5.4 0 1 1 8 2.6 C10.2 2.6 12 3.9 12.8 5.7 M12.8 2.9 L12.8 5.8 L9.9 5.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
    <symbol id="db-ic-shield" viewBox="0 0 16 16"><path d="M8 1.8 L13.4 4 V8 C13.4 11.4 10.6 13.6 8 14.6 C5.4 13.6 2.6 11.4 2.6 8 V4 Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 4.6 L9.4 7.2 L12 7.6 L10 9.6 L10.5 12.2 L8 11 L5.5 12.2 L6 9.6 L4 7.6 L6.6 7.2 Z" fill="currentColor" opacity=".8"/></symbol>
+   <!-- 铜版画锚点（摘样稿 46 levi-art）：天平悬于利维坦之首上的金线剪影，只作徽记不动版式 -->
+   <symbol id="db-crest" viewBox="0 0 64 64">
+    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
+     <circle cx="32" cy="9" r="4.2"/>
+     <path d="M32 13.2 V20 M12 22 Q32 16.4 52 22 M12 22 L7.6 29.6 M12 22 L16.4 29.6 M52 22 L47.6 29.6 M52 22 L56.4 29.6" stroke-width="1.1"/>
+     <path d="M7.6 29.6 Q12 34 16.4 29.6 M47.6 29.6 Q52 34 56.4 29.6" stroke-width="1.1"/>
+    </g>
+    <path d="M32 27 C21 27 13.4 34.6 12.8 44.4 C12.4 51.6 16 57.4 21 60.8 C25.2 63.4 28.8 64 32 64 C35.2 64 38.8 63.4 43 60.8 C48 57.4 51.6 51.6 51.2 44.4 C50.6 34.6 43 27 32 27 Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
+    <g fill="none" stroke="currentColor" stroke-width="1.1" opacity=".9">
+     <path d="M18 46 Q24.4 40.4 30.6 45.4 Q24.6 51.2 18 46 Z"/><path d="M33.4 45.4 Q39.6 40.4 46 46 Q39.4 51.2 33.4 45.4 Z"/>
+    </g>
+    <g fill="currentColor"><ellipse cx="24.2" cy="45.9" rx="1.5" ry="3.1"/><ellipse cx="39.8" cy="45.9" rx="1.5" ry="3.1"/></g>
+   </symbol>
   </defs></svg>`;
 }
 /* 利维坦巨像（样稿 open-stage 矢量）：核对态压近 looming，命中瞬间 shaken + 裂纹 */
@@ -185,25 +229,47 @@ function dbBar(t) {
     <svg class="g-br" viewBox="0 0 24 24" aria-hidden="true"><use href="#db-shell-broken"/></svg></span>`).join('');
   return `<header class="db-bar">
    <div class="db-acc">
-    <span class="db-face"><svg viewBox="0 0 56 46" role="img" aria-label="海怪检察官利维坦"><use href="#db-levi"/></svg></span>
+    <span class="db-face"><svg viewBox="0 0 56 46" role="img" aria-label="海怪检察官利维坦"><use href="#db-levi"/></svg><svg class="db-crest" viewBox="0 0 64 64" aria-hidden="true"><use href="#db-crest"/></svg></span>
     <span class="db-who"><b>利维坦</b><small>本案检察官</small></span>
     <span class="db-tents" role="img" aria-label="利维坦余血 ${d.mHp}/${n}，触手数即回合数">${tents}<span class="db-hnum">${d.mHp}/${n}</span></span>
    </div>
    <div class="db-claim">
     <small>本案主张 · 罪名</small>
     <h1 class="db-title">${h(t.claim || t.title)}</h1>
-    <p class="db-cmeta"><span class="db-ammo" title="子弹来自你串进线索的碎片">弹匣 ×${d.ammo}</span><i>·</i>${h(t.title)}<i>·</i>本地卷宗</p>
+    <p class="db-cmeta"><span class="db-ammo" title="子弹来自你串进线索的碎片">弹匣 ×${d.ammo}</span><i>·</i><span class="db-caseno">${h(caseNoText(caseNo(t)))}</span><i>·</i>${h(dbCourse(t) || t.title)}<i>·</i>本地卷宗</p>
    </div>
    <div class="db-hearts" role="img" aria-label="你的心血贝 ${d.pHp}/3，卡住一题碎一枚">${shells}<span class="db-hcount">×${d.pHp}</span></div>
   </header>`;
 }
-function dbAsk() {
-  const d = debate, r = d.rounds[d.i];
+// 流程条（样稿 46 .steps / design §3）：把 dbRounds 全回合渲染为程序节点，纯展示不改状态机。
+// 三态：已过（盖 ✓/免/✕ + 借/缓 小标）、当前（亮）、未到（灰）。暂缓未回面的节点挂「缓」。
+function dbFlow() {
+  const d = debate;
+  return `<div class="db-flow" role="list" aria-label="听证流程">${d.rounds.map((r, k) => {
+    const mk = d.log.find(x => x.idx === k && x.deferred);
+    const done = d.log.find(x => x.idx === k && x.deferDone);
+    const first = d.log.find(x => x.idx === k && !x.deferred && !x.deferDone);
+    const fin = done || first;
+    const inDef = d.phase === 'defer' || (d.phase === 'review' && d.reviewDefer);
+    const isCur = d.phase === 'verdict' ? false
+      : inDef ? (d.deferred[Math.min(d.di, d.deferred.length - 1)] === k) : d.i === k;
+    let cls = 'next', mark = String(k + 1);
+    if (fin) { cls = 'done'; mark = fin.ok ? '✓' : fin.skipped ? '免' : '✕'; }
+    else if (mk) { cls = isCur ? 'on' : 'hold'; mark = '缓'; }
+    else if (isCur) { cls = 'on'; mark = String(k + 1); }
+    const tags = (fin && fin.hint ? '<em title="本问借过提示">借</em>' : '')
+      + (mk ? '<em title="暂缓，稍后答">缓</em>' : '');
+    return `<span class="db-fnode ${cls}" role="listitem" aria-label="${h(r.kind)}：${cls === 'done' ? '已过' : cls === 'on' ? '进行中' : cls === 'hold' ? '待补' : '未开始'}"><i>${mark}</i>${h(r.kind)}${tags}</span>`;
+  }).join('<s aria-hidden="true"></s>')}</div>`;
+}
+function dbAsk(defMode) {
+  const d = debate, r = defMode ? dbCur() : d.rounds[d.i];
   const src = r.frag ? `出处 · ${fragmentPlace(r.frag.f)}` : '出处 · 本案主张（卷宗首页）';
   return `<section class="db-stage">
-   <div class="db-say from-l"><span class="db-whorow">利维坦 · 质询</span><p>${h(DB_TAUNTS[r.kind])}</p></div>
+   ${defMode ? `<div class="db-defbanner"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-hook"/></svg>待补庭 · 这一问此前暂缓过——现在回到它面前。本问不再可缓，最后仍要回到这一问。</div>` : ''}
+   <div class="db-say from-l"><span class="db-whorow">${defMode ? '利维坦 · 候问席重询' : '利维坦 · 质询'}</span><p>${h(DB_TAUNTS[r.kind])}</p></div>
    <div class="db-qcard">
-    <div class="db-qmeta"><span class="db-qtype hot">${h(r.kind)}题</span><span class="db-qlocal"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>题面 · 本地模板</span></div>
+    <div class="db-qmeta"><span class="db-qtype hot">${defMode ? '待补 · ' : ''}${h(r.kind)}题</span><span class="db-qlocal"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>题面 · 本地模板</span></div>
     <p class="db-q">${h(r.q).replace(/「([^」]{2,60})」/g, '<span class="db-mk">「$1」</span>')}</p>
     <p class="db-qask">用自己的话复述<b>那句的意思</b>，不是背原话。<span class="db-qsrc">${h(src)}</span></p>
    </div>
@@ -220,15 +286,17 @@ function dbAsk() {
     ${d.shownHint ? `<div class="db-hintchips open" role="group" aria-label="关键词提示"><span class="db-clab">本地</span>${r.keywords.map(k => `<button type="button" class="db-chip" data-do="db-insert" data-k="${h(k)}">${h(k)}</button>`).join('')}${(((typeof debate !== 'undefined' && debate.roundBoost) || {})[debate.i] || {}).keywords && debate.roundBoost[debate.i].keywords.length ? `<span class="db-clab">模型</span>${debate.roundBoost[debate.i].keywords.map(k => `<button type="button" class="db-chip model" data-do="db-insert" data-k="${h(k)}">${h(k)}</button>`).join('')}` : ''}</div>` : ''}
     <div class="db-qbtns">
      <button type="button" class="db-fire" data-do="db-submit"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-fire"/></svg>提交反驳 ▸</button>
+     ${defMode ? `<span class="db-defnote" title="待补庭不再提供暂缓"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>本问不可再缓</span>`
+       : `<button type="button" class="db-deferbtn" data-do="db-defer" title="不计败、不掉血——但庭末必须回到这一问"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>暂缓，稍后答</button>`}
      <button type="button" class="db-skipbtn" data-do="db-skip">不知道，看证据</button>
-     ${d.badge ? `<button type="button" class="db-badgebtn" data-do="db-badge" title="跳过当前质询，全场只有一次"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-shield"/></svg>出示律师徽章 · 跳过一次<span class="db-badge-note">仅一次</span></button>` : `<span class="db-badgebtn gone"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-shield"/></svg>徽章已动用</span>`}
-     <p class="db-rulehint"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-info"/></svg>提交后进入核对态：命中情况只作参考，最终由你自评「说清了 / 卡住了」。</p>
+     ${defMode ? '' : d.badge ? `<button type="button" class="db-badgebtn" data-do="db-badge" title="跳过当前质询，全场只有一次"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-shield"/></svg>出示律师徽章 · 跳过一次<span class="db-badge-note">仅一次</span></button>` : `<span class="db-badgebtn gone"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-shield"/></svg>徽章已动用</span>`}
+     <p class="db-rulehint"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-info"/></svg>${defMode ? '待补庭中作答照既有规则计自评与血量。' : '提交后进入核对态：命中情况只作参考，最终由你自评「说清了 / 卡住了」。'}</p>
     </div>
    </div>
   </section>`;
 }
 function dbReview() {
-  const d = debate, r = d.rounds[d.i], c = d.checked || [];
+  const d = debate, r = dbCur(), c = d.checked || [];
   const hitsN = c.filter(x => x.hit).length;
   const bullets = c.filter(x => x.hit).slice(0, 4).map(x => x.k);
   const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -275,35 +343,73 @@ function dbReview() {
    </div>
   </section>`;
 }
+/* ---- 胜诉余晖（样稿 46 屏 C / design §5）：首次 vs 本次，只引你说过的话 ----
+   判词表只允许事实措辞，禁一切评价形容词与数字评级：
+   首次缺该 kind 本次立住 → 新立一环；首次没立本次立了 → 说清了；两边都立 → 两度说清；其余 → 仍在拉锯。 */
+function dbJudge(p, c) {
+  if (!p) return c && c.ok ? '新立一环' : '仍在拉锯';
+  if (c && c.ok) return p.ok ? '两度说清' : '说清了';
+  return '仍在拉锯';
+}
+function dbAfterglow(t, finals) {
+  const prev = (t.debates || []).slice().sort((a, b) => (a.created || 0) - (b.created || 0))[0];
+  if (!prev || !Array.isArray(prev.rounds) || !prev.rounds.length) return '';
+  const pv = {}, cur = {};
+  prev.rounds.forEach(x => { if (x && x.kind) pv[x.kind] = x; });
+  finals.forEach(f => { cur[f.kind] = f; });
+  const kinds = [...new Set([...Object.keys(pv), ...Object.keys(cur)])];
+  if (!kinds.length) return '';
+  const when = ms => (ms ? fragmentWhen(ms) : '日期未记');
+  return `<div class="db-dvs">
+   <div class="db-dvs-h"><b>本案前后 · 你自己说过的话</b><span>不打分 · 不评百分比 · 只把两段原话摆在一起</span></div>
+   ${kinds.map(kind => {
+    const p = pv[kind], c = cur[kind];
+    const oldSide = !p ? '<p class="db-dvs-miss">该案当时没有这一问</p>'
+      : p.text ? `<details class="db-fold"><summary>展开第 1 次过堂的原话 · ${h(kind)}</summary><blockquote>「${h(String(p.text).slice(0, 180))}」</blockquote></details>`
+      : '<p class="db-dvs-miss">该次未留原话</p>';
+    const newSide = c && c.text ? `<blockquote>「${h(c.text)}」</blockquote>` : '<p class="db-dvs-miss">该次未留原话</p>';
+    return `<div class="db-dvs-grid">
+     <div class="db-dvs-col old"><small>首次过堂 · ${h(kind)} · ${h(when(prev.created))}</small>${oldSide}</div>
+     <div class="db-dvs-mid"><span class="arr" aria-hidden="true">→</span><b>${h(dbJudge(p, c))}</b><i>左右都是你的原话，中间这句只是把它们放在一起</i></div>
+     <div class="db-dvs-col"><small>本次听证 · ${h(kind)} · ${h(when(Date.now()))}</small>${newSide}</div>
+    </div>`;
+   }).join('')}
+  </div>`;
+}
 function dbVerdict() {
   const d = debate, t = dbThread();
-  const ok = d.log.filter(x => x.ok).length;
+  const finals = dbFinals();
+  const ok = finals.filter(x => x.ok).length;
   const outcome = d.mHp === 0 && d.pHp === 3 ? '胜' : d.mHp === 0 ? '险胜' : '休庭待考';
-  const rows = d.log.map((x, i) => `<div class="db-lrow"><span class="db-lno">${String(i + 1).padStart(2, '0')}</span>
-    <span class="db-lkind">${h(x.kind)}</span><span class="db-lres ${x.ok ? 'w' : x.skipped ? 'b' : 'l'}">${x.ok ? '说清了' : x.skipped ? '徽章豁免' : '卡住了'}</span>
-    <span class="dim">命中 ${x.hits}/${x.total || 0}${x.hint ? ' · 借提示' : ''}</span></div>`).join('');
+  const rows = finals.map((x, i) => `<div class="db-lrow"><span class="db-lno">${String(i + 1).padStart(2, '0')}</span>
+    <span class="db-lkind">${h(x.kind)}</span>${x.wasDeferred ? '<span class="db-ldef" title="暂缓，稍后答">缓</span>' : ''}<span class="db-lres ${x.ok ? 'w' : x.skipped ? 'b' : 'l'}">${x.ok ? '说清了' : x.skipped ? '徽章豁免' : '卡住了'}</span>${x.hint ? '<span class="db-hstamp" role="img" aria-label="本问借助过提示">借</span>' : ''}
+    <span class="dim">命中 ${x.hits}/${x.total || 0}</span></div>`).join('');
+  const pend = finals.filter(x => x.wasDeferred && !x.ok);
   return `<section class="db-stage db-deedstage">
    <article class="db-deed${outcome === '休庭待考' ? ' bruise' : ''}">
     <span class="db-dedge" aria-hidden="true"></span>
     <div class="db-dhead">
+     <span class="db-dcrest" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#db-crest"/></svg></span>
      <h3>判 决 书</h3>
-     <span class="db-dno">答辩记录 · 本地卷宗 · ${dbElapsed()}</span>
+     <span class="db-dno">卷号 ${h(caseNoText(caseNo(t)))} · 答辩记录 · ${dbElapsed()}</span>
     </div>
     <p class="db-dclaim">${h((t.claim || t.title).replace(/[。．.]+$/, ''))}。</p>
     <div class="db-dstats">
-     <div><b>${d.log.length}</b><span>回合数</span></div>
-     <div><b>${ok}<small> / ${d.log.length - ok}</small></b><span>说清 / 卡住</span></div>
+     <div><b>${finals.length}</b><span>回合数</span></div>
+     <div><b>${ok}<small> / ${finals.length - ok}</small></b><span>说清 / 卡住</span></div>
      <div><b>${d.mHp}</b><span>怪物余血</span></div>
      <div><b>${d.pHp}</b><span>余心血贝</span></div>
      <div><b>${d.hints}</b><span>借助提示</span></div>
      <div><b>${d.boosts || 0}</b><span>借模型</span></div>
      <div><b class="${d.badge ? '' : 'used'}">${d.badge ? '未用' : '×1'}</b><span>律师徽章</span></div>
     </div>
+    ${dbAfterglow(t, finals)}
     <p class="db-dline"><span class="db-dwho">利维坦 · 退庭词</span>${outcome === '休庭待考' ? '<b class="outc l">' + outcome + '</b>' : '<b class="outc w">' + outcome + '</b>'} ${DB_OUTLINE[outcome]}</p>
     ${outcome === '休庭待考' ? '<p class="db-mercy">没说服它，不丢人——庭记录下了你说的每一句。回去把缺口带里的"缺反例"补上，再开庭。</p>' : ''}
     <div class="db-drows">${rows}</div>
+    ${pend.length ? `<div class="db-pends"><span class="db-dwho">待 补</span>${pend.map(x => `<div class="db-pendrow"><b>${h(x.kind)}</b><span>庭末仍未说清——下次开庭先回到它。</span></div>`).join('')}</div>` : ''}
     <p class="db-dtrue"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-info"/></svg>本案没有机器判分：每一轮的「说清了 / 卡住了」都出自你口；关键词命中仅作核对参考。</p>
-    ${d.log.some(x => x.kind === '反例' && !x.ok) ? `<div class="db-acts"><button type="button" class="db-openq" data-do="db-openq"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-hook"/></svg>把这条记进"还没想明白的"</button></div>` : ''}
+    ${finals.some(x => x.kind === '反例' && !x.ok) ? `<div class="db-acts"><button type="button" class="db-openq" data-do="db-openq"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-hook"/></svg>把这条记进"还没想明白的"</button></div>` : ''}
     <div class="db-acts db-final">
      <button type="button" class="db-fire" data-do="db-save"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-book"/></svg>把判决书存进线索 · 留档</button>
      <button type="button" class="db-dbtn" data-do="db-again"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>再辩一场</button>
@@ -319,7 +425,8 @@ function debateView() {
   const i = Math.min(d.i, d.rounds.length - 1);
   const rnd = `ROUND ${String(Math.min(d.i + 1, d.rounds.length)).padStart(2, '0')} / ${String(d.rounds.length).padStart(2, '0')}`;
   const label = d.phase === 'verdict' ? `${rnd} · 审结 · 判决书已出`
-    : d.phase === 'review' ? `${rnd} · ${h(d.rounds[i].kind)}题 · 核对中${(d.checked || []).filter(x => x.hit).length ? ` · 证据弹 ×${Math.min(4, d.checked.filter(x => x.hit).length)}` : ''}`
+    : d.phase === 'defer' ? `${rnd} · 待补庭 ${Math.min(d.di + 1, d.deferred.length)}/${d.deferred.length} · ${h(dbCur().kind)}题`
+    : d.phase === 'review' ? `${rnd} · ${h(dbCur().kind)}题 · 核对中${(d.checked || []).filter(x => x.hit).length ? ` · 证据弹 ×${Math.min(4, d.checked.filter(x => x.hit).length)}` : ''}`
     : `${rnd} · ${h(d.rounds[i].kind)}题`;
   // 样稿 s6：判决态海面回到深蓝（败诉的瘀红由判决书 .bruise 承担），瘀红只留在对局中。
   const bruised = d.pHp < 3 && d.phase !== 'verdict';
@@ -327,6 +434,7 @@ function debateView() {
    ${dbDefs()}
    <div class="db-dust" aria-hidden="true"><i></i><i></i><i></i></div>
    ${dbBar(t)}
+   ${dbFlow()}
    <div class="db-roundline">
     <span class="db-rl-l"><span class="db-round">${label}</span><span class="db-sep">·</span><small>题面与判定全在本地，未联网</small></span>
     <span class="db-rl-r">
@@ -340,7 +448,7 @@ function debateView() {
    <svg class="db-boat" viewBox="0 0 90 82" aria-hidden="true"><use href="#db-boat"/></svg>
    <svg class="db-moon" viewBox="0 0 60 60" aria-hidden="true"><use href="#db-moon"/></svg>
    <main class="db-main">
-    ${d.phase === 'verdict' ? dbVerdict() : d.phase === 'review' ? dbReview() : dbAsk()}
+    ${d.phase === 'verdict' ? dbVerdict() : d.phase === 'review' ? dbReview() : d.phase === 'defer' ? dbAsk(true) : dbAsk()}
    </main>
   </div>`;
 }
@@ -361,10 +469,22 @@ function renderDebate() {
 function dbAction(a, el) {
   const d = debate;
   if (!d || dbAnimT) return;
-  const r = d.rounds[Math.min(d.i, d.rounds.length - 1)];
+  const r = dbCur();
   if (a === 'db-quit') { clearInterval(debateTimer); debate = null; navigate('threads'); return; }
   if (a === 'db-hint') { d.shownHint = true; d.hints += 1; renderDebate(); return; }
   if (a === 'db-hintclose') { d.shownHint = false; renderDebate(); return; }
+  // 暂缓（design §4）：不扣任何 HP、不进 review；记 {kind, ok:null, deferred:1} 入 log，庭末待补庭回面。
+  if (a === 'db-defer') {
+    if (d.phase !== 'ask') return;
+    d.log.push({ kind: r.kind, ok: null, deferred: 1, text: '', hits: 0, total: r.keywords.length, hint: !!d.shownHint, idx: d.i });
+    d.deferred.push(d.i);
+    d.shownHint = false; d.answer = ''; d.checked = null;
+    if (d.i + 1 >= d.rounds.length) { d.i = d.rounds.length; d.di = 0; d.phase = 'defer'; renderDebate(); return; }
+    d.i += 1; d.phase = 'ask';
+    renderDebate();
+    notify('已记「本问暂缓」——不计败，庭末仍要回到这一问。');
+    return;
+  }
   if (a === 'db-insert') {
     const box = $('#db-answer');
     d.answer = (box.value ? box.value + ' ' : '') + `【${el.dataset.k}】`;
@@ -384,13 +504,18 @@ function dbAction(a, el) {
     }
     d.answer = a === 'db-skip' ? (text || '（未辩，选择看证据）') : text;
     d.checked = dbHits(r, d.answer);
+    d.reviewDefer = d.phase === 'defer';
     d.phase = 'review';
     renderDebate();
     return;
   }
   if (a === 'db-ok' || a === 'db-stuck') {
     const ok = a === 'db-ok';
-    d.log.push({ kind: r.kind, ok, hits: d.checked.filter(x => x.hit).length, total: d.checked.length, hint: d.shownHint });
+    const idx = dbCurIdx();
+    const entry = { kind: r.kind, ok, hits: d.checked.filter(x => x.hit).length, total: d.checked.length, hint: d.shownHint,
+      text: String(d.answer || '').slice(0, 180), idx };
+    if (d.reviewDefer) entry.deferDone = 1;
+    d.log.push(entry);
     if (ok) d.mHp -= 1; else d.pHp -= 1;
     const krakenEl = document.querySelector('.db-kraken');
     const courtEl = document.querySelector('.db-court');
@@ -401,8 +526,17 @@ function dbAction(a, el) {
     }
     const finish = () => {
       dbAnimT = null;
-      d.shownHint = false; d.answer = ''; d.checked = null;
-      if (d.mHp <= 0 || d.pHp <= 0 || ++d.i >= d.rounds.length) { d.phase = 'verdict'; renderDebate(); return; }
+      const wasDefer = d.reviewDefer;
+      d.shownHint = false; d.answer = ''; d.checked = null; d.reviewDefer = false;
+      if (wasDefer) {
+        d.di += 1;
+        d.phase = (d.di >= d.deferred.length || d.pHp <= 0 || d.mHp <= 0) ? 'verdict' : 'defer';
+        renderDebate(); return;
+      }
+      const bled = d.mHp <= 0 || d.pHp <= 0;
+      if (!bled) d.i += 1;
+      if (!bled && d.i >= d.rounds.length && d.deferred.length) { d.di = 0; d.phase = 'defer'; renderDebate(); return; }
+      if (bled || d.i >= d.rounds.length) { d.phase = 'verdict'; renderDebate(); return; }
       d.phase = 'ask';
       renderDebate();
     };
@@ -414,9 +548,13 @@ function dbAction(a, el) {
   if (a === 'db-badge') {
     if (!d.badge) return;
     d.badge = false;
-    d.log.push({ kind: r.kind, ok: false, skipped: true, hits: 0, total: r.keywords.length, hint: false });
+    d.log.push({ kind: r.kind, ok: false, skipped: true, hits: 0, total: r.keywords.length, hint: false, text: '', idx: d.i });
     notify('律师徽章生效——这一回合免答，双方都不掉血。徽章只有一枚。');
-    if (d.i + 1 >= d.rounds.length) { d.i = d.rounds.length; d.phase = 'verdict'; renderDebate(); return; }
+    if (d.i + 1 >= d.rounds.length) {
+      d.i = d.rounds.length;
+      if (d.deferred.length) { d.di = 0; d.phase = 'defer'; } else d.phase = 'verdict';
+      renderDebate(); return;
+    }
     d.i += 1; d.phase = 'ask'; d.shownHint = false; d.answer = ''; d.checked = null;
     renderDebate();
     return;
@@ -437,15 +575,17 @@ function dbAction(a, el) {
   }
   if (a === 'db-save') {
     const t = dbThread();
-    const ok = d.log.filter(x => x.ok).length;
+    const finals = dbFinals();
+    const ok = finals.filter(x => x.ok).length;
     const outcome = d.mHp === 0 && d.pHp === 3 ? '胜' : d.mHp === 0 ? '险胜' : '休庭待考';
     return api('/api/threads/' + t.id + '/debates', {
-      rounds: d.log.map(x => ({ kind: x.kind, ok: x.ok, hits: x.hits, total: x.total, hint: !!x.hint })),
+      // 本次作答原话随 rounds 上行（text ≤180 本地截断；后端组随后补服务端截断，双保险）。
+      rounds: finals.map(x => ({ kind: x.kind, ok: !!x.ok, hits: x.hits, total: x.total, hint: !!x.hint, text: String(x.text || '').slice(0, 180) })),
       outcome,
       boosts: d.boosts || 0,
     }).then(saved => {
       state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
-      notify(`判决书已存进「${t.title}」· ${outcome} · 说清 ${ok}/${d.log.length}`);
+      notify(`判决书已存进「${t.title}」· ${outcome} · 说清 ${ok}/${finals.length}`);
       el.textContent = '已留档 ✓'; el.disabled = true;
     }).catch(e => notify(e.message || '留档失败。', 5000));
   }
@@ -495,11 +635,11 @@ function lbDefs() {
 function lobbyView() {
   const ts = state.threads || [];
   const armed = ts.filter(t => threadMembers(t).length).length;
-  const cards = ts.map((t, i) => {
+  const cards = ts.map(t => {
     const ammo = threadMembers(t).length;
     const last = (t.debates || [])[0];
     return `<div class="lb-file${ammo ? '' : ' dry'}">
-     <span class="lb-no">卷宗 ${String(i + 1).padStart(2, '0')}</span>
+     <span class="lb-no">卷宗 · ${h(caseNoText(caseNo(t)))}</span>
      <div class="lb-body">
       <h3>${h(t.title)}</h3>
       <p class="lb-claim">${h(t.claim || '还没写下主张——先回线索页补一句，子弹才有针对性。')}</p>

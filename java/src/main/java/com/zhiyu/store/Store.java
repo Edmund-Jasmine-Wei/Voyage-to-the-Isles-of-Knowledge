@@ -2880,6 +2880,7 @@ public class Store {
         return ids;
     }
 
+    /** Fold the WAL back into the main db file so copying it is safe again. */
     /**
      * 逻辑占用（字节）= (page_count − freelist_count) × page_size：真正承载数据的页，
      * 不含删除后留在盘上等复用的空闲页。每用户存储配额（user-storage-quota）用它做主口径：
@@ -2913,7 +2914,6 @@ public class Store {
         }
     }
 
-    /** Fold the WAL back into the main db file so copying it is safe again. */
     public void checkpoint() {
         if (path.toString().equals(":memory:")) {
             return;

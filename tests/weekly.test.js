@@ -1,0 +1,241 @@
+'use strict';
+/* 每周航迹（样稿 47 实施）——沙箱单测：照 fragments.test.js 的 vm 模式，
+   全量 load samples/icons/core/views/workspace/tide/fragments/weekly，用一周
+   的夹具数据验证 computeWeekly 口径、五格/撤格、注脚三态、详情页对照与空态。 */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+const path = require('node:path');
+
+function weeklyApp() {
+  const saved = new Map();
+  const localStorage = {
+    getItem: key => (saved.has(key) ? saved.get(key) : null),
+    setItem: (key, value) => saved.set(key, String(value)),
+    removeItem: key => saved.delete(key),
+  };
+  const document = {
+    documentElement: { dataset: {} },
+    querySelector: () => ({ addEventListener() {} }),
+    addEventListener() {},
+  };
+  const context = vm.createContext({ document, crypto, localStorage });
+  const run = js => vm.runInContext(js, context);
+  for (const name of ['samples', 'icons', 'core', 'views', 'workspace', 'tide', 'fragments', 'weekly']) {
+    run(fs.readFileSync(path.join(__dirname, '../public/' + name + '.js'), 'utf8'));
+  }
+  return run;
+}
+
+// 中午 12 点本地时刻 → 避开时区跨界，wkDayKey 必落回当天
+const noon = k => Date.parse(k + 'T12:00:00');
+// vm 沙箱对象的原型属于沙箱 realm，宿主 deepEqual 会判不等 → 先序列化回宿主 realm
+const plain = v => JSON.parse(JSON.stringify(v));
+
+// —— 一周夹具：2026-12-20（周日）— 2026-12-26（周六），上一周 12-13 ~ 12-19 ——
+const FIXTURE = {
+  name: '同学',
+  courses: [{
+    id: 'c1', name: '海商法', sample: null,
+    sources: [{ id: 's1', name: '笔记.md', pages: [] }, { id: 's2', name: '讲义.pdf', pages: [] }],
+    points: [
+      { id: 'p_st', title: '安全港', track: { tries: 3, correct: 3, miss: 0, ok: true, streak: 3, next: '2026-12-29', day: '2026-12-25' } },
+      { id: 'p_deep', title: '租船合同', track: { tries: 2, correct: 1, miss: 0, ok: true, next: '2026-12-27', day: '2026-12-20' } },
+      { id: 'p_old', title: '共同海损', track: { tries: 1, correct: 0, miss: 1, ok: false, next: '2026-12-26', day: '2026-12-10' } },
+    ],
+    history: [
+      { day: '2026-12-13', point: 'p_old', ok: false },
+      { day: '2026-12-20', point: 'p_deep', ok: false },
+      { day: '2026-12-21', point: 'p_st', ok: true },
+      { day: '2026-12-25', point: 'p_st', ok: true },
+      { day: '2026-12-25', point: 'p_st', ok: true },
+    ],
+  }, {
+    // 示例课程：一切计数都必须剔除它（它有一条本来能进"稳住"的漂亮 track）
+    id: 'c2', name: '示例课', sample: 0,
+    sources: [{ id: 's3', name: '示例.md', pages: [] }],
+    points: [{ id: 'q1', title: '示例考点', track: { correct: 5, miss: 0, ok: true, day: '2026-12-25', next: '2026-12-28' } }],
+    history: [{ day: '2026-12-25', point: 'q1', ok: true }, { day: '2026-12-10', point: 'q1', ok: true }],
+  }],
+  fragments: [
+    { id: 'f1', courseId: 'c1', sourceId: 's1', quote: '租船合同定义', created: noon('2026-12-22') },
+    { id: 'f2', courseId: 'c1', sourceId: 's2', quote: '过失条款', created: noon('2026-12-25') },
+    { id: 'f3', courseId: 'c1', sourceId: 's1', quote: '上周拾的', created: noon('2026-12-13') },
+    { id: 'f5', courseId: 'c1', sourceId: 's1', quote: '上周甲', created: noon('2026-12-15') },
+    { id: 'f6', courseId: 'c1', sourceId: 's2', quote: '上周乙', created: noon('2026-12-17') },
+    { id: 'f4', courseId: 'c2', sourceId: 's3', quote: '示例课碎片', created: noon('2026-12-24') },
+  ],
+  threads: [
+    { id: 't2', title: '上周的老线', created: noon('2026-12-13'), fragmentIds: ['f3'],
+      debates: [{ created: noon('2026-12-13'), outcome: '险胜', rounds: [] }] },
+    { id: 't3', title: '共同海损', created: noon('2026-12-20'), fragmentIds: ['f1'],
+      debates: [{ created: noon('2026-12-24'), outcome: '险胜', rounds: [] }] },
+    { id: 't1', title: '提单免责', created: noon('2026-12-25'), fragmentIds: ['f1', 'f2', 'f9'],
+      debates: [{ created: noon('2026-12-21'), outcome: '胜', rounds: [] }, { created: noon('2026-12-26'), outcome: '休庭待考', rounds: [] }] },
+  ],
+};
+
+
+const BANNED = /分数|评级|%|断了|连击/;
+
+test('weekKeyBounds：周日起算、周六收束，七日与真实 2026 日历对齐', () => {
+  const run = weeklyApp();
+  for (const probe of ['2026-12-20', '2026-12-21', '2026-12-26']) {
+    const b = run(`weekKeyBounds('${probe}')`);
+    assert.equal(b.from, '2026-12-20', probe + ' 所在周从周日 12-20 起');
+    assert.equal(b.to, '2026-12-26', probe + ' 所在周到周六 12-26 止');
+    assert.equal(b.days.length, 7);
+  }
+  const b = run(`weekKeyBounds('2026-12-26')`);
+  b.days.forEach((k, i) => {
+    assert.equal(new Date(+k.slice(0, 4), +k.slice(5, 7) - 1, +k.slice(8, 10), 12).getDay(), i, k + ' 应为周日序 ' + i);
+  });
+});
+
+test('computeWeekly：五格计数、胜/险胜/休庭分列、示例课程剔除、reclaimed 宁缺毋滥', () => {
+  const run = weeklyApp();
+  run(`state=${JSON.stringify(FIXTURE)}`);
+  const d = plain(run(`computeWeekly(state, '2026-12-26')`));
+  assert.equal(d.fragments.count, 2, '本周碎片：f1+f2（上周 3 条与示例课各 1 条剔除）');
+  assert.equal(d.fragments.sources, 2, '来自 2 份资料');
+  assert.equal(d.threads.count, 2, '本周串线：t3+t1');
+  assert.equal(d.threads.frags, 4, '含 3+1 条碎片');
+  assert.deepEqual(d.cases, { total: 3, won: 1, draw: 1, hold: 1 }, '休庭待考计 total 不计胜');
+  assert.equal(d.reclaimed, null, 'schedulePoint 无独立痕迹字段 → 宁缺毋滥返回 null');
+  assert.ok(d.stable && d.stable.count === 1, '仅『安全港』本周练过且 R≈0.88≥0.8 未到期');
+  assert.deepEqual(d.stable.names, ['安全港']);
+  assert.deepEqual(d.days.map(x => x.hasActivity), [true, true, false, false, false, true, false]);
+  assert.deepEqual(d.days.map(x => x.label), ['日', '一', '二', '三', '四', '五', '六']);
+  assert.equal(d.days[0].key, '2026-12-20');
+  assert.equal(d.seasonStart, '2026-12-13', '无注册日 → 回退最早 history.day');
+  assert.equal(d.seasonSource, 'earliest-activity');
+  assert.equal(d.seasonWeek, 2, '12-13 那一周记第 1 航季，12-20 起为第 2');
+  assert.equal(d.todayOrdinal, 7, '12-26 周六是本周第 7 天');
+});
+
+test('注脚三态（捞回 / 线索 / 空态）+ 无活动兜底', () => {
+  const run = weeklyApp();
+  assert.match(run(`pickWeeklyFootnote({reclaimed:{count:2,names:['租船合同']},threads:5,activeDays:3})`), /这周你把「租船合同」从将沉捞到稳线/);
+  assert.equal(run(`pickWeeklyFootnote({reclaimed:null,threads:2,activeDays:4})`), '这周新串了 2 条线索');
+  assert.equal(run(`pickWeeklyFootnote({reclaimed:null,threads:0,activeDays:2})`), '这周有 2 天落了记录');
+  assert.equal(run(`pickWeeklyFootnote({reclaimed:null,threads:0,activeDays:0})`), '这周还没有记录，明天从一节开始');
+  const d = plain(run(`computeWeekly({name:'同学',courses:[],fragments:[],threads:[]}, '2026-12-26')`));
+  assert.equal(d.footnote, '这周还没有记录，明天从一节开始');
+  assert.equal(d.footnoteKind, 'empty');
+  assert.equal(d.seasonWeek, null, '连最早记录都没有 → 航季为 null');
+});
+
+test('周航迹卡：reclaimed 为 null 整格撤下、四格自适应、转义、无 NaN 无违禁话术', () => {
+  const run = weeklyApp();
+  run(`state=${JSON.stringify(FIXTURE)}`);
+  const card = run(`weeklyCardHtml(computeWeekly(state, '2026-12-26'), {})`);
+  assert.equal((card.match(/role="listitem"/g) || []).length, 4, '捞回格撤下后只剩四格');
+  assert.doesNotMatch(card, /捞回沉没/, '撤下的格不留标题');
+  assert.match(card, /cols-4/, '栅格列数随实际格数收缩');
+  assert.match(card, /拾碎片/);
+  assert.match(card, /串新线/);
+  assert.match(card, /过堂/);
+  assert.match(card, /稳住的考点/);
+  assert.match(card, /来自 2 份资料/);
+  assert.match(card, /含 4 条碎片/);
+  assert.match(card, /1 案胜 · 1 险胜 · 1 休庭/);
+  assert.match(card, /12月20日 — 12月26日 · <b>第 2 航季<\/b>（自最早记录周起算）/);
+  assert.match(card, /这周新串了 2 条线索/);
+  assert.match(card, /所有数字来自你自己的学习记录（示例课程不计入）/);
+  assert.match(card, /R = e<sup>−t\/S<\/sup>.*估算，不是测量/, '口径估算声明随卡片出现');
+  assert.doesNotMatch(card, /NaN/);
+  assert.doesNotMatch(card, BANNED, '卡片整段 HTML 禁分数/评级/百分号/断了/连击（连样式里都不留百分号）');
+  // 七日条：缺席日只有空刻度，锚点日数 = 3 + 收束周六锚 1
+  assert.equal((card.match(/class="s-hollow"/g) || []).length, 4, '四个缺席日各一枚空心圆');
+  // 周六锚点只画一枚：刻度锚在场时不再有第二枚"收束锚"叠上去
+  const sat = run(`(function(){var d=computeWeekly(state,'2026-12-26');d.days[6].hasActivity=true;return weeklyCardHtml(d,{})})()`);
+  assert.equal((sat.match(/translate\(850 /g) || []).length, 1, '周六列只有一个 850 锚点');
+  assert.doesNotMatch(sat, /translate\(850 43\)/, '固定收束锚已撤');
+  // 若未来 reclaimed 有数据，第五格原样回来
+  const five = run(`(function(){var d=computeWeekly(state,'2026-12-26');d.reclaimed={count:3,names:['租船合同'],rows:[]};d.footnote=pickWeeklyFootnote({reclaimed:d.reclaimed,threads:d.threads.count,activeDays:3});return weeklyCardHtml(d,{})})()`);
+  assert.equal((five.match(/role="listitem"/g) || []).length, 5);
+  assert.match(five, /捞回沉没/);
+  assert.match(five, /cols-5/);
+  assert.match(five, /这周你把<b>「租船合同」<\/b>从将沉捞到稳线/, '引号片段自动加粗');
+});
+
+test('详情页：时间线按日归并、案号沿用 court 口径、对照上周纯 ± 差', () => {
+  const run = weeklyApp();
+  run(`state=${JSON.stringify(FIXTURE)}`);
+  const page = run(`weeklyPageHtml(computeWeekly(state, '2026-12-26'), computeWeekly(state, '2026-12-14'))`);
+  assert.match(page, /第 2 航季 · 第 2 周/);
+  assert.match(page, /最早记录在 2026年12月13日，那一周记为第 1 航季/);
+  // 案号：threads 按 created 升序 → t2=01、t3=02、t1=03（复用 fragments.js 的 caseNo）
+  assert.match(page, /第 03 案「提单免责」开庭/);
+  assert.match(page, /第 02 案「共同海损」开庭/);
+  assert.match(page, /<span class="out win">胜<\/span>/);
+  assert.match(page, /<span class="out narrow">险胜<\/span>/);
+  assert.match(page, /<span class="out hold">休庭待考<\/span>/);
+  assert.match(page, /练习「安全港」 答对 2/);
+  assert.match(page, /练习「租船合同」答错 1/);
+  assert.match(page, /线索「共同海损」串成 · 含 1 条碎片/);
+  assert.match(page, /拾碎片 1 条/);
+  assert.equal((page.match(/没有记录的日子，航迹上就空着/g) || []).length, 1, '仅 12-23 一天完全空白');
+  // 对照上周：过堂 3/1 → +2；碎片 2/3 → −1；串线 2/1 → +1；稳住 1/0 → +1
+  assert.match(page, /<div class="pair">3<i>\/ 上 1<\/i><\/div><div class="diff up">\+2<\/div>/);
+  assert.match(page, /<div class="pair">2<i>\/ 上 3<\/i><\/div><div class="diff down">−1<\/div>/);
+  assert.match(page, /<div class="pair">1<i>\/ 上 0<\/i><\/div><div class="diff up">\+1<\/div>/);
+  assert.doesNotMatch(page, /持平/);
+  // 撤格贯穿对照区与图例
+  assert.doesNotMatch(page, /捞回沉没/);
+  assert.match(page, /vs-grid cols-4/);
+  // 航线 aria 讲真话：点名站点与空缺日
+  assert.match(page, /共 5 处站点/);
+  assert.match(page, /周三没有站点/);
+  // 周六站 x≈890 紧贴罗盘旗（892）：标签文字必须夹进安全区，不撞旗、不出画
+  assert.match(page, /<text class="st-when" x="800" y="139" text-anchor="middle">六 · 12\.26<\/text>/);
+  assert.match(page, /<text class="st-name" x="800" y="153"/);
+  // 同日双站：56px 垂直车道 + 判决改点侧小标，杜绝两行文字互相压字
+  const two = run(`(function(){var d=computeWeekly(state,'2026-12-26');d.caseRows.push({day:'2026-12-21',title:'叠案',outcome:'胜',thread:state.threads[0]});return weeklyPageHtml(d,null)})()`);
+  assert.match(two, /cy="132"/, '第二站点沿车道上移（188−56）');
+  assert.match(two, /<text class="st-out" x="174" y="192" text-anchor="start"/, '叠列判决标为点侧小标');
+  assert.doesNotMatch(page, /NaN/);
+  assert.doesNotMatch(page, BANNED);
+});
+
+test('详情页空态：首周全零 → 第一段航程，对照只有数字与破折号', () => {
+  const run = weeklyApp();
+  const page = run(`weeklyPageHtml(computeWeekly({name:'同学',courses:[],fragments:[],threads:[]}, '2026-12-20'), null)`);
+  assert.match(page, /这是你的第一段航程，还没有历史可对照。/);
+  assert.match(page, /今天还没有记录 —— 空着就是空着/);
+  assert.match(page, /首周无上周数据/);
+  assert.match(page, /<div class="pair">0<\/div><div class="diff">—<\/div>/);
+  assert.doesNotMatch(page, /本周航线</, '空态不画航线图');
+  assert.match(page, /第一周/);
+  assert.doesNotMatch(page, /NaN/);
+  assert.doesNotMatch(page, BANNED);
+});
+
+test('详情页转义：标题里的标签与脚本全部化为文本', () => {
+  const run = weeklyApp();
+  const evil = {
+    name: '同学',
+    courses: [{ id: 'cx', name: '<b>课程</b>', sample: null, sources: [], points: [], history: [] }],
+    fragments: [{ id: 'fx', courseId: 'cx', sourceId: 'sx', quote: '<script>alert(1)</script>', created: noon('2026-12-21') }],
+    threads: [{ id: 'tx', title: '<img src=x onerror=1>', created: noon('2026-12-22'), fragmentIds: [],
+      debates: [{ created: noon('2026-12-23'), outcome: '胜', rounds: [] }] }],
+  };
+  run(`state=${JSON.stringify(evil)}`);
+  const html = run(`weeklyPageHtml(computeWeekly(state, '2026-12-26'), computeWeekly(state, '2026-12-14'))`)
+    + run(`weeklyCardHtml(computeWeekly(state, '2026-12-26'), {})`);
+  assert.match(html, /&lt;img src=x onerror=1&gt;/);
+  assert.doesNotMatch(html, /<img src=x/);
+  assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+});
+
+test('weekly.js 顶层零副作用：纯定义文件，可被任意接线时机安全加载', () => {
+  const src = fs.readFileSync(path.join(__dirname, '../public/weekly.js'), 'utf8');
+  assert.doesNotMatch(src, /document\.(querySelector|getElementById|write|createElement)/);
+  assert.doesNotMatch(src, /\bwindow\./);
+  assert.doesNotMatch(src, /addEventListener|setTimeout|localStorage|fetch\(/);
+  // 接线前的保险：首页与 index.html 此刻不应引用 weekly（本任务只做模块本体）
+  const idx = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
+  assert.doesNotMatch(idx, /weekly\.js/, '本任务不接首页线，接线清单在 weekly.js 顶部注释');
+});

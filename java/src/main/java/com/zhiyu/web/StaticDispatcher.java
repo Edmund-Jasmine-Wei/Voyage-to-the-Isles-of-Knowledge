@@ -108,10 +108,14 @@ public class StaticDispatcher {
         GuardFilter.writeJson(request, response, 501, "请求格式或方法不受支持。");
     }
 
-    /** Port of static_file(): reject bad paths (404 路径无效。) then serve bytes or 404 找不到文件。. */
+    /**
+     * Port of static_file(): reject bad paths (404 路径无效。) then serve bytes or 404 找不到文件。.
+     * Browser page navigations (no extension, or .html) get the branded 404.html;
+     * missing assets and API paths keep the historical JSON shape.
+     */
     private void serveStatic(HttpServletRequest request, String decoded, HttpServletResponse response, boolean body) throws IOException {
         if (decoded.isEmpty() || decoded.charAt(0) != '/' || hasInvalidPathChars(decoded)) {
-            GuardFilter.writeJson(request, response, 404, "路径无效。");
+            notFound(request, response, body, "路径无效。");
             return;
         }
         String rest = decoded.length() > 1 ? decoded.substring(1) : "index.html";
@@ -119,7 +123,7 @@ public class StaticDispatcher {
         for (String part : parts) {
             if (part.isEmpty() || part.charAt(0) == '.'
                     || part.endsWith(" ") || part.endsWith(".")) {
-                GuardFilter.writeJson(request, response, 404, "路径无效。");
+                notFound(request, response, body, "路径无效。");
                 return;
             }
         }
@@ -136,12 +140,12 @@ public class StaticDispatcher {
             file = candidate.toAbsolutePath().normalize();
             Path realRoot = root.toRealPath();
             if (!file.startsWith(realRoot) || !Files.isRegularFile(file)) {
-                GuardFilter.writeJson(request, response, 404, "找不到文件。");
+                notFound(request, response, body, "找不到文件。");
                 return;
             }
             content = Files.readAllBytes(file);
         } catch (IOException | InvalidPathException e) {
-            GuardFilter.writeJson(request, response, 404, "找不到文件。");
+            notFound(request, response, body, "找不到文件。");
             return;
         }
         // Conditional GET: strong ETag over the bytes + file mtime.
@@ -176,9 +180,36 @@ public class StaticDispatcher {
         }
     }
 
+    /**
+     * HTML 404 for page-like paths (no extension or .html); JSON for everything else.
+     * Keeping the JSON shape for asset-like paths preserves the static_server contract
+     * and gives fetch()/script probes a predictable error body.
+     */
+    private void notFound(HttpServletRequest request, HttpServletResponse response, boolean body, String message) throws IOException {
+        String uri = request.getRequestURI();
+        String last = uri.substring(uri.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+        boolean pageLike = !last.contains(".") || last.endsWith(".html");
+        if (pageLike) {
+            Path page = root.resolve("404.html").toAbsolutePath().normalize();
+            if (Files.isRegularFile(page)) {
+                byte[] html = Files.readAllBytes(page);
+                response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+                response.setContentType("text/html; charset=utf-8");
+                response.setHeader("Cache-Control", "no-store");
+                response.setHeader("Content-Length", String.valueOf(html.length));
+                if (body) {
+                    response.getOutputStream().write(html);
+                }
+                return;
+            }
+        }
+        GuardFilter.writeJson(request, response, 404, message);
+    }
+
     private static boolean isCompressible(String kind) {
         return switch (kind) {
-            case "application/json", "text/html", "text/css", "text/javascript", "image/svg+xml" -> true;
+            case "application/json", "application/xml", "application/manifest+json",
+                    "text/html", "text/css", "text/javascript", "image/svg+xml" -> true;
             default -> false;
         };
     }
@@ -231,6 +262,8 @@ public class StaticDispatcher {
             Map.entry("webp", "image/webp"),
             Map.entry("ico", "image/vnd.microsoft.icon"),
             Map.entry("txt", "text/plain"),
+            Map.entry("xml", "application/xml"),
+            Map.entry("webmanifest", "application/manifest+json"),
             Map.entry("md", "text/markdown"),
             Map.entry("json", "application/json"));
 }

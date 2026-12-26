@@ -60,13 +60,14 @@ async function checkGeneration(c){
  }catch{}
 }
 function modelGuide(){
- pop('接入模型后使用 AI 生成',`<div class="stack"><p>当前使用本地整理，未接入模型。AI 生成会用你自己的模型（BYOK，费用由你的 key 承担）阅读资料，产出章节、讲解、考点依据、多题型题库与闪卡。未配置模型时不会发出任何模型请求。</p>
- <ol class="prose"><li>关闭正在运行的知屿行舟服务窗口（Ctrl+C）。</li><li>双击项目目录下的「接入模型.cmd」，按提示选择 DeepSeek、本机 Ollama 或兼容服务并填写密钥。</li><li>启动服务并刷新此页面，再点击「AI 生成」。</li></ol>
- <p class="note">资料只会发送给你配置的模型服务。没有模型时，本地整理的结果仍可正常学习。</p>
+ const local=localRuntime();
+ pop('接入模型后使用 AI 生成',`<div class="stack"><p>${accountMode?'当前使用本地整理，未接入模型。AI 生成、答疑与出题需要站点管理员在服务器上配置模型。未配置模型时不会发出任何模型请求。':'当前使用本地整理，未接入模型。AI 生成会用你自己的模型（BYOK，费用由你的 key 承担）阅读资料，产出章节、讲解、考点依据、多题型题库与闪卡。未配置模型时不会发出任何模型请求。'}</p>
+ ${accountMode?'<p class="note">请先联系站点管理员在服务器上配置模型；未配置前，本地整理、错题和复习功能仍可正常使用。</p>':`<ol class="prose"><li>关闭正在运行的知屿行舟服务窗口（Ctrl+C）。</li><li>双击项目目录下的「接入模型.cmd」，按提示选择 DeepSeek、本机 Ollama 或兼容服务并填写密钥。</li><li>启动服务并刷新此页面，再点击「AI 生成」。</li></ol>
+ <p class="note">${local?'资料只会发送给你配置的模型服务。':'资料只会发送给已配置的模型服务。'}没有模型时，本地整理的结果仍可正常学习。</p>`}
  <div class="actions">${btn('close','知道了','','primary')}</div></div>`,'compact');
 }
 async function startGeneration(c){
- if(volatile)return notify('请使用「启动知屿行舟.cmd」打开完整版。');
+ if(volatile)return notify(localRuntime()?'请使用「启动知屿行舟.cmd」打开完整版。':'未连接服务器，请稍后重试。');
  if(!c)return;
  if(!ai.ai)return modelGuide();
  try{

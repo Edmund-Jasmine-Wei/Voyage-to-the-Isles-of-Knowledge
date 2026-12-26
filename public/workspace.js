@@ -1,14 +1,14 @@
 'use strict';
-const sections={home:'我的资料',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',pack:'拆信',inbox:'我的资料',catalog:'知屿',atlas:'群屿图志',darkroom:'证据暗房',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',game:'海难法庭',lobby:'海难法庭'};
-const navIcons={home:'home',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',tide:'moon',game:'shipwreck'};
-const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享'};
+const sections={home:'我的资料',learn:'知新',review:'温故',course:'知屿',sea:'行海',threads:'线索',shelf:'观澜',pack:'拆信',inbox:'我的资料',catalog:'知屿',atlas:'群屿图志',darkroom:'证据暗房',plan:'复习计划',wrong:'错题本',tide:'记忆潮汐',methods:'循证',game:'海难法庭',lobby:'海难法庭'};
+const navIcons={home:'home',learn:'island',review:'plan',course:'island',sea:'compass',threads:'link',shelf:'waves',plan:'plan',wrong:'wrong',tide:'moon',methods:'flask',game:'shipwreck'};
+const navNotes={course:'考点学习',sea:'知识串联',threads:'跨资料串联',shelf:'资料共享',methods:'科学方法'};
 const pref=(key,value)=>{
  try{
   if(value===undefined)return localStorage.getItem('zhiyu.'+key);
   localStorage.setItem('zhiyu.'+key,value);
  }catch{}
 };
-document.documentElement.dataset.theme=pref('theme')==='dark'?'dark':'light';
+document.documentElement.dataset.theme=pref('theme')==='dark'?'dark':'light';syncThemeColor();
 ui.selected=pref('course');ui.sample=0;
 ui.list=pref('view')==='list';
 ui.sort=['recent','exam','mastered'].includes(pref('sort'))?pref('sort'):'recent';
@@ -33,16 +33,31 @@ function rememberCourse(c){
  const ids=[c.id,...recentCourseIds().filter(id=>id!==c.id)].slice(0,5);
  pref('recent',JSON.stringify(ids));
 }
-function navLink(k){
+function navView(){
  const raw=route[0]==='study'?(practice?.returnTo?'sea':'course'):route[0]==='lobby'?'game':route[0];
- const view=raw==='atlas'?'course':raw==='darkroom'?'threads':raw, c=selectedCourse();
+ return raw==='atlas'?'course':raw==='darkroom'?'threads':raw;
+}
+function navTarget(k){
+ const c=selectedCourse();
  let target=k;
  if(k==='course')target=c?'atlas/'+c.id:'atlas';
  else if(k==='sea'&&c)target='sea/'+c.id;
  else if(k==='threads')target='darkroom';
- const n=k==='wrong'?state.courses.reduce((a,c)=>a+stats(c).wrong,0)
+ return target;
+}
+function navCount(k){
+ return k==='wrong'?state.courses.reduce((a,c)=>a+stats(c).wrong,0)
   :k==='tide'&&typeof tideSignals==='function'?tideSignals(state.courses,dateKey()).sunken.length:0;
+}
+function navLink(k){
+ const view=navView(), target=navTarget(k), n=navCount(k);
  return `<a href="#${target}" ${view===k?'aria-current="page"':''}>${ico(navIcons[k],21)}<span>${sections[k]}</span>${navNotes[k]?`<small>${navNotes[k]}</small>`:''}${n?`<em class="${k==='tide'?'em-risk':''}">${n}</em>`:''}</a>`;
+}
+function mobileTab(key,label,icon){
+ const view=navView();
+ const active=key==='learn'?['learn','course','sea','threads','shelf','catalog'].includes(view)
+  :key==='review'?['review','plan','wrong','tide'].includes(view):view===key;
+ return `<a href="#${navTarget(key)}"${active?' aria-current="page"':''}>${ico(icon,21)}<span>${label}</span></a>`;
 }
 function header(){
  const dark=document.documentElement.dataset.theme==='dark';
@@ -53,29 +68,29 @@ function header(){
  const tasking=['course','sea','study'].includes(route[0]);
  $('#header').innerHTML=`<div class="rail"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行舟</a>
  <div class="upload-pair${tasking?' minor':''}">${btn('import','上传资料','upload','primary','title="上传资料" aria-label="上传资料"')}${iconBtn('paste','paste','粘贴文本')}</div>
+ <nav aria-label="常用入口">${navLink('home')}${navLink('methods')}</nav>
  <nav aria-labelledby="nav-learn"><div class="nav-title" id="nav-learn">知新</div>
-  ${['home','course','sea','threads','shelf'].map(navLink).join('')}</nav>
+  ${['course','sea','threads','shelf'].map(navLink).join('')}</nav>
  <nav aria-labelledby="nav-review"><div class="nav-title" id="nav-review">温故</div>
   ${navLink('plan')}${navLink('wrong')}${navLink('tide')}</nav>
  <nav aria-labelledby="nav-game"><div class="nav-title" id="nav-game">游戏</div>
   ${navLink('game')}</nav>
- <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${volatile?'临时模式':bootError?'服务异常':accountMode?'我的账户':'本机工作区'}</small></span>${ico('gear')}</button>${accountMode?'<button type="button" class="profile-logout" id="codes-btn" title="备用码与口令找回" aria-label="备用码与口令找回">备用码</button><button type="button" class="profile-logout" id="logout-btn" title="退出登录" aria-label="退出登录">退出登录</button>':''}</div></div>
+ <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${guestMode?'游客模式':volatile?'临时模式':bootError?'服务异常':accountMode?'我的账户':localRuntime()?'本机工作区':'工作区'}</small></span>${ico('gear')}</button>${guestMode?'<button type="button" class="profile-logout" data-do="guest-login" title="登录或注册" aria-label="登录或注册">登录 / 注册</button>':accountMode?'<button type="button" class="profile-logout" id="codes-btn" title="备用码与口令找回" aria-label="备用码与口令找回">备用码</button><button type="button" class="profile-logout" id="logout-btn" title="退出登录" aria-label="退出登录">退出登录</button>':''}</div></div>
  <div class="mobile-top"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行舟</a>${iconBtn('search-all','search','搜索全部资料')}${iconBtn('menu','menu','更多功能')}</div>
  ${slot?'':tools}`;
- $('#foot').innerHTML=`<nav aria-label="主导航">${navLink('home')}${navLink('course')}${iconBtn('import','plus','上传资料','', 'mobile-add')}${navLink('sea')}${navLink('shelf')}</nav>`;
- // 退出登录按钮只在账户模式出现（app.js 不在本变更改动范围，故直接绑 onclick，不走 data-do 分发）。
+ $('#foot').innerHTML=`<nav aria-label="主导航">${mobileTab('home','我的资料','home')}${mobileTab('learn','知新','island')}<button type="button" class="mobile-add" data-do="import" title="上传资料" aria-label="上传资料">${ico('plus',22)}<span>上传</span></button>${mobileTab('review','温故','plan')}<button type="button" class="mobile-more" data-do="menu" title="更多功能" aria-label="更多功能">${ico('menu',21)}<span>更多</span></button></nav>`;
+ // 退出登录与备用码只在账户模式出现（app.js 不在本变更改动范围，故直接绑 onclick，不走 data-do 分发）。
  const lb=$('#logout-btn');if(lb)lb.onclick=()=>authLogout();
  const cb=$('#codes-btn');if(cb)cb.onclick=()=>{if(typeof authOpenCodes==='function')authOpenCodes()};
- const cbm=$('#codes-btn-modal');if(cbm)cbm.onclick=()=>{closeModal();if(typeof authOpenCodes==='function')authOpenCodes()};
 }
 function mobileMenu(){
  const dark=document.documentElement.dataset.theme==='dark';
- pop('学习与设置',`<nav class="aux-nav">${navLink('threads')}${navLink('plan')}${navLink('wrong')}${navLink('game')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}${accountMode?'<button type="button" class="btn white" id="m-codes">备用码</button><button type="button" class="btn white" id="m-logout">退出登录</button>':''}</nav>`,'compact');
+ pop('更多功能',`<nav class="aux-nav">${btn('search-all','搜索全部资料','search','white')}${navLink('methods')}${navLink('game')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}${guestMode?'<button type="button" class="btn white" data-do="guest-login">登录 / 注册</button>':accountMode?'<button type="button" class="btn white" id="m-codes">备用码</button><button type="button" class="btn white" id="m-logout">退出登录</button>':''}</nav>`,'compact');
  const ml=$('#m-logout');if(ml)ml.onclick=()=>authLogout();
- const mcs=$('#m-codes');if(mcs)mcs.onclick=()=>{closeModal();if(typeof authOpenCodes==='function')authOpenCodes()};
+ const mc=$('#m-codes');if(mc)mc.onclick=()=>{closeModal();if(typeof authOpenCodes==='function')authOpenCodes()};
 }
 async function searchAll(){
- pop('搜索课程、资料、考点、碎片与线索',`<label class="search">${ico('search')}<input id="omni-query" type="search" autofocus placeholder="输入课程、文件、原文、碎片或线索关键词"></label><div id="results" aria-label="搜索结果"></div>`);
+ pop('搜索课程、资料、考点、碎片与线索',`<label class="search">${ico('search')}<input id="omni-query" type="search" autofocus aria-label="搜索课程、资料、原文、碎片或线索" enterkeyhint="search" placeholder="输入课程、文件、原文、碎片或线索关键词"></label><div id="results" aria-label="搜索结果"></div>`);
  const field=$('#omni-query');
  // 原文段落命中依赖页面正文：摘要启动后先补齐，进度写进结果区，样式沿用现有 dim status 行。
  const { failed } = await ensureAllText((done,total)=>{
@@ -143,9 +158,12 @@ async function searchAll(){
  });
  update();
 }
+function homeGuide(){
+ return `<a class="ah-guide" href="#methods" aria-label="循证：先看怎么学"><span class="ah-guide-icon">${ico('flask',22)}</span><span class="ah-guide-copy"><b><span class="ah-guide-tag">循证</span>先看怎么学</b><small>间隔复习、主动回忆、错题重练，都有研究依据。</small></span><span class="ah-guide-go">${ico('right',18)}</span></a>`;
+}
 function home(){
  const order=orderedCourses(),cur=selectedCourse();
- if(!cur)return empty('book','还没有课程','从一份资料开始：上传课件或粘贴笔记，会自动建课并安排今天的练习。也可以先从观澜添加示例课。',`<div class="inline">${btn('import','上传资料开始','upload')}${btn('new','新建课程','','white small')}</div>`);
+ if(!cur)return empty('book','还没有课程','从一份资料开始：上传课件或粘贴笔记，会自动建课并安排今天的练习。也可以先从观澜添加示例课。',`<div class="inline">${btn('import','上传资料开始','upload')}${btn('new','新建课程','','white small')}</div>`)+homeGuide();
  const t=todayPlan(cur),wrongPts=cur.points.filter(missed),allWrong=state.courses.reduce((a,x)=>a+stats(x).wrong,0);
  const at=order.indexOf(cur);
  return `<section class="ah-bay"><div class="ah-banner" aria-live="polite">
@@ -154,6 +172,7 @@ function home(){
   <p>${cur.points.length?t.points.length?`还有 ${t.points.length} 个考点待复习${wrongPts.length?`，先回顾 ${wrongPts.length} 道错题`:''}。`:'今天的考点都复习完了，去行海串一串吧。':'为这门课添加资料，就能开始整理考点。'}</p>
   <div class="ah-btns">${btn('study',cur.points.length?'开始复习':'添加资料','flash','start',`data-c="${h(cur.id)}" data-mode="${cur.points.length?'today':'add'}"`)}<a class="ah-browse" href="#course/${h(cur.id)}/files">${ico('book',17)}翻阅资料</a></div>
  </div>${order.length>1?`<div class="ah-control">${iconBtn('home-prev','left','上一门课')}<b>${at+1}</b><span>/ ${order.length}</span>${iconBtn('home-next','right','下一门课')}</div>`:''}</section>
+ ${homeGuide()}
  <div class="ah-bottom">
   <section><div class="ah-head"><h2>我的课程</h2><label class="sort">${ico('sort',15)}<select id="sort" aria-label="课程排序">${pick([['recent','最近学习'],['exam','考试时间'],['mastered','掌握进度']],ui.sort)}</select>${ico('down',14)}</label></div>
    ${order.map(c=>courseRow(c,c===cur)).join('')}</section>

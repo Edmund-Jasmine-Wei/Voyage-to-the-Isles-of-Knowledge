@@ -407,3 +407,124 @@ body:has(#pr-room) #app > * {
 @media (prefers-reduced-motion: reduce) {
   #route-veil { transition: none; }
 }
+
+/* Mobile ergonomics: keep the existing desktop layouts intact, but give
+   touch controls a comfortable target and keep page flow clear of sticky chrome. */
+@media (max-width: 700px) {
+  html {
+    scroll-padding-top: calc(70px + env(safe-area-inset-top, 0px));
+    scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mobile-top {
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+    padding-bottom: 6px;
+  }
+  .mobile-top .brand { min-height: 44px; }
+  #foot a { font-size: 12px; }
+
+  .btn, .btn.small { min-height: 44px; }
+  .btn.small { padding-top: 8px; padding-bottom: 8px; }
+  .focus-copy .btn, .toolbox .btn.small, .book-row .btn,
+  .ah-browse, .ah-link, .sort select, #find, .search input, .tabs button {
+    min-height: 44px;
+  }
+  .tabs button { padding-top: 8px; padding-bottom: 8px; }
+  .sort select { min-width: 44px; }
+  .ah-btns .start { height: 44px; }
+  .ah-control .icon::after { content: ""; position: absolute; inset: -6px; }
+  .ah-control .icon { position: relative; }
+  .points-more { display: flex; justify-content: center; padding: 14px 0 2px; }
+  .points-more .btn { white-space: normal; }
+
+  #tidepost .post-header, #qingdeng .site-head, #zhujuan .zj-header {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  #tidepost .brand, #qingdeng .brand, #zhujuan .brand { min-height: 44px; }
+  #tidepost .post-nav a, #qingdeng .site-nav a, #zhujuan .site-nav a {
+    min-width: 44px; min-height: 44px;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  #tidepost .site-footer__nav a,
+  #qingdeng .site-foot__nav a, #zhujuan .zj-footer__nav a {
+    display: inline-flex; align-items: center; min-height: 44px;
+  }
+  #tidepost input:not([type=checkbox]):not([type=radio]),
+  #tidepost select, #tidepost textarea,
+  #qingdeng input:not([type=checkbox]):not([type=radio]),
+  #qingdeng select, #qingdeng textarea,
+  #zhujuan input:not([type=checkbox]):not([type=radio]),
+  #zhujuan select, #zhujuan textarea {
+    font-size: 16px;
+  }
+
+  /* Remaining mobile targets: footer links, inline source links and theme
+     controls that were still ~32–36px after the first pass. */
+  select { min-height: 44px; }
+  #foot a { min-height: 44px; }
+  .mobile-top .icon { width: 44px; height: 44px; }
+  .skip-link { display: inline-flex; align-items: center; min-height: 44px; }
+  .textlink, .source-link, .back, .chain-source { min-height: 44px; }
+  .files .file-row > button { min-height: 44px; }
+
+  #tidepost .btn, #qingdeng .btn, #zhujuan .btn,
+  #tidepost .post-header__actions .btn,
+  #tidepost .btn.btn--small, #tidepost .btn.btn--seal,
+  #tidepost .btn.btn--cream, #tidepost .btn.btn--ghost { min-height: 44px; }
+  #tidepost .zp-ledger-tools select { min-height: 44px; font-size: 16px; }
+  #tidepost .site-footer__nav a,
+  #qingdeng .site-foot__nav a, #zhujuan .zj-footer__nav a {
+    min-width: 44px; justify-content: center;
+  }
+  #qingdeng .text-link, #qingdeng .quiet-link, #qingdeng .task__go,
+  #zhujuan .text-link, #zhujuan .course-tab, #zhujuan .search-box input {
+    min-height: 44px;
+  }
+  #qingdeng .task__go { min-width: 44px; justify-content: center; }
+
+  /* 行海 / 星图：the top toolbar packs several icon controls into one row. */
+  #voyager .v-nav { padding-top: env(safe-area-inset-top, 0px); }
+  #voyager .v-tools { gap: 6px; }
+  #voyager .v-tools button {
+    position: relative;
+    min-width: 40px; min-height: 44px;
+    padding-left: 2px; padding-right: 2px;
+  }
+  #voyager .v-tools button::after { content: ""; position: absolute; inset: -2px; }
+  #voyager .v-tools button span { display: none; }
+  #voyager .v-mark { min-height: 44px; }
+  #voyager .v-step button { min-width: 44px; min-height: 44px; }
+  #voyager .v-course, #voyager .v-topic-select,
+  #voyager .v-modes, #voyager .v-modes button,
+  #voyager .v-back, #voyager .v-source, #voyager .v-outline {
+    min-height: 44px;
+  }
+  #voyager .v-back { display: inline-flex; align-items: center; }
+
+  /* 320px phones: let title actions wrap and keep the tide column grid
+     from expanding the layout viewport with its chart's min-content. */
+  #app .page-title .inline { flex-wrap: wrap; }
+  #tidemap .td-duo { grid-template-columns: minmax(0, 1fr); }
+  #tidemap .td-duo > * { min-width: 0; }
+}
+@media (max-width: 430px) {
+  #voyager .v-nav { gap: 8px; padding-left: 14px; padding-right: 14px; }
+  #voyager .v-tools { gap: 4px; }
+  #voyager .v-tools .v-user { display: none; }
+  #voyager .v-navlist .v-nav-settings {
+    display: inline-flex; align-items: center; gap: 6px;
+    width: 100%; min-height: 44px; margin-top: 6px; padding: 8px 0 0;
+    border: 0; border-top: 1px solid var(--rule); border-radius: 0;
+    background: transparent; color: #d1dceb;
+    font: inherit; font-size: 14px; letter-spacing: .04em; text-align: left;
+  }
+}
+@media (max-width: 360px) {
+  #voyager .v-mark { gap: 4px; font-size: 16px; }
+  #voyager .v-mark > svg { width: 26px; }
+  #voyager .v-nav { gap: 4px; padding-left: 10px; padding-right: 10px; }
+  #voyager .v-tools { gap: 2px; }
+  #voyager .v-tools button { min-width: 38px; }
+  #voyager .v-tools button::after { inset: -2px -3px; }
+}
+#voyager .v-nav-settings { display: none; }

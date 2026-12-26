@@ -11,6 +11,7 @@ async function ensureHashAssets(){
 // the page with its own paper colour while the swap happens, then reveal the new one.
 let routeVeilEl=null,routeVeilSeq=0;
 function routeVeilBackground(){
+ if(hashPageName()==='review')return '#0c1625';
  const stage=document.querySelector('#pr-room')?.shadowRoot?.querySelector('.pr-stage');
  if(stage){
   const mode=stage.dataset.prMode;
@@ -51,15 +52,25 @@ function routeVeilDone(){
  },200);
 }
 function settings(){
+ const local=localRuntime(), guest=guestMode;
+ const profile=guest?'':`<form id="profile" class="inline"><label class="field flex">你的称呼<input id="name" value="${h(state.name)}" required maxlength="10"></label><button class="btn soft" style="align-self:end">保存</button></form>`;
+ const dataCopy=(guest?'当前为游客模式：只加载示例课程，自测记录留在内存中，刷新后会丢失。登录后可上传自己的资料、保存进度并使用 AI。':accountMode?'课程、资料、生成结果和学习记录保存在服务器的个人空间，账户之间相互隔离。换一个浏览器登录同一账户数据仍在。定期导出备份可防止误删。':'课程、资料、生成结果和学习记录保存在本机服务（项目 data 文件夹），换一个浏览器访问同一服务数据仍在。定期导出备份可防止误删。')+(guest?'':volatile?(local?'<br>当前为临时模式：未连接本机服务，数据只保存在内存中，刷新后会丢失。':'<br>当前为临时模式：未连接服务器，数据只保存在内存中，刷新后会丢失。'):'');
+ const dataTools=guest?`<div class="inline wrapline">${btn('guest-login','登录 / 注册','','primary small')}</div>`:`<div class="inline wrapline">${btn('backup','导出备份','download','white small')}${btn('restore','导入备份或课程包','upload','white small')}</div>`;
+ const dataNote=guest?'游客模式不会写入服务器，也不需要账户。':accountMode?'服务器会按日保留最近几份快照，用于误删恢复；需要回滚时请联系站点管理员。日常仍建议使用“导出备份”。':(local?'每次启动会自动在数据目录的 backups 文件夹保留最近 5 份快照；关闭服务后可用它手动恢复，日常仍建议使用“导出备份”。':'备份由服务器保留，具体恢复方式请联系站点管理员。');
+ const cleanBtn=guest?'':(state.courses.some(c=>c.sample!=null)?btn('clean','移除示例课及其记录','trash','clear-danger small'):'');
+ const modelCopy=guest?'游客模式不调用模型服务。登录后可使用已配置的 AI 生成、答疑与出题。':ai.ai?`当前配置为 ${h(ai.model)}（${h(ai.provider)}）。AI 生成、答疑与出题会把所选资料发送给该服务，可能产生费用；相同资料再次生成会命中缓存，不重复调用。`:(accountMode?'当前使用本地整理和检索，不会产生任何模型请求。需要 AI 生成、答疑与出题时，请联系站点管理员在服务器上配置模型；未配置前不影响错题、复习计划与资料检索。':(local?'当前使用本地整理和检索，不会产生任何模型请求。需要「AI 生成」、AI 答疑与出题时，请先关闭本机服务，再双击项目内的「接入模型.cmd」。支持 DeepSeek、Ollama 和兼容服务。':'当前使用本地整理和检索，不会产生任何模型请求。'));
+ const footerCopy=guest?'游客模式，示例数据仅供体验。':accountMode?'数据保存在服务器个人空间，资料默认私有，无广告。':'数据保存在本机服务，资料默认私有，无广告，无需注册。';
+ const adminTools=accountAdmin?'<h3>站点管理</h3><div class="inline wrapline"><a class="btn soft small" href="/admin.html">打开管理后台</a></div>':'';
  pop('设置与备份',`<div class="stack">
- <form id="profile" class="inline"><label class="field flex">你的称呼<input id="name" value="${h(state.name)}" required maxlength="10"></label><button class="btn soft" style="align-self:end">保存</button></form>
- <h3>个人数据</h3><p class="muted">课程、资料、生成结果和学习记录保存在本机服务（项目 data 文件夹），换一个浏览器访问同一服务数据仍在。定期导出备份可防止误删。${volatile?'<br>当前为临时模式：未连接本机服务，数据只保存在内存中，刷新后会丢失。':''}</p>
- <div class="inline wrapline">${btn('backup','导出备份','download','white small')}${btn('restore','导入备份或课程包','upload','white small')}</div>
- <p class="dim">每次启动会自动在数据目录的 backups 文件夹保留最近 5 份快照；关闭服务后可用它手动恢复，日常仍建议使用“导出备份”。</p>
- ${state.courses.some(c=>c.sample!=null)?btn('clean','移除示例课及其记录','trash','clear-danger small'):''}
- <h3>模型接入</h3><div class="note">${ai.ai?`当前配置为 ${h(ai.model)}（${h(ai.provider)}）。AI 生成、答疑与出题会把所选资料发送给该服务，可能产生费用；相同资料再次生成会命中缓存，不重复调用。`:'当前使用本地整理和检索，不会产生任何模型请求。需要「AI 生成」、AI 答疑与出题时，请先关闭本机服务，再双击项目内的「接入模型.cmd」。支持 DeepSeek、Ollama 和兼容服务。'}</div>
- <p class="dim">知屿行舟 Web　数据保存在本机服务，资料默认私有，无广告，无需注册。</p></div>`);
- $('#profile').onsubmit=async e=>{
+ ${profile}
+ <h3>个人数据</h3><p class="muted">${dataCopy}</p>
+ ${dataTools}
+ <p class="dim">${dataNote}</p>
+ ${cleanBtn}
+ ${adminTools}
+ <h3>模型接入</h3><div class="note">${modelCopy}</div>
+ <p class="dim">知屿行舟 Web　${footerCopy}</p></div>`);
+ if(!guest)$('#profile').onsubmit=async e=>{
   e.preventDefault();
   try{
    const r=await apiSend('PUT','/api/profile',{name:$('#name').value.trim()||'同学'});
@@ -71,9 +82,11 @@ function settings(){
 // honestly labelled as temporary; a server error must never let the user think their writes are saved.
 function bootBanner(){
  const retry='<button type="button" class="btn white small boot-retry" data-do="retry-boot">重试连接</button>';
- if(assetBootError)return `<div class="note error">页面资源加载失败：${h(assetBootError)}。请检查本机服务连接后重试。${retry}</div>`;
- if(volatile)return '<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行舟.cmd」打开。'+retry+'</div>';
- if(bootError)return `<div class="note error">本机服务异常：${h(bootError)}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。${retry}</div>`;
+ const local=localRuntime();
+ if(typeof guestMode!=='undefined'&&guestMode)return `<div class="note guest-note">游客模式：正在浏览示例课程，可自测但不会保存。上传、AI 与个人空间请登录后使用。${btn('guest-login','登录 / 注册','','white small')}</div>`;
+ if(assetBootError)return `<div class="note error">页面资源加载失败：${h(assetBootError)}。${local?'请检查本机服务连接后重试。':'请检查网络连接后重试。'}${retry}</div>`;
+ if(volatile)return local?'<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行舟.cmd」打开。'+retry+'</div>':'<div class="note error">未连接服务器，当前为临时模式，刷新后数据不会保留。请检查网络后重试。'+retry+'</div>';
+ if(bootError)return `<div class="note error">${local?'本机服务异常':'服务器异常'}：${h(bootError)}。为避免覆盖数据，写入操作会失败，${local?'请查看服务窗口日志后重启服务。':'请稍后重试或联系站点管理员。'}${retry}</div>`;
  return '';
 }
 async function retryBoot(){
@@ -83,8 +96,19 @@ async function retryBoot(){
   await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
  }catch(err){bootFailure=err}
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
- if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'本机服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
+ if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
  render(false);
+}
+function startGuestMode(){
+ const gate=document.getElementById('auth-gate');if(gate)gate.remove();
+ if(typeof authRoot!=='undefined'){try{authRoot=null}catch{}}
+ assetBootError='';bootError='';volatile=true;guestMode=true;accountMode=false;accountAdmin=false;ai={ai:false};
+ state=initial();
+ document.body.classList.remove('locked');
+ try{history.replaceState(null,'','#home')}catch{}
+ route=['home'];
+ render();
+ notify('游客模式：可浏览示例课程与自测，记录不会保存。',5000);
 }
 function render(scroll=true){
  const prior=route;
@@ -95,6 +119,9 @@ function render(scroll=true){
  if(route[0]==='debate'&&!threadById(route[1]))route[0]='threads';
  if(route[0]==='game')route=['lobby'];
  const page=route[0],learning=page==='course'||page==='sea'||page==='atlas';
+ const hubPage=page==='learn'||page==='review';
+ document.body.classList.toggle('hub-day-page',page==='learn');
+ document.body.classList.toggle('hub-night-page',page==='review');
  if(learning&&!current())route=[page,selectedCourse()?.id];
  const changed=prior.join('/')!==route.join('/');
  const c=current();
@@ -109,18 +136,20 @@ function render(scroll=true){
   ui.src=route[3];ui.panel='points';
  }
  document.title=(c?c.name+' · ':'')+(sections[page]||'练习')+' · 知屿行舟';
- main.className='wrap '+(page==='home'?'home':'inner');
+ main.className='wrap '+(page==='home'?'home':hubPage?'hub-shell':'inner');
  main.innerHTML=bootBanner()+
  (learning&&!c?empty('book','先添加一份学习资料','上传文件或从观澜添加示例课。',btn('import','上传资料','upload')):
- page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='lobby'?lobbyView():page==='tide'?tideView():page==='plan'?qingdengView():(page==='shelf'||page==='pack')?tidepostView():page==='inbox'?inboxView():page==='catalog'?catalogView(c):page==='atlas'?atlasView():page==='darkroom'?darkroomView():page==='wrong'?zhujuanView():home());
+ page==='course'?courseView(c):page==='sea'?seaView(c):page==='threads'?threadsView():page==='study'?studyView():page==='debate'?debateView():page==='lobby'?lobbyView():page==='tide'?tideView():page==='plan'?qingdengView():(page==='shelf'||page==='pack')?tidepostView():page==='inbox'?inboxView():page==='catalog'?catalogView(c):page==='atlas'?atlasView():page==='darkroom'?darkroomView():page==='methods'?methodsView():page==='wrong'?zhujuanView():page==='learn'?learnHub():page==='review'?reviewHub():home());
  header();
  if(page==='home')selectBook(selectedCourse(),true);
+ if(hubPage)hubMount();
  if(page==='shelf'||page==='pack')tidepostMount();
  if(page==='inbox')inboxMount();
  if(page==='catalog')catalogMount();
  if(page==='atlas')atlasMount();
  if(page==='darkroom')darkroomMount();
  if(page==='plan')qingdengMount();
+ if(page==='methods')methodsMount();
  if(page==='wrong'){workbookMount();zhujuanMount();}
  if(page==='sea')initVoyager();
  if(page==='study'&&practice?.compass&&typeof bindCompass==='function')bindCompass();
@@ -168,10 +197,12 @@ document.addEventListener('click',e=>{
  case 'close':return closeModal();
  case 'skip-main':return main.focus?.({preventScroll:true});
  case 'retry-boot':return retryBoot();
+ case 'guest-login':return leaveGuestMode();
+ case 'group-nav':return navigate(d.group==='learn'?'learn':'review');
  case 'menu':return mobileMenu();
  case 'theme':{
   const dark=document.documentElement.dataset.theme==='dark';
-  document.documentElement.dataset.theme=dark?'light':'dark';pref('theme',document.documentElement.dataset.theme);header();closeModal();return;
+  document.documentElement.dataset.theme=dark?'light':'dark';pref('theme',document.documentElement.dataset.theme);syncThemeColor();header();closeModal();return;
  }
  case 'search-all':return searchAll();
  case 'jump-point':return navigate('atlas/'+c.id+'/'+p.id);
@@ -294,6 +325,7 @@ document.addEventListener('click',e=>{
   ui.panel=d.key;ui.src='';ui.scope='all';
   return navigate('course/'+c.id+suffix);
  }
+ case 'points-more':return pointsMore();
  case 'edit-point':return editPoint(c,p);
  case 'ai':return openTutor(c,p);
  case 'study':return launchStudy(c,d.mode,p);
@@ -351,6 +383,6 @@ window.addEventListener('hashchange',async()=>{
   await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
  }catch(err){bootFailure=err}
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
- if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'本机服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
+ if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
  render();
 })();

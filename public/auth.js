@@ -65,26 +65,38 @@ function authShowStart(){
 function authRenderGate(){
  const root=authCard();
  if(!root)return;
+ document.title='登录 · 知屿行舟';
  root.innerHTML=`<div class="ag-card">
  <img class="ag-mark" src="assets/logo-mark.png" alt="">
  <h1 class="ag-title">知屿行舟</h1>
- <p class="ag-sub">海上书桌 · 登录后开始</p>
+ <p class="ag-sub">把资料变成考点、练习和复习计划</p>
+ <ul class="ag-points">
+  <li>导入 PDF、讲义和笔记，拆成能回到原文的考点与练习</li>
+  <li>AI 讲解答疑与出题，答案与结论尽量附回原文出处</li>
+  <li>错题、复习计划与课程包都在个人空间，可随时导出备份</li>
+ </ul>
  ${authNotice?`<p class="ag-banner" role="status" id="ag-notice">${h(authNotice)}</p>`:''}
  <div class="ag-tabs"><button type="button" class="ag-tab" id="ag-tab-login">登录</button><button type="button" class="ag-tab" id="ag-tab-register">注册</button></div>
  <form id="auth-form" autocomplete="on">
   <label class="ag-field"><span>用户名</span><input id="ag-name" type="text" maxlength="24" autocomplete="username" placeholder="2–24 个字符"></label>
   <label class="ag-field"><span>密码</span><input id="ag-pass" type="password" maxlength="72" autocomplete="current-password" placeholder="至少 8 位"></label>
+  <label class="ag-field" id="ag-pass2-row" hidden><span>确认密码</span><input id="ag-pass2" type="password" maxlength="72" autocomplete="new-password" placeholder="再输一遍"></label>
   <label class="ag-field ag-mail-row" id="ag-mail-row"><span>找回邮箱<span class="ag-opt">选填</span></span><input id="ag-mail" type="email" maxlength="254" autocomplete="email" placeholder="忘记密码时发重置链接到这里"></label>
+  <label class="ag-show"><input type="checkbox" id="ag-pass-show">显示密码</label>
   <p class="ag-error" id="ag-error" role="alert" hidden></p>
   <button type="submit" class="ag-submit" id="ag-submit">登录</button>
  </form>
- <p class="ag-links"><button type="button" class="ag-link" id="ag-forget">忘记密码？</button></p>
- <p class="ag-note">数据存于本服务器，仅本人可见。忘记口令可用备用码重设${authMail?'，也可让服务器发一封重置邮件':''}。</p></div>`;
+ <p class="ag-guest"><button type="button" class="ag-ghost" id="ag-guest">先以游客身份体验</button></p>
+ <p class="ag-links"><button type="button" class="ag-link" id="ag-forget">忘记密码？</button><a class="ag-link" href="privacy.html" target="_blank" rel="noopener">隐私与数据说明</a></p>
+ <p class="ag-note">数据存于本服务器，账户之间相互隔离。忘记口令可用备用码重设${authMail?'，也可让服务器发一封重置邮件':''}。</p></div>`;
  const t1=$('#ag-tab-login'),t2=$('#ag-tab-register'),form=$('#auth-form');
  if(t1)t1.onclick=()=>authSetTab('login');
  if(t2)t2.onclick=()=>authSetTab('register');
  if(form)form.onsubmit=e=>{if(e&&e.preventDefault)e.preventDefault();authSubmit()};
  const forget=$('#ag-forget');if(forget)forget.onclick=()=>authRenderRecover();
+ const guest=$('#ag-guest');if(guest)guest.onclick=()=>{if(typeof startGuestMode==='function')startGuestMode();};
+ const show=$('#ag-pass-show');
+ if(show)show.onchange=()=>{const type=show.checked?'text':'password';for(const id of ['ag-pass','ag-pass2']){const el=$('#'+id);if(el)el.type=type}};
  const name=$('#ag-name');if(name)name.focus?.();
  authNotice='';
  authSetTab(authMode);
@@ -97,6 +109,8 @@ function authSetTab(mode){
  if(submit)submit.textContent=authMode==='register'?'注册':'登录';
  if(pass&&pass.setAttribute)pass.setAttribute('autocomplete',authMode==='register'?'new-password':'current-password');
  const mrow=$('#ag-mail-row');if(mrow)mrow.hidden=authMode!=='register';// 邮箱只在注册时采集
+ const p2row=$('#ag-pass2-row');if(p2row)p2row.hidden=authMode!=='register';
+ const p2=$('#ag-pass2');if(p2&&authMode!=='register')p2.value='';
  if(err)err.hidden=true;
 }
 async function authSubmit(){
@@ -107,6 +121,7 @@ async function authSubmit(){
  if(name.length<2||name.length>24)return fail('用户名需为 2–24 个字符。');
  if(!pass)return fail('请输入密码。');
  if(authMode==='register'&&pass.length<8)return fail('密码至少 8 位。');
+ if(authMode==='register'&&pass!==String($('#ag-pass2')?.value||''))return fail('两次输入的密码不一致。');
  if(err){err.textContent='';err.hidden=true}
  if(submit){submit.disabled=true;submit.textContent=authMode==='register'?'注册中…':'登录中…'}
  try{
@@ -137,6 +152,7 @@ const authForgotMessage='若该用户名存在，重置邮件已发出，30 分�
 function authRenderRecover(){
  const root=authCard();
  if(!root)return;
+ document.title='找回账户 · 知屿行舟';
  root.innerHTML=`<div class="ag-card">
  <img class="ag-mark" src="assets/logo-mark.png" alt="">
  <h1 class="ag-title">找回账户</h1>
@@ -208,6 +224,7 @@ async function authForgot(){
 function authRenderReset(token){
  const root=authCard();
  if(!root)return;
+ document.title='重设密码 · 知屿行舟';
  root.innerHTML=`<div class="ag-card">
  <img class="ag-mark" src="assets/logo-mark.png" alt="">
  <h1 class="ag-title">重设密码</h1>

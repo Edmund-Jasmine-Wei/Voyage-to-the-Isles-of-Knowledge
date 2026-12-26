@@ -4,6 +4,13 @@ const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;
 const h=escapeHTML, uid=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const main=$('#app'), modal=$('#modal');
+// 本机版与服务器版共用一套前端：只在本机地址或 file:// 下提示 .cmd 启动方式。
+// 非浏览器环境（测试/嵌入）没有完整 location 时按本机处理，避免误报成云端。
+function localRuntime(){
+ if(typeof location==='undefined'||typeof location.hostname!=='string')return true;
+ return location.protocol==='file:'||/^(127\.0\.0\.1|localhost)$/.test(location.hostname);
+}
+function syncThemeColor(){const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=document.documentElement.dataset.theme==='dark'?'#0e1c26':'#fbfaf5'}
 const dateKey=(n=0)=>{let d=new Date(); d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const remaining=c=>c.exam?Math.round((Date.parse(c.exam)-Date.parse(dateKey()))/86400000):99999;
 const shortDate=s=>s?Number(s.slice(5,7))+' 月 '+Number(s.slice(-2))+' 日':'未设置';
@@ -14,7 +21,7 @@ const goals={60:'先保及格',80:'争取 80 分',90:'冲刺 90 分'};
 const modes={mix:'综合练习',blank:'挖空练习',flash:'闪卡背诵',wrong:'错题重练',single:'考点练习',mock:'限时测验',today:'今日复习',type:'按题型练习'};
 // volatile: no service at all, browser holds the data in memory (temporary mode).
 // bootError: the service answered but failed (500, migration, corrupted db). Writes must fail loudly, never silently.
-let state, volatile=false, bootError='', route=[], practice, toastTimer;
+let state, volatile=false, guestMode=false, bootError='', route=[], practice, toastTimer;
 let fragmentDraft=null, fragmentContext=null;
 let ai={ai:false}, ui={list:false,sort:'recent',panel:'points',scope:'all',wrongCourse:'all'};
 function notify(msg,ms=3000){
@@ -64,6 +71,9 @@ function initial(){return {version:1,name:'同学',courses:SAMPLES.map((s,i)=>sa
 // Errors carry err.offline so callers can tell "no service" from "service failed".
 // Only offline may switch the app into volatile mode; a server error must surface its reason instead of hiding data loss.
 async function request(method,url,body,raw=false){
+ if(guestMode&&String(url).startsWith('/api/')){
+  const e=Error('游客模式仅可浏览示例课程；请登录后上传、保存或使用 AI。');e.guest=true;throw e;
+ }
  if(location.protocol==='file:'){
   const e=Error('请使用「启动知屿行舟.cmd」打开完整版。');e.offline=true;throw e;
  }
@@ -72,20 +82,20 @@ async function request(method,url,body,raw=false){
  let r;
  try{r=await fetch(url,opts)}
  catch(e){
-  const err=Error('连不上本机服务。请双击「启动知屿行舟.cmd」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。');
+  const err=Error(localRuntime()?'连不上本机服务。请双击「启动知屿行舟.cmd」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。':'连不上服务器。请检查网络连接后重试。');
   err.offline=true;err.cause=e;throw err;
  }
  if(!r.ok){
   // mail 只有登录门那条 401 会带（= 邮件找回通道是否开通），登录页据此显隐“发送重置邮件”。
   let reason='',login=false,mail=false;
   try{const j=await r.json();reason=j&&j.error?String(j.error):'';login=!!(j&&j.login===true);mail=!!(j&&j.mail===true)}catch{}
-  const err=Error(reason||'本机服务返回了错误（'+r.status+'）。');
+  const err=Error(reason||'服务返回了错误（'+r.status+'）。');
   err.offline=false;err.status=r.status;if(login){err.login=true;err.mail=mail}throw err;
  }
  let json;
  try{json=await r.json()}
  catch(e){
-  const err=Error('本机服务返回的内容无法解析（'+r.status+'）。');
+  const err=Error('服务返回的内容无法解析（'+r.status+'）。');
   err.offline=false;err.status=r.status;err.cause=e;throw err;
  }
  return json;
@@ -159,7 +169,7 @@ function readLegacy(){
 // 下面所有函数都不会有可见效果；离线（file://、服务未启动）与旧服务（404）同样直通。行为与引入账户体系前一致。
 // authMail：邮件找回通道是否开通（/api/auth/me 的 mail 字段）。默认模式后端不发这个字段，
 // 它永远是 false，找回中心的邮件按钮也就不存在——登录页在默认模式下根本不会被渲染。
-let accountMode=false,authMail=false,authScriptJob=null,authEmail='';
+let accountMode=false,accountAdmin=false,authMail=false,authScriptJob=null,authEmail='';
 function ensureAuthCss(){
  try{
   if(typeof document==='undefined'||!document.head||!document.createElement)return;
@@ -184,6 +194,7 @@ function ensureAuthScript(){
 }
 async function showAuthGate(){
  ensureAuthCss();
+ try{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content='#0e1c26';document.title='登录 · 知屿行舟'}catch{}
  try{await ensureAuthScript()}catch{}
  try{
   if(typeof renderAuthGate==='function'){renderAuthGate();return}
@@ -199,8 +210,12 @@ async function showAuthGate(){
 async function authLogout(){
  try{await apiSend('POST','/api/auth/logout',{})}catch{}// 服务端清 Cookie；即便报错也照样退回登录页
  try{localStorage.removeItem('zhiyu.account')}catch{}
- accountMode=false;
+ accountMode=false;accountAdmin=false;
  try{location.reload()}catch{}
+}
+function leaveGuestMode(){
+ guestMode=false;volatile=false;
+ try{location.hash='';location.reload()}catch{location.reload()}
 }
 async function initDB(){
  try{
@@ -211,13 +226,14 @@ async function initDB(){
   try{me=await apiGet('/api/auth/me')}
   catch(e){
    if(e&&e.status===401&&e.login===true){
-    accountMode=true;
+    accountMode=true;accountAdmin=false;
     authMail=e.mail===true;   // 登录页据此显隐“发送重置邮件”（默认模式走不到这里）
     await showAuthGate();
     const stop=Error('请先登录。');stop.login=true;throw stop;
    }
   }
   if(me){
+   accountAdmin=me.admin===true;
    if(typeof me.mail==='boolean')authMail=me.mail;
    if(typeof me.email==='string')authEmail=me.email;
    if(me.account===true)accountMode=true;
@@ -252,7 +268,7 @@ async function initDB(){
   if(e&&e.login)throw e;// 登录门已接管画面：交给 app.js 的 boot 失败分支收口，不进临时模式、不设 bootError
   // 断网才允许临时模式；服务报错时保留示例数据可浏览，但把原因挂出来，写入仍会真实失败。
   if(e&&e.offline)volatile=true;
-  else{volatile=false;bootError=(e&&e.message)||'本机服务未能返回工作区数据。'}
+  else{volatile=false;bootError=(e&&e.message)||'服务未能返回工作区数据。'}
   state=initial();
  }
 }
@@ -315,21 +331,70 @@ async function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start
  // sentences in the same page don't jump back to the first occurrence.
  if(q&&Number.isInteger(start)&&start>=0&&pg.text.slice(start,start+q.length)===q)idx=start;
  const text=idx<0?h(pg.text):h(pg.text.slice(0,idx))+'<mark>'+h(q)+'</mark>'+h(pg.text.slice(idx+q.length));
+ const canAI=sourceCanAI();
+ const pagePicker=s.pages.length>1?`<select id="source-page" aria-label="选择原文页码">${s.pages.map((x,i)=>`<option value="${i}"${i===page?' selected':''}>${h(x.label)}</option>`).join('')}</select>`:`<strong>${h(pg.label)}</strong>`;
  fragmentDraft=null;fragmentContext={c,s,page};
- pop(s.name,`<div class="between"><span class="chip">${h(types[s.type])}</span><div class="inline">
- ${iconBtn('prev-page','left','上一页',page?'':'disabled')}<strong>${h(pg.label)}</strong>${iconBtn('next-page','right','下一页',page>=s.pages.length-1?'disabled':'')}</div></div>
- <p class="dim fragment-hint">划选一句，或<b>双击任意一句</b>——立刻收进知屿。</p>
+ pop(s.name,`<div class="between"><span class="chip">${h(types[s.type])}</span><div class="inline source-nav">
+ ${iconBtn('prev-page','left','上一页',page?'':'disabled')}${pagePicker}${iconBtn('next-page','right','下一页',page>=s.pages.length-1?'disabled':'')}</div></div>
+ <p class="dim fragment-hint">划选一句，或<b>双击任意一句</b>——立刻收进知屿；也可以让助手结合本页上下文解读。</p>
+ <div class="source-tools"><button type="button" class="btn soft" id="source-explain">${ico('ai',17)}${canAI?'解读本页':'导读本页'}</button><span class="dim">${canAI?'会把本页文本发送给当前模型，可能产生费用。':'当前未接入模型：可查看本页关联考点；接入模型后可用 AI 解读。'}</span></div>
+ <section class="source-reading" id="source-reading" hidden aria-live="polite"></section>
  <article class="original">${text}</article>${q&&idx<0&&(!p||page===p.page)?`<div class="note">摘录<br>${h(q)}</div>`:''}
- <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button></div>
+ <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn soft small" id="explain-selection">${ico('ai',15)}解读选段</button><button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button></div>
  <button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}拾为碎片</button>`,'wide');
  $('[data-do="prev-page"]').onclick=()=>showSource(c,p,s,page-1);
  $('[data-do="next-page"]').onclick=()=>showSource(c,p,s,page+1);
+ const pageSelect=$('#source-page');if(pageSelect)pageSelect.onchange=()=>showSource(c,p,s,Number(pageSelect.value));
+ $('#source-explain').onclick=()=>explainSource(c,s,page,'');
+ $('#explain-selection').onclick=()=>{
+  const draft=selectionInOriginal()||fragmentDraft;
+  if(!draft){notify('先选中原文中的一段，再点解读。');return}
+  explainSource(c,s,page,draft.quote,true);
+ };
  $('.original')?.addEventListener('dblclick',()=>{
   const draft=selectionInOriginal();
   if(draft){fragmentDraft=draft;captureFragment();}
   else notify('先点一下句子里任意处，再双击即可拾取。');
  });
  modal.querySelector('mark')?.scrollIntoView({block:'center'});
+}
+function sourceCanAI(){
+ return !(typeof guestMode!=='undefined'&&guestMode)&&typeof ai!=='undefined'&&!!(ai.ai&&ai.provider)&&typeof globalThis.aiInterpretSource==='function';
+}
+let sourceExplainSeq=0;
+async function explainSource(c,s,page,quote,scroll=false){
+ const panel=$('#source-reading');if(!panel)return;
+ const pg=s.pages?.[page];if(!pg)return;
+ const seq=++sourceExplainSeq,text=String(pg.text||'');
+ const related=(c.points||[]).filter(pt=>pt.sourceId===s.id&&pt.page===page);
+ const points=related.length?`<p class="dim">本页关联考点（点开可继续在知屿学习）：</p><div class="source-reading-points">${related.map(pt=>`<a class="chip" href="#atlas/${h(c.id)}/${h(pt.id)}">${h(pt.title)}</a>`).join('')}</div>`:'<p class="dim source-reading-foot">这一页还没有对应的考点。</p>';
+ panel.hidden=false;
+ panel.innerHTML=`<div class="source-reading-head"><div><p class="source-reading-kicker">${quote?'选段解读':'本页解读'}</p><h3>${h(s.name)} · ${h(pg.label)}</h3></div><button type="button" class="textlink" id="source-reading-close">收起</button></div>
+  <p class="source-reading-meta"><span>${h(pg.label)}</span><span>${text.length} 字</span>${quote?'<span>已选段</span>':''}</p>
+  ${quote?`<blockquote class="source-reading-quote">${h(quote)}</blockquote>`:''}
+  <p class="source-reading-lead">${quote?'已选中本页的一段文字，解读会尽量放回本页上下文中。':'先抓住这一页的主干，再决定哪些地方需要回到原文精读。'}</p>
+  ${points}
+  <div class="source-reading-model" id="source-reading-model"></div>`;
+ $('#source-reading-close').onclick=()=>{panel.hidden=true;panel.innerHTML='';};
+ if(scroll)panel.scrollIntoView({block:'nearest'});
+ const model=$('#source-reading-model');
+ if(!sourceCanAI()){
+  model.innerHTML=`<p class="dim">${typeof guestMode!=='undefined'&&guestMode?'游客模式不调用模型。':'当前未接入模型。'}接入模型后，这里会给出结合原文的解读。</p>`;
+  return;
+ }
+ if(typeof globalThis.aiInterpretSource!=='function'){model.innerHTML='<p class="dim">AI 解读组件尚未加载。</p>';return}
+ model.innerHTML='<p class="dim">正在读取本页并生成解读…</p>';
+ const triggers=[$('#source-explain'),$('#explain-selection')].filter(Boolean);triggers.forEach(b=>b.disabled=true);
+ try{
+  const reply=await globalThis.aiInterpretSource(c,s,pg,quote);
+  if(seq!==sourceExplainSeq||!panel.isConnected)return;
+  model.innerHTML=`<p class="source-reading-answer">${h(reply)}</p><p class="source-reading-foot">AI 解读只依据本页文本，可能出错，请以原文为准。</p>`;
+ }catch(err){
+  if(seq!==sourceExplainSeq||!panel.isConnected)return;
+  model.innerHTML=`<p class="dim source-reading-error">${h((err&&err.message)||'解读失败，请稍后重试。')}</p>`;
+ }finally{
+  triggers.forEach(b=>{if(seq===sourceExplainSeq&&b.isConnected)b.disabled=false});
+ }
 }
 // Keep the selected passage even when the pointer moves to the action button: selectionchange
 // updates the preview, but never clears the last valid draft just because focus left the article.

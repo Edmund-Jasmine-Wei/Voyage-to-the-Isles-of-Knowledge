@@ -2,6 +2,16 @@
 // 资料碎片：从原文中划选一句，保留可回到原文的页码与偏移。线索则把这些碎片跨资料串起来。
 const fragmentById=id=>(state.fragments||[]).find(f=>f.id===id);
 const threadById=id=>(state.threads||[]).find(t=>t.id===id);
+// 案号贯穿（court-canvas）：优先读后端 threads.caseNo；后端列未上线时客户端回退——
+// 按线程 created 升序的下标 +1。所有渲染只走这个小函数，后端列上线后无缝切换。
+function caseNo(t){
+ const n=t&&t.caseNo;
+ if(Number.isInteger(n)&&n>0)return n;
+ const ts=[...(state.threads||[])].sort((a,b)=>(a.created||0)-(b.created||0));
+ const i=ts.findIndex(x=>x.id===(t&&t.id));
+ return i>=0?i+1:1;
+}
+const caseNoText=n=>`第 ${String(n).padStart(2,'0')} 案`;
 function fragmentSource(f){
  const c=getCourse(f.courseId);
  return c?.sources.find(s=>s.id===f.sourceId);
@@ -121,7 +131,7 @@ function threadCard(t){
  const items=(t.fragmentIds||[]).map(fragmentById).filter(Boolean);
  const courses=new Set(items.map(f=>f.courseId)).size;
  return `<article class="thread-card">
-  <div class="between thread-head"><div><h2>${h(t.title)}</h2>${t.claim?`<p class="claim-peek pre">${h(t.claim)}</p>`:''}<div class="dim">${items.length} 条碎片${courses?` · 来自 ${courses} 门课程`:''}${t.updated?` · ${fragmentWhen(t.updated)}更新`:''}</div></div>
+  <div class="between thread-head"><div><span class="chip gray thread-caseno">${caseNoText(caseNo(t))}</span><h2>${h(t.title)}</h2>${t.claim?`<p class="claim-peek pre">${h(t.claim)}</p>`:''}<div class="dim">${items.length} 条碎片${courses?` · 来自 ${courses} 门课程`:''}${t.updated?` · ${fragmentWhen(t.updated)}更新`:''}</div></div>
   <div class="inline">${iconBtn('edit-thread','edit','编辑线索',`data-t="${h(t.id)}"`)}${iconBtn('delete-thread','trash','删除线索',`data-t="${h(t.id)}"`)}</div></div>
   ${t.note?`<p class="thread-note">${h(t.note)}</p>`:''}
   ${items.length?`<div class="thread-chain">${items.slice(0,3).map((f,i)=>threadChainItem(f,i)).join('')}${items.length>3?`<p class="dim chain-more">还有 ${items.length-3} 条碎片，打开查看全部</p>`:''}</div>`:'<p class="muted">这条线索还没有碎片。</p>'}
@@ -204,7 +214,7 @@ function renderThreadModal(t){
     :`<p class="claim-text${t.claim?'':' claim-none'}" tabindex="0" role="button" data-do="thread-claim-edit" data-t="${h(t.id)}">${h(t.claim||'还没写下主张——点开写一句，说清你相信什么。')}</p>`}
    <button type="button" class="btn claim-challenge" data-do="open-debate" data-t="${h(t.id)}">${ico('flag',17)}${(t.debates||[]).length?'再辩一场':'挑战这条主张'}<i class="cc-sub">利维坦用你自己的资料反驳你</i></button>
   </section>
-  ${(t.debates||[]).length?`<p class="debate-peek">${ico('flag',13)}上次答辩 ${fragmentWhen(t.debates[0].created)} · ${h(t.debates[0].outcome)} · 说清 ${t.debates[0].rounds.filter(x=>x.ok).length}/${t.debates[0].rounds.length}</p>`:''}
+  ${(t.debates||[]).length?`<p class="debate-peek">${ico('flag',13)}${caseNoText(caseNo(t))} · 上次答辩 ${fragmentWhen(t.debates[0].created)} · ${h(t.debates[0].outcome)} · 说清 ${t.debates[0].rounds.filter(x=>x.ok).length}/${t.debates[0].rounds.length}</p>`:''}
   ${t.note?`<p class="thread-note">${h(t.note)}</p>`:''}
   ${ms.length?`<ol class="claim-chain">${chain}</ol>`:'<p class="muted">这条线索还没有碎片。点「编辑」从资料里挑几句。</p>'}
   ${gaps.length?`<section class="gap-band"><p class="gap-title">这条线还缺</p>${gaps.map(g=>`<p class="gap-row">${ico('spark',14)}${h(g)}</p>`).join('')}<p class="gap-foot">空着也正常——缺口是邀请，不是错误。</p></section>`:''}
