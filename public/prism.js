@@ -147,10 +147,11 @@ async function prismMerge(quote, role) {
   const hit = (prismState.res?.hits || []).find(x => x.quote === quote);
   if (!t || !hit) return;
   try {
-    const f = await api('/api/fragments', { courseId: hit.courseId, sourceId: hit.sourceId, page: hit.page, quote: hit.quote });
+    const fbody = { courseId: hit.courseId, sourceId: hit.sourceId, page: hit.page, quote: hit.quote };
+    const f = await apiWrite('POST', '/api/fragments', fbody, () => ({ id: uid(), ...fbody, created: Date.now(), note: '', tags: [] })); // 离线入队（D4）
     const why = `棱镜对照：与「${prismState.term}」在《${prismSrcName(hit)}》的说法可能不同——由你改写`;
     const members = threadMembers(t).map(({ id, role: r, why: w }) => ({ id, role: r, why: w })).concat([{ id: f.id, role, why }]);
-    const saved = await apiSend('PATCH', '/api/threads/' + t.id, { fragmentIds: members });
+    const saved = await apiWrite('PATCH', '/api/threads/' + t.id, offlineSnapshot && t.updated != null ? { fragmentIds: members, base: { updated: t.updated } } : { fragmentIds: members }, () => ({ ...t, fragmentIds: members, updated: Date.now() }));
     state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
     state.fragments = [...(state.fragments || []), f];
     notify(`已并入线索 · 作${role}。理由是草稿，记得改成你的人话。`);

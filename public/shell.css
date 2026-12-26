@@ -241,3 +241,10 @@ select option{background:var(--surface);color:var(--text)}
 }
 
 .rail nav em.em-risk,.aux-nav em.em-risk{background:var(--warm-bg);color:var(--warm)}
+
+/* 离线同步队列"待处理"清单（offline-mode 3.5）：quarantine 条目 + 处置按钮 */
+.outbox-list{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.outbox-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid rgba(23,49,66,.14);border-radius:12px;padding:10px 12px;background:rgba(255,255,255,.55)}
+.outbox-row .flex{min-width:0;flex:1}
+.outbox-row b{display:block;font-size:.92rem}
+.outbox-row small{display:block;overflow-wrap:anywhere}

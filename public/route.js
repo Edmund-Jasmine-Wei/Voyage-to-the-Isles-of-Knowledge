@@ -240,17 +240,19 @@ async function routeBuild() {
     if (!local || (ch.mode === 'exact' && !local.exact) || (ch.mode === 'cand' && local.exact === undefined)) continue;
     const quote = ch.mode === 'exact' ? local.sentence : local.sentence;
     try {
-      const f = await api('/api/fragments', { courseId: local.courseId, sourceId: local.sourceId, page: local.page, quote });
+      const fbody = { courseId: local.courseId, sourceId: local.sourceId, page: local.page, quote };
+      const f = await apiWrite('POST', '/api/fragments', fbody, () => ({ id: uid(), ...fbody, created: Date.now(), note: '', tags: [] })); // 航线导入的建碎片离线也入队（D4）
       members.push({ id: f.id, role: '', why: ch.mode === 'cand' ? `航线卡候选替换：原句「${s.quote.slice(0, 40)}…」由我确认` : '航线卡导入：本机原文同句' });
       state.fragments = [...(state.fragments || []), f];
     } catch (e) { noteLines.push(`未能导入：${s.quote}（${e.message || ''}）`); }
   }
   if (!members.length) { notify('没有可成为成员的站——全部保留外部或跳过了。可先建空线索再手动补。', 6000); }
   try {
-    const saved = await api('/api/threads', {
+    const tbody = {
       title: p.claim.slice(0, 40), claim: p.claim, note: noteLines.join('\n'),
       fragmentIds: members,
-    });
+    };
+    const saved = await apiWrite('POST', '/api/threads', tbody, () => ({ id: uid(), ...tbody, created: Date.now(), updated: Date.now(), debates: [], open: [] }));
     state.threads = [saved, ...(state.threads || [])];
     routeImport = null;
     closeModal(); render(false);
@@ -408,9 +410,10 @@ async function routeMergeTake(i) {
   const local = routeFindLocal(s.quote);
   try {
     if (local && local.exact) {
-      const f = await api('/api/fragments', { courseId: local.courseId, sourceId: local.sourceId, page: local.page, quote: local.sentence });
+      const fbody = { courseId: local.courseId, sourceId: local.sourceId, page: local.page, quote: local.sentence };
+      const f = await apiWrite('POST', '/api/fragments', fbody, () => ({ id: uid(), ...fbody, created: Date.now(), note: '', tags: [] }));
       const members = threadMembers(t).map(({ id, role, why }) => ({ id, role, why })).concat([{ id: f.id, role: '', why: `航线合并：来自${m.theirName}` }]);
-      const saved = await apiSend('PATCH', '/api/threads/' + t.id, { fragmentIds: members });
+      const saved = await apiWrite('PATCH', '/api/threads/' + t.id, offlineSnapshot && t.updated != null ? { fragmentIds: members, base: { updated: t.updated } } : { fragmentIds: members }, () => ({ ...t, fragmentIds: members, updated: Date.now() }));
       state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
       state.fragments = [...(state.fragments || []), f];
       m.picked[i] = { mode: 'take', wrote: 'fragment' };
@@ -418,7 +421,7 @@ async function routeMergeTake(i) {
     } else {
       const line = `外部引文（航线合并，来自${m.theirName}）：${s.quote}（${s.source} · 第 ${s.page + 1} 页）`;
       const note = [(t.note || '').trim(), line].filter(Boolean).join('\n');
-      const saved = await apiSend('PATCH', '/api/threads/' + t.id, { note });
+      const saved = await apiWrite('PATCH', '/api/threads/' + t.id, offlineSnapshot && t.updated != null ? { note, base: { updated: t.updated } } : { note }, () => ({ ...t, note, updated: Date.now() }));
       state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
       m.picked[i] = { mode: 'take', wrote: 'note' };
       notify('本机原文没有精确命中——没有替你建碎片，已把这条外部引文原样写进线索说明。', 6000);

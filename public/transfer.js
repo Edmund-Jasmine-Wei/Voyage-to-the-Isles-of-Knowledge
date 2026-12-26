@@ -49,6 +49,8 @@
     try {
       const ws = await api('/api/backup/import', json);
       dropPointStudy(); // 恢复/导入整表替换：同 id 考点的内容可能不同，全量作废题库缓存
+      dropSourceText(); // 资料正文同理（offline-mode 调研发现的既有缺口）：同 id 资料的页面内容可能已变，
+                        // 不作废就会拿旧正文当新正文渲染；无参=整表清，连离线镜像一起作废（D3）
       state = ws;
       ui.scope='all'; ui.panel='points'; ui.wrongCourse='all';
       if (typeof timer !== 'undefined') clearInterval(timer);

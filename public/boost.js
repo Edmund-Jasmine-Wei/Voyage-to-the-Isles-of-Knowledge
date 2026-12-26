@@ -39,6 +39,8 @@ renderDebate=function(){
 };
 async function boostAsk(r){
  if(typeof ai==='undefined'||!ai||!ai.ai)return null;
+ // 离线（tasks 3.4）：AI 增强直接落本地模板路径，不发请求、不等待、不报错（spec：离线开庭仍可用）。
+ if(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)return null;
  if(debate&&debate.boostGaveUp)return null;
  const quote=String(r.frag?r.frag.f.quote:r.q).slice(0,800);
  const claim=String((dbThread()||{}).claim||(dbThread()||{}).title||'').slice(0,200);

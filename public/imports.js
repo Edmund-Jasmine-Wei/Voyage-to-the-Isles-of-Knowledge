@@ -47,7 +47,8 @@ function courseSettings(c){
    let created;
    if(verifyCreate)created=(await apiGet('/api/workspace?summary=1')).courses.find(x=>x.id===createId);
    verifyCreate=!c;
-   const result=c||created?await apiSend('PATCH','/api/courses/'+createId,fields):await api('/api/courses',{...fields,id:createId});
+   // 课程设置离线走队列（D4 courses POST/PATCH）；body 超 32KB 由 outbox 上限拒收并中文提示。
+   const result=c||created?await apiWrite('PATCH','/api/courses/'+createId,fields,()=>({...(c||created),...fields,updated:Date.now()})):await apiWrite('POST','/api/courses',{...fields,id:createId},()=>({...fields,id:createId,sources:[],points:[],history:[],updated:Date.now()}));
    if(c)Object.assign(c,result);
    else if(!getCourse(result.id))state.courses.unshift(result);
    if(form.isConnected){if(route[0]==='plan')render();else navigate('course/'+result.id)}
@@ -511,8 +512,8 @@ function editPoint(c,p){
   working(true);
   save.textContent='正在保存…';
   try{
-   const updated=await apiSend('PATCH','/api/points/'+p.id,{...data,choices:options});
-   dropPointStudy(c.id,p.id); // 题库被重写而考点 id 不变：旧缓存作废，下次按需回源（与 dropSourceText 同理）
+   const updated=await apiWrite('PATCH','/api/points/'+p.id,{...data,choices:options},()=>({...p,...data,choices:options})); // 校对离线入队（D4 points PATCH）：本地先按编辑内容更新，旧题库镜像随即作废
+   dropPointStudy(c.id,p.id); // 题库被重写而考点 id 不变：旧缓存作废，下次按需回源（连离线镜像一起清，D3）
    Object.assign(p,updated);
    if(form.isConnected){closeModal();render(false);notify('已更新考点和练习。')}
   }catch(err){alert.textContent=err.message;alert.focus()}

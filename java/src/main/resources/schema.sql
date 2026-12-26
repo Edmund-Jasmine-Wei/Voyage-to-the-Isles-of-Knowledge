@@ -216,3 +216,12 @@ CREATE TABLE IF NOT EXISTS debates (
   boosts INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_debates_thread ON debates(thread_id, created DESC);
+
+-- 离线写去重台账（openspec offline-mode，design D6）：X-Op-Id 命中的写操作直接回放 response。
+-- 每用户库独立建表；不在备份导出面（exportBackup 走 workspace 投影），旧版本实现打开带此表的库不受影响。
+CREATE TABLE IF NOT EXISTS op_ledger (
+  op_id TEXT PRIMARY KEY,
+  route TEXT NOT NULL DEFAULT '',
+  response TEXT NOT NULL DEFAULT '',
+  created INTEGER NOT NULL DEFAULT 0
+);

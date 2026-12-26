@@ -75,19 +75,21 @@ function header(){
   ${navLink('plan')}${navLink('wrong')}${navLink('tide')}</nav>
  <nav aria-labelledby="nav-game"><div class="nav-title" id="nav-game">游戏</div>
   ${navLink('game')}</nav>
- <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${guestMode?'游客模式':volatile?'临时模式':bootError?'服务异常':accountMode?'我的账户':localRuntime()?'本机工作区':'工作区'}</small></span>${ico('gear')}</button>${guestMode?'<button type="button" class="profile-logout" data-do="guest-login" title="登录或注册" aria-label="登录或注册">登录 / 注册</button>':accountMode?'<button type="button" class="profile-logout" id="codes-btn" title="备用码与口令找回" aria-label="备用码与口令找回">备用码</button><button type="button" class="profile-logout" id="logout-btn" title="退出登录" aria-label="退出登录">退出登录</button>':''}</div></div>
+ <div class="rail-base"><button class="profile" data-do="settings" title="设置与备份" aria-label="打开设置与备份"><span class="avatar">${h(Array.from(state.name)[0])}</span><span>${h(state.name)}<small>${guestMode?'游客模式':offlineSnapshot?'离线模式':volatile?'临时模式':bootError?'服务异常':accountMode?'我的账户':localRuntime()?'本机工作区':'工作区'}${outboxCountNow?' · '+outboxCountNow+' 条未同步':''}</small></span>${ico('gear')}</button>${guestMode?'<button type="button" class="profile-logout" data-do="guest-login" title="登录或注册" aria-label="登录或注册">登录 / 注册</button>':accountMode?'<button type="button" class="profile-logout" id="codes-btn" title="备用码与口令找回" aria-label="备用码与口令找回">备用码</button><button type="button" class="profile-logout" id="logout-btn" title="退出登录" aria-label="退出登录">退出登录</button>':''}</div></div>
  <div class="mobile-top"><a class="brand" href="#home"><img src="assets/logo-mark.png" alt="">知屿行舟</a>${iconBtn('search-all','search','搜索全部资料')}${iconBtn('menu','menu','更多功能')}</div>
  ${slot?'':tools}`;
  $('#foot').innerHTML=`<nav aria-label="主导航">${mobileTab('home','我的资料','home')}${mobileTab('learn','知新','island')}<button type="button" class="mobile-add" data-do="import" title="上传资料" aria-label="上传资料">${ico('plus',22)}<span>上传</span></button>${mobileTab('review','温故','plan')}<button type="button" class="mobile-more" data-do="menu" title="更多功能" aria-label="更多功能">${ico('menu',21)}<span>更多</span></button></nav>`;
  // 退出登录与备用码只在账户模式出现（app.js 不在本变更改动范围，故直接绑 onclick，不走 data-do 分发）。
  const lb=$('#logout-btn');if(lb)lb.onclick=()=>authLogout();
  const cb=$('#codes-btn');if(cb)cb.onclick=()=>{if(typeof authOpenCodes==='function')authOpenCodes()};
+ applyOfflineGate(); // 顶栏/底栏的上传、粘贴、AI 入口在离线快照态置灰（tasks 3.4）
 }
 function mobileMenu(){
  const dark=document.documentElement.dataset.theme==='dark';
  pop('更多功能',`<nav class="aux-nav">${btn('search-all','搜索全部资料','search','white')}${navLink('methods')}${navLink('game')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}<a href="https://github.com/Edmund-Jasmine-Wei/Voyage-to-the-Isles-of-Knowledge/releases/download/v0.9.1/zhiyu-v0.9.1.apk" target="_blank" rel="noopener">${ico('download',21)}<span>下载安卓 App</span></a>${guestMode?'<button type="button" class="btn white" data-do="guest-login">登录 / 注册</button>':accountMode?'<button type="button" class="btn white" id="m-codes">备用码</button><button type="button" class="btn white" id="m-logout">退出登录</button>':''}</nav>`,'compact');
  const ml=$('#m-logout');if(ml)ml.onclick=()=>authLogout();
  const mc=$('#m-codes');if(mc)mc.onclick=()=>{closeModal();if(typeof authOpenCodes==='function')authOpenCodes()};
+ applyOfflineGate(); // 更多功能面板里的上传/粘贴/AI 同样受离线置灰（authApp 测试桩 querySelectorAll 返回 []，无副作用）
 }
 async function searchAll(){
  pop('搜索课程、资料、考点、碎片与线索',`<label class="search">${ico('search')}<input id="omni-query" type="search" autofocus aria-label="搜索课程、资料、原文、碎片或线索" enterkeyhint="search" placeholder="输入课程、文件、原文、碎片或线索关键词"></label><div id="results" aria-label="搜索结果"></div>`);

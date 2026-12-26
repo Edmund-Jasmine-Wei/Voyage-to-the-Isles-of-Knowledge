@@ -76,6 +76,7 @@ function authRenderGate(){
   <li>错题、复习计划与课程包都在个人空间，可随时导出备份</li>
  </ul>
  ${authNotice?`<p class="ag-banner" role="status" id="ag-notice">${h(authNotice)}</p>`:''}
+ ${typeof offlineSnapshot!=='undefined'&&offlineSnapshot?'<p class="ag-banner" role="status">当前处于离线状态：登录、注册与找回密码需联网后使用。</p>':''}
  <div class="ag-tabs"><button type="button" class="ag-tab" id="ag-tab-login">登录</button><button type="button" class="ag-tab" id="ag-tab-register">注册</button></div>
  <form id="auth-form" autocomplete="on">
   <label class="ag-field"><span>用户名</span><input id="ag-name" type="text" maxlength="24" autocomplete="username" placeholder="2–24 个字符"></label>
@@ -118,6 +119,8 @@ async function authSubmit(){
  if(submit&&submit.disabled)return;// 防重复提交
  const name=(($('#ag-name')?.value)||'').trim(),pass=String($('#ag-pass')?.value||''),err=$('#ag-error');
  const fail=m=>{if(err){err.textContent=m;err.hidden=false}};
+ // 离线禁用面（tasks 3.4）：断网时登录/注册即时给中文原因，不发请求；本机记录仍在，联网自动补传。
+ if(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)return fail('当前离线，登录与注册需联网后使用；已排队的记录仍在本机，联网后自动补传。');
  if(name.length<2||name.length>24)return fail('用户名需为 2–24 个字符。');
  if(!pass)return fail('请输入密码。');
  if(authMode==='register'&&pass.length<8)return fail('密码至少 8 位。');

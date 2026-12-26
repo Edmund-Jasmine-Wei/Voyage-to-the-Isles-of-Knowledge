@@ -51,29 +51,41 @@ function routeVeilDone(){
   if(seq===routeVeilSeq&&routeVeilEl)routeVeilEl.hidden=true;
  },200);
 }
-function settings(){
+async function settings(){
  const local=localRuntime(), guest=guestMode;
  const profile=guest?'':`<form id="profile" class="inline"><label class="field flex">你的称呼<input id="name" value="${h(state.name)}" required maxlength="10"></label><button class="btn soft" style="align-self:end">保存</button></form>`;
- const dataCopy=(guest?'当前为游客模式：只加载示例课程，自测记录留在内存中，刷新后会丢失。登录后可上传自己的资料、保存进度并使用 AI。':accountMode?'课程、资料、生成结果和学习记录保存在服务器的个人空间，账户之间相互隔离。换一个浏览器登录同一账户数据仍在。定期导出备份可防止误删。':'课程、资料、生成结果和学习记录保存在本机服务（项目 data 文件夹），换一个浏览器访问同一服务数据仍在。定期导出备份可防止误删。')+(guest?'':volatile?(local?'<br>当前为临时模式：未连接本机服务，数据只保存在内存中，刷新后会丢失。':'<br>当前为临时模式：未连接服务器，数据只保存在内存中，刷新后会丢失。'):'');
+ const dataCopy=(guest?'当前为游客模式：只加载示例课程，自测记录留在内存中，刷新后会丢失。登录后可上传自己的资料、保存进度并使用 AI。':accountMode?'课程、资料、生成结果和学习记录保存在服务器的个人空间，账户之间相互隔离。换一个浏览器登录同一账户数据仍在。定期导出备份可防止误删。':'课程、资料、生成结果和学习记录保存在本机服务（项目 data 文件夹），换一个浏览器访问同一服务数据仍在。定期导出备份可防止误删。')+(guest?'':offlineSnapshot?'<br>当前处于离线模式：展示的是这台设备上已缓存的真实数据，练习记录先存在本地，联网后自动补传。':volatile?(local?'<br>当前为临时模式：未连接本机服务，数据只保存在内存中，刷新后会丢失。':'<br>当前为临时模式：未连接服务器，数据只保存在内存中，刷新后会丢失。'):'');
  const dataTools=guest?`<div class="inline wrapline">${btn('guest-login','登录 / 注册','','primary small')}</div>`:`<div class="inline wrapline">${btn('backup','导出备份','download','white small')}${btn('restore','导入备份或课程包','upload','white small')}</div>`;
  const dataNote=guest?'游客模式不会写入服务器，也不需要账户。':accountMode?'服务器会按日保留最近几份快照，用于误删恢复；需要回滚时请联系站点管理员。日常仍建议使用“导出备份”。':(local?'每次启动会自动在数据目录的 backups 文件夹保留最近 5 份快照；关闭服务后可用它手动恢复，日常仍建议使用“导出备份”。':'备份由服务器保留，具体恢复方式请联系站点管理员。');
  const cleanBtn=guest?'':(state.courses.some(c=>c.sample!=null)?btn('clean','移除示例课及其记录','trash','clear-danger small'):'');
  const modelCopy=guest?'游客模式不调用模型服务。登录后可使用已配置的 AI 生成、答疑与出题。':ai.ai?`当前配置为 ${h(ai.model)}（${h(ai.provider)}）。AI 生成、答疑与出题会把所选资料发送给该服务，可能产生费用；相同资料再次生成会命中缓存，不重复调用。`:(accountMode?'当前使用本地整理和检索，不会产生任何模型请求。需要 AI 生成、答疑与出题时，请联系站点管理员在服务器上配置模型；未配置前不影响错题、复习计划与资料检索。':(local?'当前使用本地整理和检索，不会产生任何模型请求。需要「AI 生成」、AI 答疑与出题时，请先关闭本机服务，再双击项目内的「接入模型.cmd」。支持 DeepSeek、Ollama 和兼容服务。':'当前使用本地整理和检索，不会产生任何模型请求。'));
  const footerCopy=guest?'游客模式，示例数据仅供体验。':accountMode?'数据保存在服务器个人空间，资料默认私有，无广告。':'数据保存在本机服务，资料默认私有，无广告，无需注册。';
- const adminTools=accountAdmin?'<h3>站点管理</h3><div class="inline wrapline"><a class="btn soft small" href="/admin.html">打开管理后台</a></div>':'';
+ const adminTools=accountAdmin?`<h3>站点管理</h3>${offlineSnapshot?'<p class="dim">离线时不可用管理后台，联网后重试。</p>':'<div class="inline wrapline"><a class="btn soft small" href="/admin.html">打开管理后台</a></div>'}`:'';
+ // 离线队列面板（tasks 3.5）：未同步计数 + "待处理"清单——quarantine 条目带中文原因与重试/丢弃，
+ // 409 线索冲突给"用我的/用服务器版本"的裁决（spec：冲突交用户裁决，绝不自动合并或默默覆盖）。
+ let queueCopy='';
+ try{
+  if(!guest&&offlineAllowed()){
+   const q=await outboxSummary();
+   queueCopy=`<h3>离线同步队列</h3><p class="muted">${q.queued?`有 ${q.queued} 条记录待同步，联网后会自动补传。`:'没有待同步的记录。'}${q.quarantine.length?` 其中 ${q.quarantine.length} 条补传被服务器拒绝，需要你处理：`:''}</p>${outboxQuarantineHtml(q.quarantine)}`;
+  }
+ }catch{}
  pop('设置与备份',`<div class="stack">
  ${profile}
  <h3>个人数据</h3><p class="muted">${dataCopy}</p>
  ${dataTools}
  <p class="dim">${dataNote}</p>
+ ${queueCopy}
  ${cleanBtn}
  ${adminTools}
  <h3>模型接入</h3><div class="note">${modelCopy}</div>
  <p class="dim">知屿行舟 Web　${footerCopy}</p></div>`);
+ applyOfflineGate();
  if(!guest)$('#profile').onsubmit=async e=>{
   e.preventDefault();
   try{
-   const r=await apiSend('PUT','/api/profile',{name:$('#name').value.trim()||'同学'});
+   const name=$('#name').value.trim()||'同学';
+   const r=await apiWrite('PUT','/api/profile',{name},()=>({name})); // 离线：入队+本地生效，联网补传
    state.name=r.name;closeModal();render(false);notify('称呼已保存。')
   }catch(err){notify(err.message)}
  };
@@ -85,12 +97,14 @@ function bootBanner(){
  const local=localRuntime();
  if(typeof guestMode!=='undefined'&&guestMode)return `<div class="note guest-note">游客模式：正在浏览示例课程，可自测但不会保存。上传、AI 与个人空间请登录后使用。${btn('guest-login','登录 / 注册','','white small')}</div>`;
  if(assetBootError)return `<div class="note error">页面资源加载失败：${h(assetBootError)}。${local?'请检查本机服务连接后重试。':'请检查网络连接后重试。'}${retry}</div>`;
+ // offlineSnapshot（offline-mode D2）：中性提示而非"数据会丢"的红色警告——这里展示的是本人真实缓存数据。
+ if(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)return `<div class="note offline-note">离线模式：正在使用已缓存的 ${typeof state!=='undefined'&&Array.isArray(state.courses)?state.courses.length:0} 门课程，练习记录将联网后自动补传。${retry}</div>`;
  if(volatile)return local?'<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行舟.cmd」打开。'+retry+'</div>':'<div class="note error">未连接服务器，当前为临时模式，刷新后数据不会保留。请检查网络后重试。'+retry+'</div>';
  if(bootError)return `<div class="note error">${local?'本机服务异常':'服务器异常'}：${h(bootError)}。为避免覆盖数据，写入操作会失败，${local?'请查看服务窗口日志后重启服务。':'请稍后重试或联系站点管理员。'}${retry}</div>`;
  return '';
 }
 async function retryBoot(){
- volatile=false;bootError='';assetBootError='';
+ volatile=false;bootError='';assetBootError='';offlineSnapshot=false;
  let assetFailure=null,bootFailure=null;
  try{
   await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
@@ -98,11 +112,14 @@ async function retryBoot(){
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
  if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
  render(false);
+ outboxBoot(); // 重试连接成功后同样要"打开即补"（D7 三路触发之 boot）
 }
 function startGuestMode(){
  const gate=document.getElementById('auth-gate');if(gate)gate.remove();
  if(typeof authRoot!=='undefined'){try{authRoot=null}catch{}}
- assetBootError='';bootError='';volatile=true;guestMode=true;accountMode=false;accountAdmin=false;ai={ai:false};
+ // 游客模式不写快照也不读快照（D1）：进游客态必须退出 offlineSnapshot，回到示例数据的游客语义。
+ assetBootError='';bootError='';volatile=true;guestMode=true;offlineSnapshot=false;accountMode=false;accountAdmin=false;ai={ai:false};
+ outboxCountNow=0; // 游客徽标清零：outbox 只在登录账号下工作
  state=initial();
  document.body.classList.remove('locked');
  try{history.replaceState(null,'','#home')}catch{}
@@ -160,13 +177,17 @@ function render(scroll=true){
   const el=document.getElementById('point-'+route[2]);
   if(el){el.open=true;el.scrollIntoView({block:'start'})}
  }
- if(learning&&c&&!volatile)checkGeneration(c);
+ // 离线快照态不启动生成任务轮询（禁用面：生成系离线不发请求）。
+ if(learning&&c&&!volatile&&!offlineSnapshot)checkGeneration(c);
+ // 禁用面入口级置灰（tasks 3.4）：离线快照态下上传/粘贴/AI/生成/备份入口 disabled+中文原因。
+ applyOfflineGate();
  // SPA 的 hash 切换不会触发浏览器原生的页面焦点重置；只在实际换页时移焦点，列表刷新不打断输入。
  if(scroll&&changed&&prior.length)main.focus?.({preventScroll:true});
 }
 async function removeCourses(cs){
  try{
-  for(const c of cs)await apiSend('DELETE','/api/courses/'+c.id);
+  // 离线走队列（D4 courses DELETE）：本地课程与镜像立刻移除，联网后补删；重放遇 404 视同已删。
+  for(const c of cs)await apiWrite('DELETE','/api/courses/'+c.id,{},{});
   for(const c of cs){dropSourceText(c.id);dropPointStudy(c.id)}
   state.courses=state.courses.filter(c=>!cs.includes(c));ui.wrongCourse='all';navigate('home');
  }catch(e){notify(e.message,5000)}
@@ -174,7 +195,8 @@ async function removeCourses(cs){
 async function addSampleCourse(i){
  try{
   const s=sampleCourse(i);
-  const created=await api('/api/courses',{name:s.name,cover:s.cover,exam:s.exam,goal:s.goal,minutes:s.minutes,sample:i,sources:s.sources,points:s.points,history:s.history});
+  const body={name:s.name,cover:s.cover,exam:s.exam,goal:s.goal,minutes:s.minutes,sample:i,sources:s.sources,points:s.points,history:s.history};
+  const created=await apiWrite('POST','/api/courses',body,()=>({...body,id:uid(),updated:Date.now()})); // 撞"已存在"重放视同成功，对账以服务端为准
   state.courses.unshift(created);navigate('atlas/'+created.id);
  }catch(e){notify(e.message,5000)}
 }
@@ -193,6 +215,8 @@ document.addEventListener('click',e=>{
  }
  const el=e.target.closest('button[data-do]');if(!el||el.disabled||!state)return;
  const d=el.dataset, action=d.do,c=getCourse(d.c)||current(),p=c?.points.find(p=>p.id===d.p);
+ // 禁用面兜底闸（tasks 3.4）：离线快照态下命中禁用清单的动作直接给中文原因，不发请求、不进假进度。
+ if(offlineSnapshot&&OFFLINE_BLOCKED[action]){notify(offlineBlockReason(OFFLINE_BLOCKED[action]),6000);return}
  switch(action){
  case 'close':return closeModal();
  case 'skip-main':return main.focus?.({preventScroll:true});
@@ -333,6 +357,7 @@ document.addEventListener('click',e=>{
  case 'study':return withStudyLoad(el,()=>launchStudy(c,d.mode,p));
  case 'study-type':return withStudyLoad(el,()=>launchTypeStudy(c,d.type));
  case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':return quizAction(action,d);
+ case 'download-offline':return withStudyLoad(el,()=>downloadCourseOffline(c),'正在下载离线内容…');
  case 'backup':return exportBackup();
  case 'restore':return chooseRestore();
  case 'share':return shareCourse(c);
@@ -342,6 +367,11 @@ document.addEventListener('click',e=>{
  case 'gen-refresh':return checkGeneration(c);
  case 'model-guide':return modelGuide();
  case 'gen-rollback':return rollbackGeneration(c);
+ // 待处理清单操作（tasks 3.5）：重试回队立即重放；丢弃需二次确认；409 冲突按用户裁决落定。
+ case 'outbox-retry':return outboxRetry(+d.seq).then(()=>{closeModal();settings();notify('已重新入队，正在尝试同步。')});
+ case 'outbox-drop':return confirmBox('丢弃这条记录','丢弃后这条记录将从本机永久删除，不会补传到服务器，也无法恢复。',()=>outboxSetStatus(+d.seq,'drop').then(()=>{closeModal();settings();notify('已丢弃该条记录。')}),'确认丢弃',true);
+ case 'outbox-mine':return outboxResolveMine(+d.seq).then(()=>{closeModal();settings();notify('已按"用我的版本"重新入队，正在同步。')});
+ case 'outbox-server':return outboxResolveServer(+d.seq).then(()=>{closeModal();settings();notify('已采用服务器版本，界面已刷新。')});
  }
 });
 function formEvent(e){
@@ -387,4 +417,6 @@ window.addEventListener('hashchange',async()=>{
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
  if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
  render();
+ // D7 三路触发之一：boot 完成即尝试补传（内部先探测 /healthz，不在网/旧后端都安全跳过）。
+ outboxBoot();
 })();

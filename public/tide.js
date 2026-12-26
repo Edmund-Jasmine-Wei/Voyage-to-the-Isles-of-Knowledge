@@ -230,7 +230,7 @@ function tidePlan(plan, today) {
 }
 async function tideSchedule(cid, pid) {
   try {
-    await apiSend('POST', '/api/points/' + pid + '/schedule', { day: dateKey() });
+    await apiWrite('POST', '/api/points/' + pid + '/schedule', { day: dateKey() }, {}); // 离线入队，重放按客户端 day 排期（D7 时间口径）
     const c = getCourse(cid), p = c?.points.find(x => x.id === pid);
     if (p) p.track = { ...(p.track || {}), next: dateKey() };
     notify('已排进今日任务。');

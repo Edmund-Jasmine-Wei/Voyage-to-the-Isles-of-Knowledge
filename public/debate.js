@@ -567,7 +567,9 @@ function dbAction(a, el) {
   if (a === 'db-again') { debate = dbInit(dbThread()); renderDebate(); return; }
   if (a === 'db-openq') {
     const t = dbThread();
-    return apiSend('PATCH', '/api/threads/' + t.id, { open: [...(t.open || []), '利维坦的质询我还没答上：' + r.q] })
+    const open = [...(t.open || []), '利维坦的质询我还没答上：' + r.q];
+    // 离线走队列（D4 threads PATCH）：带 base 护栏，409 交"待处理"清单裁决。
+    return apiWrite('PATCH', '/api/threads/' + t.id, offlineSnapshot && t.updated != null ? { open, base: { updated: t.updated } } : { open }, () => ({ ...t, open, updated: Date.now() }))
       .then(saved => {
         state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
         el.disabled = true; el.textContent = '已记入 ✓';
@@ -578,12 +580,12 @@ function dbAction(a, el) {
     const finals = dbFinals();
     const ok = finals.filter(x => x.ok).length;
     const outcome = d.mHp === 0 && d.pHp === 3 ? '胜' : d.mHp === 0 ? '险胜' : '休庭待考';
-    return api('/api/threads/' + t.id + '/debates', {
-      // 本次作答原话随 rounds 上行（text ≤180 本地截断；后端组随后补服务端截断，双保险）。
-      rounds: finals.map(x => ({ kind: x.kind, ok: !!x.ok, hits: x.hits, total: x.total, hint: !!x.hint, text: String(x.text || '').slice(0, 180) })),
-      outcome,
-      boosts: d.boosts || 0,
-    }).then(saved => {
+    // 本次作答原话随 rounds 上行（text ≤180 本地截断；后端组随后补服务端截断，双保险）。
+    const rounds = finals.map(x => ({ kind: x.kind, ok: !!x.ok, hits: x.hits, total: x.total, hint: !!x.hint, text: String(x.text || '').slice(0, 180) }));
+    // 法庭留档离线入队（D4 debates POST）：判决书先按本地战况记进线索，联网补传后对账以服务端为准。
+    return apiWrite('POST', '/api/threads/' + t.id + '/debates', { rounds, outcome, boosts: d.boosts || 0 }, () => ({
+      ...t, debates: [{ created: Date.now(), outcome, rounds, boosts: d.boosts || 0 }, ...(t.debates || [])], updated: Date.now(),
+    })).then(saved => {
       state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
       notify(`判决书已存进「${t.title}」· ${outcome} · 说清 ${ok}/${finals.length}`);
       el.textContent = '已留档 ✓'; el.disabled = true;

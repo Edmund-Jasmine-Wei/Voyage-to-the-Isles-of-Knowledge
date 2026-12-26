@@ -56,7 +56,9 @@ async function captureFragment(){
  if(!fragmentDraft||!fragmentContext){notify('请先在原文里划选一段文字。');return}
  const {c,s,page}=fragmentContext,{quote,start,end}=fragmentDraft;
  try{
-  const f=await api('/api/fragments',{courseId:c.id,sourceId:s.id,page,quote,start,end});
+  // 离线走队列（D4 fragments）：本地先以客户端 id 落一条可见碎片，联网补传后对账以服务端为准。
+  const body={courseId:c.id,sourceId:s.id,page,quote,start,end};
+  const f=await apiWrite('POST','/api/fragments',body,()=>({id:uid(),...body,created:Date.now(),note:'',tags:[]}));
   state.fragments=[...(state.fragments||[]),f];
   fragmentDraft=null;
   $('#fragment-draft').hidden=true;
@@ -82,8 +84,9 @@ function editFragment(fid){
  $('#fragment-form').onsubmit=async e=>{
   e.preventDefault();
   const tags=$('#fragment-tags').value.split(/[，,]/).map(x=>x.trim().replace(/^#+/,'')).filter(Boolean).slice(0,12);
+  const note=$('#fragment-note').value.trim();
   try{
-   const saved=await apiSend('PATCH','/api/fragments/'+f.id,{note:$('#fragment-note').value.trim(),tags});
+   const saved=await apiWrite('PATCH','/api/fragments/'+f.id,{note,tags},()=>({...f,note,tags})); // 离线入队，本地即时可见
    state.fragments=(state.fragments||[]).map(x=>x.id===saved.id?saved:x);
    closeModal();render(false);notify('碎片已更新。');
   }catch(err){notify(err.message||'保存碎片失败。',5000)}
@@ -93,7 +96,7 @@ function deleteFragment(fid){
  const f=fragmentById(fid);if(!f)return;
  confirmBox('删除碎片',`将删除这句摘录及笔记，并把它从所有线索中移除。原始资料不受影响。<br><br><span class="dim">${h(f.quote.slice(0,120))}${f.quote.length>120?'…':''}</span>`,async()=>{
   try{
-   await apiSend('DELETE','/api/fragments/'+fid);
+   await apiWrite('DELETE','/api/fragments/'+fid,{},{}) // 离线入队；重放遇 404 视同已删（幂等删除）
    state.fragments=(state.fragments||[]).filter(x=>x.id!==fid);
    state.threads=(state.threads||[]).map(t=>({...t,fragmentIds:(t.fragmentIds||[]).filter(x=>x!==fid)}));
    render(false);notify('碎片已删除。');
@@ -115,7 +118,9 @@ async function appendThread(tid,fid){
  const t=threadById(tid);if(!t)return;
  if((t.fragmentIds||[]).includes(fid)){notify('这条碎片已经在这条线索里了。');return}
  try{
-  const saved=await apiSend('PATCH','/api/threads/'+t.id,{fragmentIds:[...(t.fragmentIds||[]),fid]});
+  const fragmentIds=[...(t.fragmentIds||[]),fid];
+  // 离线：带 base.updated 乐观护栏入队（他端若先改过，重放遇 409 交用户裁决，绝不覆盖）
+  const saved=await apiWrite('PATCH','/api/threads/'+t.id,offlineSnapshot&&t.updated!=null?{fragmentIds,base:{updated:t.updated}}:{fragmentIds},()=>({...t,fragmentIds,updated:Date.now()}));
   state.threads=(state.threads||[]).map(x=>x.id===saved.id?saved:x);
   closeModal();render(false);notify('已加入线索「'+saved.title+'」。');
  }catch(e){notify(e.message||'加入线索失败。',5000)}
@@ -168,7 +173,10 @@ function roleGuess(q){
 }
 async function saveThread(t,body){
  try{
-  const saved=await apiSend('PATCH','/api/threads/'+t.id,body);
+  // 离线（D4/D7 + spec 冲突裁决）：队列里带上 base.updated 乐观护栏——服务器若已被别处改过会 409，
+  // 该条进"待处理"清单由用户选"用我的/用服务器版本"；在线路径维持旧语义（不带 base，行为零变化）。
+  const send=offlineSnapshot&&t&&t.updated!=null?{...body,base:{updated:t.updated}}:body;
+  const saved=await apiWrite('PATCH','/api/threads/'+t.id,send,()=>({...t,...body,updated:Date.now()}));
   state.threads=(state.threads||[]).map(x=>x.id===saved.id?saved:x);
   render(false);return saved;
  }catch(e){notify(e.message||'保存线索失败。',5000);return null}
@@ -239,7 +247,7 @@ function deleteThread(tid){
  const t=threadById(tid);if(!t)return;
  confirmBox('删除线索',`将删除线索「${h(t.title)}」。其中的碎片会保留，之后仍可重新串联。`,async()=>{
   try{
-   await apiSend('DELETE','/api/threads/'+tid);
+   await apiWrite('DELETE','/api/threads/'+tid,{},{}) // 离线入队；重放遇 404 视同已删
    state.threads=(state.threads||[]).filter(x=>x.id!==tid);
    render(false);notify('线索已删除。');
   }catch(e){notify(e.message||'删除线索失败。',5000)}
@@ -294,7 +302,10 @@ function threadEditor(tid=null,seed=null){
   if(!chosen.length){notify('至少挑选一条碎片，再保存线索。');return}
   const body={title,note:$('#thread-note').value.trim(),fragmentIds:chosen};
   try{
-   const saved=t?await apiSend('PATCH','/api/threads/'+t.id,body):await api('/api/threads',body);
+   // 离线走队列（D4 threads）：PATCH 带 base 护栏待 409 裁决；POST 用客户端 id 先建本地线索，联网对账。
+   const saved=t
+    ?await apiWrite('PATCH','/api/threads/'+t.id,offlineSnapshot&&t.updated!=null?{...body,base:{updated:t.updated}}:body,()=>({...t,...body,updated:Date.now()}))
+    :await apiWrite('POST','/api/threads',body,()=>({id:uid(),...body,created:Date.now(),updated:Date.now(),debates:[],open:[]}));
    state.threads=t?(state.threads||[]).map(x=>x.id===saved.id?saved:x):[saved,...(state.threads||[])];
    closeModal();render(false);notify(t?'线索已更新。':'线索已创建。');
   }catch(err){notify(err.message||'保存线索失败。',5000)}
@@ -354,7 +365,8 @@ function selftestReveal(){
 async function selftestRate(ok){
  const f=fragmentById(selfQueue.ids[selfQueue.i]);
  try{
-  const saved=await apiSend('POST','/api/fragments/'+f.id+'/selftest',{ok});
+  // 离线走队列（D4 selftest）：回显按后端同款口径本地演算（记住 +3 天、还需练 +1 天；selfOk 1=记住 2=待练）。
+  const saved=await apiWrite('POST','/api/fragments/'+f.id+'/selftest',{ok},()=>({...f,selfOk:ok?1:2,selfNext:Date.now()+(ok?3:1)*86400000}));
   state.fragments=(state.fragments||[]).map(x=>x.id===saved.id?saved:x);
   ok?selfQueue.kept++:selfQueue.stuck++;
   render(false);

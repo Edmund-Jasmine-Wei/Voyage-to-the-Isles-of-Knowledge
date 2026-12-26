@@ -21,7 +21,9 @@ const goals={60:'先保及格',80:'争取 80 分',90:'冲刺 90 分'};
 const modes={mix:'综合练习',blank:'挖空练习',flash:'闪卡背诵',wrong:'错题重练',single:'考点练习',mock:'限时测验',today:'今日复习',type:'按题型练习'};
 // volatile: no service at all, browser holds the data in memory (temporary mode).
 // bootError: the service answered but failed (500, migration, corrupted db). Writes must fail loudly, never silently.
-let state, volatile=false, guestMode=false, bootError='', route=[], practice, toastTimer;
+// offlineSnapshot（offline-mode D2）：网络层失败但本账号有离线快照 → 用真实缓存数据启动，可浏览可练习；
+// 与 volatile 语义严格区分：volatile 是示例数据+刷新即丢，offlineSnapshot 是本人数据+记录联网补传。
+let state, volatile=false, guestMode=false, bootError='', offlineSnapshot=false, route=[], practice, toastTimer;
 let fragmentDraft=null, fragmentContext=null;
 let ai={ai:false}, ui={list:false,sort:'recent',panel:'points',scope:'all',wrongCourse:'all'};
 function notify(msg,ms=3000){
@@ -70,14 +72,22 @@ function initial(){return {version:1,name:'同学',courses:SAMPLES.map((s,i)=>sa
 // Thin API layer. All persistent data lives in the local service (SQLite).
 // Errors carry err.offline so callers can tell "no service" from "service failed".
 // Only offline may switch the app into volatile mode; a server error must surface its reason instead of hiding data loss.
-async function request(method,url,body,raw=false){
+// opId（对抗验收 FE-2 修复）：白名单写【发起时】就带 X-Op-Id——若请求已在服务端提交、只是响应断在线上，
+// 重放带着同一个 opId 命中 op_ledger 回放首次响应，绝不二次计入（评审实测的"tries=2"就这么修掉）。
+async function request(method,url,body,raw=false,opId){
  if(guestMode&&String(url).startsWith('/api/')){
   const e=Error('游客模式仅可浏览示例课程；请登录后上传、保存或使用 AI。');e.guest=true;throw e;
  }
  if(location.protocol==='file:'){
   const e=Error('请使用「启动知屿行舟.cmd」打开完整版。');e.offline=true;throw e;
  }
+ // 离线禁用面（offline-mode D4）：快照态下非白名单、非 GET 的写一律不发请求，入口级给中文原因。
+ // 白名单写应由 apiWrite 走队列，不经这里裸打网络。
+ if(offlineSnapshot&&method!=='GET'&&!outboxRoute(method,url)){
+  const e=Error('该功能离线时不可用，联网后重试。');e.offline=true;e.disabled=true;throw e;
+ }
  const opts={method,headers:{}};
+ if(opId)opts.headers['X-Op-Id']=String(opId);
  if(body!==undefined){opts.headers['Content-Type']=raw?'application/octet-stream':'application/json';opts.body=raw?body:JSON.stringify(body)}
  let r;
  try{r=await fetch(url,opts)}
@@ -98,6 +108,9 @@ async function request(method,url,body,raw=false){
   const err=Error('服务返回的内容无法解析（'+r.status+'）。');
   err.offline=false;err.status=r.status;err.cause=e;throw err;
  }
+ // 镜像写入点（offline-mode D3）：GET 成功路径按 URL 形状沉淀到 zhiyu-offline——summary 落工作区快照，
+ // text/study 连同 ETag 落对应镜像。游客/file:///无账号键一律不写；镜像失败绝不影响请求本身。
+ mirrorGet(method,url,json,r);
  return json;
 }
 const apiGet=url=>request('GET',url);
@@ -106,7 +119,11 @@ async function api(url,body,raw=false){
  if(raw)return request('POST',url,body,true);
  return request(body===undefined?'GET':'POST',url,body);
 }
-async function refresh(){state=await apiGet('/api/workspace?summary=1');return state}
+async function refresh(){
+ // offlineSnapshot 态不发无望的网络请求（D2）：界面渲染的就是本地快照对象；补传完成后的真值刷新在组 3。
+ if(offlineSnapshot)return state;
+ state=await apiGet('/api/workspace?summary=1');return state;
+}
 // 资料原文按需取：摘要启动不含页面正文，按 (courseId:sourceId) 取一次、内存缓存 Promise。
 // 并发调用共享同一 Promise（全扫不会重复请求）；失败绝不留在缓存里，下次调用自然重试。
 // 失效依据是"内容变必换 id"：重导入产生新 sourceId（键不同），删课程按前缀清（dropSourceText），
@@ -114,14 +131,18 @@ async function refresh(){state=await apiGet('/api/workspace?summary=1');return s
 const sourceTextCache=new Map();
 const sourceHasText=s=>(s?.pages||[]).every(p=>p&&typeof p.text==='string');
 function dropSourceText(courseId,sourceId){
- const prefix=sourceId==null?courseId+':':courseId+':'+sourceId;
+ // 与 dropPointStudy 同规：无参=整表清（恢复备份/导入后内存与镜像一起作废），单参=整课前缀清。
+ const prefix=courseId==null?'':sourceId==null?courseId+':':courseId+':'+sourceId;
  for(const key of [...sourceTextCache.keys()])if(key.startsWith(prefix))sourceTextCache.delete(key);
+ offlineDrop('texts',prefix); // 镜像与内存缓存同步作废（D3：一个失效动作清两处）
 }
 function ensureSourceText(courseId,sourceId){
  const c=getCourse(courseId),s=c?.sources.find(x=>x.id===sourceId);
  if(!s)return Promise.resolve([]);
  if(volatile)return Promise.resolve(s.pages||[]);
  if(sourceHasText(s))return Promise.resolve(s.pages);
+ // 离线快照态不发必败请求：boot 已把镜像过的正文灌进 s.pages，走到这里就是未缓存——给精确中文提示（D2）。
+ if(offlineSnapshot){const e=Error('这份资料的正文尚未缓存，联网打开一次即可离线使用。');e.offline=true;return Promise.reject(e)}
  const key=courseId+':'+sourceId;
  let job=sourceTextCache.get(key);
  if(!job){
@@ -142,12 +163,15 @@ const pointHasStudy=p=>!!p&&(Array.isArray(p.questions)||Array.isArray(p.flashca
 function dropPointStudy(courseId,pointId){
  const prefix=courseId==null?'':pointId==null?courseId+':':courseId+':'+pointId;
  for(const key of [...pointStudyCache.keys()])if(key.startsWith(prefix))pointStudyCache.delete(key);
+ offlineDrop('study',prefix); // 镜像与内存缓存同步作废（D3）
 }
 function ensurePointStudy(courseId,pointId){
  const c=getCourse(courseId),p=c?.points.find(x=>x.id===pointId);
  if(!p)return Promise.resolve(null);
  if(volatile)return Promise.resolve(p);
  if(pointHasStudy(p))return Promise.resolve(p);
+ // 离线快照态不发必败请求：boot 已把镜像过的题库灌进考点对象，走到这里就是未缓存——精确中文提示（D2/D9）。
+ if(offlineSnapshot){const e=Error('本考点的题目尚未缓存，联网打开一次即可离线使用。');e.offline=true;return Promise.reject(e)}
  const key=courseId+':'+pointId;
  let job=pointStudyCache.get(key);
  if(!job){
@@ -186,6 +210,498 @@ async function ensureAllText(onProgress){
  await Promise.all(Array.from({length:Math.min(4,total)},worker));
  return {total,failed};
 }
+// —— 离线快照层（offline-mode D1/D3）——
+// IndexedDB `zhiyu-offline` 四表：workspace（键=accountKey，存工作区摘要）、study（accountKey|cid:pid →
+// {questions,flashcards,etag}）、texts（同键构 → {pages,etag}）、outbox（自增 seq，写队列归组 3）。
+// SW 继续只管壳、绝不碰 /api——数据镜像放应用层：可按账号隔离、可随 ensure/drop 单点精确失效、write-through 落盘。
+// 渐进增强：游客、file://、无 indexedDB 的环境（测试沙箱/老浏览器）一律静默直通，行为与引入本层前一致。
+const OFFLINE_DB='zhiyu-offline',ACCOUNT_KEY_STORE='zhiyu.accountKey',KEY_MAX='￿';
+let offlineDB=null,offlineOpenJob=null,accountKey='';
+function currentAccountKey(){
+ if(accountKey)return accountKey;
+ try{accountKey=localStorage.getItem(ACCOUNT_KEY_STORE)||''}catch{}
+ return accountKey;
+}
+function setAccountKey(k){
+ accountKey=k||'';
+ try{if(k)localStorage.setItem(ACCOUNT_KEY_STORE,k);else localStorage.removeItem(ACCOUNT_KEY_STORE)}catch{}
+}
+// design.md D1 说 accountKey 取 /api/auth/me 的 account 字段；实测该字段是布尔（AuthController.identity），
+// 无法区分同设备先后登录的两个账号，满足不了 spec「多账号快照隔离」。落地口径：账户模式用邮箱（缺则称呼）
+// 作账号身份 'u:'+email，默认模式是单人工作区用固定键 'local'；无 account 字段的旧服务沿用已存的键不更新。
+function setAccountKeyFrom(me){
+ if(me.account===true)setAccountKey('u:'+String(me.email||me.name||'default'));
+ else if(me.account===false)setAccountKey('local');
+ else currentAccountKey();
+}
+// 对抗验收 FE-8 修复：study/texts 镜像键以 accountKey+'|' 为前缀边界做范围扫，
+// 称呼可含 '|'（'u:al' 的前缀会扫过 'u:al|ce' 的行）。encodeURIComponent 对任意输入单射，
+// 编码段内不可能出现裸 '|'——前缀边界从此严格。仅用于"前缀扫"的镜像键；workspace 精确键、
+// outbox 的 ak 归属字段（精确比对）都保持原值，不改写存量、不牵连登出恢复。
+function encodeAk(ak){return encodeURIComponent(String(ak==null?currentAccountKey():ak))}
+function offlineAllowed(){
+ if(guestMode)return false;
+ if(typeof location==='undefined'||!location.protocol||!location.protocol.startsWith('http'))return false;
+ if(typeof indexedDB==='undefined'||!indexedDB)return false;
+ return !!currentAccountKey();
+}
+// 只有壳+快照都可用的环境才允许"下载本课离线内容"（normal 态在线预热用）。
+function canCacheOffline(){return offlineAllowed()&&!volatile&&!offlineSnapshot}
+function openOffline(){
+ if(typeof indexedDB==='undefined'||!indexedDB)return Promise.resolve(null);
+ if(offlineDB)return Promise.resolve(offlineDB);
+ if(offlineOpenJob)return offlineOpenJob;
+ offlineOpenJob=new Promise(resolve=>{
+  try{
+   const req=indexedDB.open(OFFLINE_DB,1);
+   req.onupgradeneeded=()=>{
+    const db=req.result;
+    if(!db.objectStoreNames.contains('workspace'))db.createObjectStore('workspace');
+    if(!db.objectStoreNames.contains('study'))db.createObjectStore('study');
+    if(!db.objectStoreNames.contains('texts'))db.createObjectStore('texts');
+    // outbox：seq 自增主键=全局 FIFO 序；行内 opId/method/url/body/status（组 3 已接线，见下方写队列段）。
+    if(!db.objectStoreNames.contains('outbox'))db.createObjectStore('outbox',{keyPath:'seq',autoIncrement:true});
+   };
+   req.onsuccess=()=>{offlineDB=req.result;resolve(offlineDB)};
+   req.onerror=()=>{offlineOpenJob=null;resolve(null)};
+   req.onblocked=()=>{offlineOpenJob=null;resolve(null)};
+  }catch{offlineOpenJob=null;resolve(null)}
+ });
+ return offlineOpenJob;
+}
+// 所有 IDB 触点都汇到这一个壳：环境缺库、事务报错一律吞成 null——快照层永远只是加速，不许把页面带崩。
+function idbRun(store,mode,fn){
+ return openOffline().then(db=>{
+  if(!db)return null;
+  return new Promise(resolve=>{
+   try{
+    const tx=db.transaction(store,mode),req=fn(tx.objectStore(store));
+    tx.oncomplete=()=>resolve(req&&'result'in req?req.result:null);
+    tx.onerror=tx.onabort=()=>resolve(null);
+   }catch{resolve(null)}
+  });
+ });
+}
+function idbPut(store,key,value){return idbRun(store,'readwrite',o=>o.put(value,key)).then(()=>true,()=>false)}
+function idbGet(store,key){return idbRun(store,'readonly',o=>o.get(key))}
+function idbDelPrefix(store,prefix){
+ return idbRun(store,'readwrite',o=>{
+  if(typeof IDBKeyRange==='undefined')return null; // 键范围不可用时宁可不清，绝不越界误删他账号数据
+  const r=o.getAllKeys(IDBKeyRange.bound(prefix,prefix+KEY_MAX));
+  r.onsuccess=()=>r.result.forEach(k=>o.delete(k));
+  return r;
+ });
+}
+// 取"键+值"成对：getAll 与 getAllKeys 在同一只读事务内按同一范围取，返回 [key,value] 数组对。
+// 不走 idbRun 的壳——那个壳只回单请求结果，这里需要两个请求一起收。
+function idbPairEntries(store,prefix){
+ if(typeof IDBKeyRange==='undefined'||!offlineAllowed())return Promise.resolve([]);
+ return openOffline().then(db=>{
+  if(!db)return [];
+  return new Promise(resolve=>{
+   try{
+    const tx=db.transaction(store,'readonly'),os=tx.objectStore(store),range=IDBKeyRange.bound(prefix,prefix+KEY_MAX);
+    const k=os.getAllKeys(range),v=os.getAll(range);
+    tx.oncomplete=()=>{const keys=k.result||[],vals=v.result||[];resolve(keys.map((key,i)=>[key,vals[i]]))};
+    tx.onerror=tx.onabort=()=>resolve([]);
+   }catch{resolve([])}
+  });
+ });
+}
+// 对抗验收 FE-1 修复（账号归属）：outbox 行入队即记 ak；本设备的读写、重放、计数一律只认
+// 当前账号的行。登出不清队列（spec「仍要退出=放行且不清队列」），换号登录后前一号的行原样留存、
+// 一条不代发——旧账号重新登录时自动补传。跨账号静默丢数据/串号写入这条路从机制上封死。
+async function outboxRows(){
+ const rows=await idbRun('outbox','readonly',o=>o.getAll());
+ const ak=currentAccountKey();
+ return(rows||[]).filter(r=>r&&r.ak===ak); // outbox 以 seq 为主键，getAll 按 key 升序=入队序（D7 全局 FIFO）
+}
+function offlineOutboxCount(){
+ // pending/sending/quarantine 都计数（本账号）——未同步的数据一条都不许被无视；徽标与队列同口径。
+ return outboxRows().then(rows=>rows.length,()=>0);
+}
+// request() 成功路径的镜像写：按 URL 形状分发，write-through 交给 IDB 事务本身，这里只排队不等待。
+function mirrorGet(method,url,json,r){
+ try{
+  if(method!=='GET'||!offlineAllowed())return;
+  const ak=encodeAk(),u=String(url),etag=(r&&r.headers&&r.headers.get)?(r.headers.get('etag')||''):'';
+  if(u==='/api/workspace?summary=1'){idbPut('workspace',accountKey,json);return}
+  let m=u.match(/^\/api\/courses\/([^/?]+)\/sources\/([^/?]+)\/text(?:\?|$)/);
+  if(m){idbPut('texts',ak+'|'+m[1]+':'+m[2],{pages:(json&&json.pages)||[],etag});return}
+  m=u.match(/^\/api\/courses\/([^/?]+)\/points\/([^/?]+)\/study(?:\?|$)/);
+  if(m){idbPut('study',ak+'|'+m[1]+':'+m[2],{questions:(json&&json.questions)||[],flashcards:(json&&json.flashcards)||[],etag});return}
+ }catch{}
+}
+// 内存已有但可能还没落过镜像（例如全量形态直接启动）：补一行镜像用的小门。
+function offlineMirrorStudy(cid,pid,study){if(offlineAllowed())return idbPut('study',encodeAk()+'|'+cid+':'+pid,study);return Promise.resolve(false)}
+function offlineMirrorText(cid,sid,text){if(offlineAllowed())return idbPut('texts',encodeAk()+'|'+cid+':'+sid,text);return Promise.resolve(false)}
+function offlineDrop(store,prefix){
+ // 与 dropPointStudy/dropSourceText 连动：内存缓存作废，账号镜像同步清（D3）。整店清也限定本账号前缀。
+ try{if(!offlineAllowed())return;idbDelPrefix(store,prefix?encodeAk()+'|'+prefix:encodeAk()+'|')}catch{}
+}
+// offlineSnapshot 启动：把已镜像的题库/正文直接灌回快照课程——pointHasStudy/sourceHasText 瞬真，零请求（D9）。
+async function restoreOfflineStudy(){
+ try{
+  const ak=encodeAk(),head=ak.length+1;
+  const [study,texts]=await Promise.all([idbPairEntries('study',ak+'|'),idbPairEntries('texts',ak+'|')]);
+  for(const [key,val] of study){
+   const rest=String(key).slice(head),i=rest.indexOf(':');
+   if(i<0||!val)continue;
+   const c=getCourse(rest.slice(0,i)),p=(c?.points||[]).find(x=>x.id===rest.slice(i+1));
+   if(!p)continue;
+   if(Array.isArray(val.questions))p.questions=val.questions;
+   if(Array.isArray(val.flashcards))p.flashcards=val.flashcards;
+  }
+  for(const [key,val] of texts){
+   const rest=String(key).slice(head),i=rest.indexOf(':');
+   if(i<0||!val||!Array.isArray(val.pages))continue;
+   const c=getCourse(rest.slice(0,i)),s=(c?.sources||[]).find(x=>x.id===rest.slice(i+1));
+   if(s)s.pages=val.pages;
+  }
+ }catch{}
+}
+// 课程页"下载本课离线内容"（tasks 2.3）：逐资料 ensureSourceText+逐考点 ensurePointStudy 预热，
+// request() 顺手落镜像；体积估算取本课镜像条目序列化长度（展示用途，配额账在组 3 的 D11）。
+async function downloadCourseOffline(c){
+ if(!c)return;
+ if(!canCacheOffline()){
+  notify(volatile||offlineSnapshot?'当前未连接服务，无法下载离线内容。':'游客模式不写离线缓存，请登录后使用。',6000);
+  return;
+ }
+ let srcReady=0,ptReady=0,failed=0;
+ for(const s of c.sources||[]){
+  if(sourceHasText(s)){if(s.pages&&s.pages.length){srcReady++;offlineMirrorText(c.id,s.id,{pages:s.pages,etag:''})}}
+  else try{await ensureSourceText(c.id,s.id);srcReady++}catch{failed++}
+ }
+ for(const p of c.points||[]){
+  if(pointHasStudy(p)){ptReady++;offlineMirrorStudy(c.id,p.id,{questions:p.questions||[],flashcards:p.flashcards||[],etag:''})}
+  else try{await ensurePointStudy(c.id,p.id);ptReady++}catch{failed++}
+ }
+ let kb=0;
+ try{
+  const [study,texts]=await Promise.all([idbPairEntries('study',encodeAk()+'|'+c.id+':'),idbPairEntries('texts',encodeAk()+'|'+c.id+':')]);
+  let bytes=0;
+  for(const [,v] of study)try{bytes+=JSON.stringify(v).length}catch{}
+  for(const [,v] of texts)try{bytes+=JSON.stringify(v).length}catch{}
+  kb=Math.max(1,Math.round(bytes/1024));
+ }catch{}
+ notify(failed
+  ?`已缓存本课 ${ptReady} 个考点题库、${srcReady} 份资料正文（约 ${kb} KB）；${failed} 项失败，联网后可重试。`
+  :`离线内容已就绪：${ptReady} 个考点题库、${srcReady} 份资料正文，约 ${kb} KB。断网也能练习。`,6500);
+}
+// —— 离线写队列 outbox（offline-mode 组 3，design D4/D5/D7/D11）——
+// 白名单小 JSON 写离线入队、write-through 即时落盘；联网后"打开即补"：全局 FIFO 单条串行重放，
+// 每条带 X-Op-Id 供服务端 op_ledger 去重。禁用面（auth/AI/生成/导入/备份/admin）不排队——
+// request() 直接拒发+中文原因（上面那道门），入口另有置灰（applyOfflineGate）。
+// 状态机 pending→sending→(2xx|DELETE 404|create 撞已存在)→删行 / (4xx)→quarantine；5xx/瞬断=瞬时故障
+// 回队退避重试、绝不永久搁置（对抗验收 FE-4）；boot 与每轮重放前把【租约超时/无主】的 sending 回拨
+// pending（宁可晚 30 秒补发，绝不漏发；租约未超时=另一窗口正发在途，翻掉它就是双发——FE-5）。
+// Web Locks 'zhiyu-outbox' + IDB 事务内 CAS 认领（pending→sending 同事务判型）双保险：锁缺失的旧内核
+// 多窗口并发也只会出现"一次认领一次发送"；SW 绝不碰 outbox；不依赖 Background Sync。
+const OUTBOX_MAX=500,OUTBOX_BODY_MAX=32*1024,OUTBOX_LOCK='zhiyu-outbox',OUTBOX_SEND_TIMEOUT=15000,OUTBOX_LEASE_MS=2*OUTBOX_SEND_TIMEOUT;
+const OUTBOX_OWNER=uid(); // 本页面一次加载一个身份：CAS 认领写进 lease/owner，供排障与未来合并提示
+let outboxPaused=0,outboxJob=null,outboxCountNow=0,outboxOldBackend=false,outboxDropNotice=false,outboxBackoff=0,outboxRetryTimer=null,outbox5xxNotice=false;
+const OUTBOX_KINDS={review:'练习记录',selftest:'碎片自测',schedule:'潮汐排期',fragments:'碎片',threads:'线索',debates:'法庭留档',points:'考点校对',courses:'课程',profile:'称呼设置'};
+// D4 白名单逐条对应：POST review / selftest / schedule / debates、fragments+threads 的 POST/PATCH/DELETE、
+// points PATCH（校对）、courses POST/PATCH/DELETE、profile PUT。generate/rollback/sources/parse/backup/auth/ai 均不在列。
+function outboxRoute(method,url){
+ const M=String(method||'').toUpperCase(),u=String(url||'').split('?')[0];
+ if(M==='POST'&&/^\/api\/courses\/[^/]+\/review$/.test(u))return 'review';
+ if(M==='POST'&&/^\/api\/fragments\/[^/]+\/selftest$/.test(u))return 'selftest';
+ if(M==='POST'&&/^\/api\/points\/[^/]+\/schedule$/.test(u))return 'schedule';
+ if(M==='POST'&&/^\/api\/threads\/[^/]+\/debates$/.test(u))return 'debates';
+ if(M==='POST'&&u==='/api/fragments')return 'fragments';
+ if((M==='PATCH'||M==='DELETE')&&/^\/api\/fragments\/[^/]+$/.test(u))return 'fragments';
+ if(M==='POST'&&u==='/api/threads')return 'threads';
+ if((M==='PATCH'||M==='DELETE')&&/^\/api\/threads\/[^/]+$/.test(u))return 'threads';
+ if(M==='PATCH'&&/^\/api\/points\/[^/]+$/.test(u))return 'points';
+ if(M==='POST'&&u==='/api/courses')return 'courses';
+ if((M==='PATCH'||M==='DELETE')&&/^\/api\/courses\/[^/]+$/.test(u))return 'courses';
+ if(M==='PUT'&&u==='/api/profile')return 'profile';
+ return null;
+}
+// 入队即落盘（write-through）。超限/超体/白名单外一律抛中文错误——写点据此中止本地演算，绝不假装已存。
+// opId 由调用方在【操作发起时】生成传入（FE-2）；缺省时现场生成仅兼容手动入队（如设置页重试路径）。
+async function outboxPush(method,url,body,opId){
+ if(!offlineAllowed())throw Error('离线队列需要已登录的账号，游客与本机模式不排队。');
+ const kind=outboxRoute(method,url);
+ if(!kind)throw Error('该操作不在离线同步白名单内，请联网后重试。');
+ const payload=body===undefined?{}:body;
+ let size;
+ try{size=JSON.stringify(payload).length}catch{throw Error('这条记录无法离线保存，请联网后重试。')}
+ if(size>OUTBOX_BODY_MAX)throw Error('这条记录超过 '+(OUTBOX_BODY_MAX/1024)+' KB，离线不排队，请联网后重试。');
+ const count=await offlineOutboxCount();
+ if(count>=OUTBOX_MAX)throw Error('离线队列已满（上限 '+OUTBOX_MAX+' 条），请先联网同步，再继续写入。');
+ const row={opId:opId||uid(),ak:currentAccountKey(),method:String(method).toUpperCase(),url:String(url),body:payload,status:'pending',kind,queued:Date.now()};
+ const seq=await idbRun('outbox','readwrite',o=>o.add(row));
+ if(seq===null||seq===undefined)throw Error('离线队列写入本地存储失败，这条记录未保存，请重试。');
+ outboxBadgeChanged();
+ return{...row,seq};
+}
+// D5（FE-1/FE-5 修正口径）：boot 与每轮重放前把本账号残留的 sending 回拨 pending——但仅当租约缺失
+// 或已超过 2×发送超时。租约未超时=有窗口正发在途（后端同 opId 并发并不原子，前端必须替他让路）；
+// 真死了的租约最多 30 秒后自然回队，宁可慢半拍，绝不漏发、绝不双发。
+async function outboxRewind(){
+ const now=Date.now();
+ for(const r of await outboxRows())if(r.status==='sending'&&(!r.lease||now-r.lease>OUTBOX_LEASE_MS))await idbRun('outbox','readwrite',o=>o.put({...r,status:'pending'}));
+}
+// 认领（CAS）：在同一个 IDB readwrite 事务里"确认仍是 pending 才翻 sending 并盖租约"——
+// 无 Web Locks 的旧内核开两个窗口，同一行也只有一个窗口认领成功，另一窗口直接跳过。
+function outboxClaim(seq){
+ return openOffline().then(db=>{
+  if(!db)return null;
+  return new Promise(resolve=>{
+   try{
+    const tx=db.transaction('outbox','readwrite'),os=tx.objectStore('outbox');
+    let won=null;
+    const g=os.get(seq);
+    g.onsuccess=()=>{
+     const row=g.result;
+     if(row&&row.ak===currentAccountKey()&&row.status==='pending'){
+      row.status='sending';row.lease=Date.now();row.owner=OUTBOX_OWNER;os.put(row);won=row;
+     }
+    };
+    tx.oncomplete=()=>resolve(won);
+    tx.onerror=tx.onabort=()=>resolve(null);
+   }catch{resolve(null)}
+  });
+ });
+}
+// D7 前置在线探测：/healthz 3 秒超时。返回 null=不在线/门户假 Wi-Fi；无 offlineApi 能力=旧后端保险丝。
+// cache:'no-store'（FE-6）：绝不吃 sw.js 影子缓存里的旧探活——断网命中缓存 200 会让"空烧防线"失效；
+// sw.js 同步把 /healthz 直通不缓存，双层堵死。能力位读 X-Offline-Api 响应头（BE-1：/healthz 的 JSON
+// body 必须逐字节保持 {"ok": true}——生产哨兵 canary.yml 做精确串比对，加字段会误报并掩盖真告警）。
+async function outboxProbe(){
+ let timer=null,ctl=null;
+ try{
+  if(typeof AbortController!=='undefined'){ctl=new AbortController();timer=setTimeout(()=>{try{ctl.abort()}catch{}},3000)}
+  const opts={cache:'no-store'};
+  if(ctl)opts.signal=ctl.signal;
+  const r=await fetch('/healthz',opts);
+  if(timer)clearTimeout(timer);
+  if(!r||!r.ok)return null;
+  const j=await r.json().catch(()=>({}));
+  let cap=false;
+  try{cap=!!(r.headers&&r.headers.get)&&r.headers.get('x-offline-api')==='1'}catch{}
+  return{offlineApi:(cap||j.offlineApi===1)?1:0};
+ }catch{if(timer)clearTimeout(timer);return null}
+}
+function outboxSend(row){
+ let ctl=null,timer=null;
+ const opts={method:row.method,headers:{'Content-Type':'application/json','X-Op-Id':row.opId}};
+ if(row.body!==undefined)opts.body=JSON.stringify(row.body);
+ if(typeof AbortController!=='undefined'){ctl=new AbortController();opts.signal=ctl.signal;timer=setTimeout(()=>{try{ctl.abort()}catch{}},OUTBOX_SEND_TIMEOUT)}
+ let job;
+ try{job=fetch(row.url,opts)}catch(e){job=Promise.reject(e)}
+ if(timer)job=job.finally(()=>clearTimeout(timer));
+ return job;
+}
+async function outboxReason(res){
+ try{const j=await res.json();return j&&j.error?String(j.error):''}catch{return ''}
+}
+function outboxBadgeChanged(){
+ Promise.resolve(offlineOutboxCount()).then(n=>{
+  if(n!==outboxCountNow){outboxCountNow=n;try{if(!guestMode&&typeof header==='function')header()}catch{}}
+ },()=>{});
+}
+// 真值刷新（D7"每轮清空或每 25 条 refresh()"）。FE-3 修复：翻回在线渲染是【队列清空】才有的待遇——
+// 本账号还有 pending/sending 行时只沉淀镜像（apiGet 成功路径已在 request 里落 workspace 快照），
+// 不覆盖 state、不离开离线渲染：否则未补传的本地回显被真值抹掉（UI 谎报已同步），后发的写还会插到
+// 队首之前烧坏全局 FIFO。只有清零那一刻才以服务端真值整体覆盖并重建界面。
+async function outboxSyncUi(){
+ try{
+  const s=await apiGet('/api/workspace?summary=1');
+  const rows=await outboxRows();
+  if(rows.some(r=>r.status!=='quarantine'))return true; // 中途刷新=只镜像（quarantine 行是"明示待处置"，不挡翻转）
+  state=s;offlineSnapshot=false;volatile=false;outboxDropNotice=false;outbox5xxNotice=false;outboxBackoff=0;
+  try{if(typeof render==='function')render(false)}catch{}
+  try{if(typeof header==='function')header()}catch{}
+  return true;
+ }catch(e){return false}
+}
+function outboxGuideLogin(){
+ notify('登录已过期。未同步的记录仍完好保存在本机，重新登录后会自动继续补传。',8000);
+ if(accountMode){try{showAuthGate()}catch{}}
+}
+function outboxBackoffRetry(){
+ outboxBackoff=Math.min(5,outboxBackoff+1);
+ if(outboxRetryTimer)clearTimeout(outboxRetryTimer);
+ outboxRetryTimer=setTimeout(()=>{outboxRetryTimer=null;outboxReplay()},outboxBackoff*4000);
+}
+// FIFO 单条串行（只动本账号的行，FE-1）。返回 {sent,stopped}：stopped=offline（传输失败，回队首留待下轮）
+// /401/429/server（5xx 网关抖动，回队退避再试——FE-4：瞬时故障绝不永久出队）。
+async function outboxDrain(){
+ await outboxRewind();
+ const rows=await outboxRows();
+ let sent=0;
+ for(const row of rows){
+  if(row.status!=='pending')continue;
+  const claimed=await outboxClaim(row.seq); // FE-5：认领成功才发——他窗口持有（或行已消失）就跳过，不抢不发
+  if(!claimed)continue;
+  let res=null;
+  try{res=await outboxSend(claimed)}
+  catch(e){ // 重放中途再断网：未确认的一条回队首，本轮停——已删的不重发，剩下的下轮继续，不重不漏
+   await idbRun('outbox','readwrite',o=>o.put({...claimed,status:'pending'}));
+   return{sent,stopped:'offline'};
+  }
+  const status=(res&&res.status)||0;
+  if(status>=200&&status<300){await idbRun('outbox','readwrite',o=>o.delete(row.seq));sent++;if(sent%25===0)await outboxSyncUi();continue}
+  if(status===404&&claimed.method==='DELETE'){await idbRun('outbox','readwrite',o=>o.delete(row.seq));sent++;continue} // 幂等删除
+  if(status===401){await idbRun('outbox','readwrite',o=>o.put({...claimed,status:'pending'}));outboxPaused=401;outboxGuideLogin();return{sent,stopped:'401'}}
+  if(status===429){await idbRun('outbox','readwrite',o=>o.put({...claimed,status:'pending'}));outboxBackoffRetry();return{sent,stopped:'429'}}
+  if(status===0||status>=500){ // 网关/重启/磁盘忙——服务器重启与移动隧道抖动是常态：回队、停手、退避再来。
+   // 连续失败计数只在撞满 5 次后提示一次，绝不因循环而搁置（隔离区只收 4xx，D7）。
+   const next={...claimed,status:'pending',fails:(claimed.fails||0)+1};
+   await idbRun('outbox','readwrite',o=>o.put(next));
+   if(next.fails>=5&&!outbox5xxNotice){outbox5xxNotice=true;notify('服务器暂时无法接收补传，记录都安全保存在本机，会自动重试。',8000)}
+   outboxBackoffRetry();
+   return{sent,stopped:'server'};
+  }
+  const reason=await outboxReason(res);
+  if(claimed.method==='POST'&&(status===400||status===409)&&/已存在/.test(reason)){await idbRun('outbox','readwrite',o=>o.delete(row.seq));sent++;continue} // create 撞已存在视同成功，对账以服务端为准
+  await idbRun('outbox','readwrite',o=>o.put({...claimed,status:'quarantine',reason:reason||('服务器返回了状态 '+status+'。')})); // 403/409/其余 4xx 显式出队到"待处理"，绝不静默丢
+ }
+ return{sent,stopped:null};
+}
+// 三路触发（boot / 回前台 / online）都汇到这唯一的闸口；Web Locks 单飞防多窗口重复重放。
+function outboxReplay(force){
+ if(!offlineAllowed())return Promise.resolve();
+ if(outboxPaused&&!force)return Promise.resolve();
+ if(outboxJob)return outboxJob;
+ outboxJob=(async()=>{
+  try{
+   const n=await offlineOutboxCount();outboxCountNow=n;
+   if(!n)return;
+   const cap=await outboxProbe();
+   if(!cap)return; // 探测不通=不在网/假 Wi-Fi：队列原样留着，绝不空烧
+   if(!cap.offlineApi){
+    if(!outboxOldBackend){outboxOldBackend=true;notify('已联网，但当前服务器尚不支持自动补传。记录已排队保存在本机，服务器升级后会自动补传。',9000)}
+    return;
+   }
+   outboxOldBackend=false;
+   const work=async()=>{
+    const result=await outboxDrain();
+    if(result&&result.sent)await outboxSyncUi(); // 每轮补传完成后以服务端真值覆盖界面
+    return result;
+   };
+   try{
+    if(typeof navigator!=='undefined'&&navigator.locks&&navigator.locks.request)return await navigator.locks.request(OUTBOX_LOCK,work);
+    return await work();
+   }finally{outboxBadgeChanged()}
+  }finally{outboxJob=null}
+ })();
+ return outboxJob;
+}
+// boot 挂点（组 3.2 三路触发之一）：回拨 sending → 更新徽标 → 尝试补传。app.js 启动与重试连接后调用。
+async function outboxBoot(){
+ try{
+  if(!offlineAllowed())return;
+  outboxPaused=0;outboxBackoff=0;outbox5xxNotice=false;
+  await outboxRewind();
+  outboxBadgeChanged();
+  outboxReplay();
+ }catch{}
+}
+// 统一写口（tasks 3.3）：在线直走 request；离线快照态（或在线时遭遇传输层断线）的白名单写
+// → 本地入队并返回调用方给的本机回显对象渲染成"已保存"；恢复联网重放后以服务端真值覆盖。
+// echo 传函数则每次调用现算（多为闭包内局部变量的快照）。白名单外一律给中文原因，不发不排。
+// FE-2：opId 在操作发起时生成——首次在线请求就带 X-Op-Id，中途断线入队携带同一个 opId 重放；
+// 若首次其实已在服务端提交（只是响应断在线上），台账命中回放首次响应，绝不再执行一遍（不双计）。
+// FE-9：volatile（临时模式）= "刷新后数据不会保留"的既有承诺，断线一律照旧抛错，绝不悄悄入队——
+// 同一界面不许存在两种持久化语义（横幅说不保留、队列却保留）。排队口只在快照态与正常态中途断线。
+async function apiWrite(method,url,body,echo){
+ const M=String(method).toUpperCase();
+ const done=()=>typeof echo==='function'?echo():echo;
+ const opId=uid();
+ if(!offlineSnapshot){
+  try{return await request(M,url,body,false,opId)}
+  catch(e){
+   if(!e||!e.offline||!outboxRoute(M,url)||volatile)throw e;
+   await outboxPush(M,url,body,opId); // 操作做到一半断网：不静默丢，入队待补（同 opId）
+   outboxEnterOffline();
+   return done();
+  }
+ }
+ if(!outboxRoute(M,url)){const e=Error('该功能离线时不可用，联网后重试。');e.offline=true;e.disabled=true;throw e}
+ await outboxPush(M,url,body,opId);
+ return done();
+}
+function outboxEnterOffline(){
+ if(outboxDropNotice)return;
+ outboxDropNotice=true;
+ notify('网络连接已断开。本次及之后的操作先记入离线队列，恢复联网后自动补传。',6000);
+}
+async function outboxSummary(){
+ const rows=await outboxRows(); // FE-1：设置页清单同样只列本账号的行
+ const out={queued:0,quarantine:[]};
+ for(const r of rows){if(r.status==='quarantine')out.quarantine.push(r);else out.queued++}
+ out.total=rows.length;
+ return out;
+}
+const outboxIsConflict=r=>/别处被修改|冲突|已被修改/.test(String((r&&r.reason)||''));
+function outboxQuarantineHtml(rows){
+ if(!rows||!rows.length)return '<p class="dim">没有待处理的记录。</p>';
+ return `<ul class="outbox-list">${rows.map(r=>`<li class="outbox-row"><div class="flex"><b>${h((OUTBOX_KINDS[r.kind]||'记录')+' · '+String(r.reason||'补传失败。'))}</b><small class="dim">${h(String(r.url||''))}${r.queued?' · '+h(String(new Date(r.queued).toLocaleString())):''}</small></div>${
+  outboxIsConflict(r)
+   ?btn('outbox-mine','用我的','check','small',`data-seq="${r.seq}"`)+btn('outbox-server','用服务器版本','book','white small',`data-seq="${r.seq}"`)
+   :btn('outbox-retry','重试','flash','small',`data-seq="${r.seq}"`)+btn('outbox-drop','丢弃','close','white small',`data-seq="${r.seq}"`)}
+ </li>`).join('')}</ul>`;
+}
+async function outboxRowBySeq(seq){
+ const rows=await outboxRows(); // 按 seq 定位也先过账号闸：换号后旧页面残留的按钮点不动别人的行
+ return rows.find(r=>r.seq===seq)||null;
+}
+async function outboxSetStatus(seq,status){
+ const row=await outboxRowBySeq(seq);
+ if(!row)return null;
+ if(status==='drop'){await idbRun('outbox','readwrite',o=>o.delete(seq));outboxBadgeChanged();return null}
+ await idbRun('outbox','readwrite',o=>o.put({...row,status,reason:status==='pending'?'':row.reason}));
+ outboxBadgeChanged();
+ return row;
+}
+async function outboxRetry(seq){
+ const row=await outboxSetStatus(seq,'pending');
+ if(row){outboxPaused=0;outboxReplay(true)}
+}
+// 409 线索冲突"用我的"：拆掉 base 护栏重入队（以本地版强推，last-write-wins），随后立刻重放。
+async function outboxResolveMine(seq){
+ const row=await outboxRowBySeq(seq);
+ if(!row)return;
+ const body={...row.body};delete body.base;
+ await idbRun('outbox','readwrite',o=>o.put({...row,body,status:'pending',reason:''}));
+ outboxPaused=0;outboxReplay(true);
+}
+// "用服务器版本"：丢弃本机这条并立刻拉真值刷新。
+async function outboxResolveServer(seq){
+ await outboxSetStatus(seq,'drop');
+ await outboxSyncUi();
+}
+// authLogout 的确认门（组 2.2 挂点转正）：队列非空时明示数量，用户确认才继续登出。
+function askPendingOutbox(n){
+ return new Promise(resolve=>{
+  let settled=false;
+  const finish=v=>{if(settled)return;settled=true;resolve(v)};
+  pop('有未同步的记录',`<div class="prose">本机还有 <b>${n}</b> 条记录未同步到服务器。退出登录不会删除它们（保存在本机浏览器里），联网后会自动补传；<br>如果想先同步干净，请等待联网同步后再退出。</div><div class="actions"><button type="button" class="btn soft" id="ob-wait">等待同步</button><button type="button" class="btn primary" id="ob-go">仍要退出</button></div>`,'compact');
+  $('#ob-wait').onclick=()=>{closeModal();finish(false)};
+  $('#ob-go').onclick=()=>{closeModal();finish(true)};
+  try{modal.addEventListener('close',()=>finish(false),{once:true})}catch{}
+ });
+}
+// 禁用面入口级置灰（tasks 3.4）：渲染后统一扫一遍 data-do，命中的按钮 disabled+中文 title，不发请求。
+const OFFLINE_BLOCKED={import:'上传资料',paste:'粘贴文本导入',add:'添加资料',ai:'AI 答疑',generate:'AI 生成',backup:'导出备份',restore:'导入备份'};
+function offlineBlockReason(label){return (label||'该功能')+'离线时不可用，联网后重试。'}
+function applyOfflineGate(){
+ try{
+  if(!offlineSnapshot||typeof document==='undefined'||!document.querySelectorAll)return;
+  for(const el of document.querySelectorAll('[data-do]')){
+   const a=el&&el.dataset?el.dataset.do:'';
+   if(a&&OFFLINE_BLOCKED[a]){try{el.disabled=true;el.title=offlineBlockReason(OFFLINE_BLOCKED[a])}catch{}}
+  }
+ }catch{}
+}
+// D7 三路触发之二三：回前台与网络恢复事件。无第四路——绝不依赖 Background Sync（iOS 不保证）。
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('visibilitychange',()=>{try{if(!document.hidden)outboxReplay()}catch{}});
+if(typeof window!=='undefined'&&window.addEventListener)window.addEventListener('online',()=>{try{outboxReplay()}catch{}});
 // Read-only look at the v0.1 IndexedDB workspace so old browser data can be migrated once.
 function readLegacy(){
  return new Promise(resolve=>{
@@ -247,6 +763,15 @@ async function showAuthGate(){
  }catch{}
 }
 async function authLogout(){
+ // 登出前的未同步确认（offline-mode spec「登出前有未同步提示」）：askPendingOutbox 弹"有 N 条记录未同步"，
+ // 选"等待同步"直接中止登出。队列本身存于 IndexedDB，登出与刷新都不清 outbox，记录绝不静默丢。
+ try{
+  const n=await offlineOutboxCount();
+  if(n){
+   if(typeof askPendingOutbox==='function'){if(!(await askPendingOutbox(n)))return}
+   else notify('有 '+n+' 条记录未同步，联网后会自动补传。',6000);
+  }
+ }catch{}
  try{await apiSend('POST','/api/auth/logout',{})}catch{}// 服务端清 Cookie；即便报错也照样退回登录页
  try{localStorage.removeItem('zhiyu.account')}catch{}
  accountMode=false;accountAdmin=false;
@@ -258,7 +783,7 @@ function leaveGuestMode(){
 }
 async function initDB(){
  try{
-  volatile=false;bootError='';
+  volatile=false;bootError='';offlineSnapshot=false;
   // 登录门：账户模式未登录时 me 返回 401+login:true → 渲染登录页并中止本次 boot；
   // 默认模式 me 恒 200（无 account 字段），离线/旧服务同样直通，下面的原有流程原样执行。
   let me=null;
@@ -278,6 +803,7 @@ async function initDB(){
    if(me.account===true)accountMode=true;
    else if(me.account===false){accountMode=false;try{localStorage.removeItem('zhiyu.account')}catch{}}
    else{try{if(localStorage.getItem('zhiyu.account')==='1')accountMode=true}catch{}}// 仅旧服务（无 account 字段）走本地推断
+   setAccountKeyFrom(me);// offline-mode D1：账号身份键落 localStorage，镜像与快照都挂在这个键下
    if(accountMode){
     try{localStorage.setItem('zhiyu.account','1')}catch{}
     ensureAuthCss();
@@ -305,9 +831,20 @@ async function initDB(){
   state=ws;
  }catch(e){
   if(e&&e.login)throw e;// 登录门已接管画面：交给 app.js 的 boot 失败分支收口，不进临时模式、不设 bootError
-  // 断网才允许临时模式；服务报错时保留示例数据可浏览，但把原因挂出来，写入仍会真实失败。
-  if(e&&e.offline)volatile=true;
-  else{volatile=false;bootError=(e&&e.message)||'服务未能返回工作区数据。'}
+  // 四态启动机（offline-mode D2）：网络层失败≠没有数据。本账号有工作区快照就以 offlineSnapshot 启动——
+  // 渲染本人真实数据、可浏览可练习，练习记录联网后补传（队列本体归组 3）；没有快照才回落 volatile 示例态，
+  // 两者的横幅文案与语义严格区分，互不冒充。服务报错（非网络层）仍是 bootError，绝不伪装成离线。
+  if(e&&e.offline){
+   let snap=null;
+   try{if(offlineAllowed())snap=await idbGet('workspace',accountKey)}catch{}
+   if(snap&&Array.isArray(snap.courses)){
+    state=snap;offlineSnapshot=true;volatile=false;
+    await restoreOfflineStudy();
+    return;
+   }
+   volatile=true;offlineSnapshot=false;
+  }
+  else{volatile=false;offlineSnapshot=false;bootError=(e&&e.message)||'服务未能返回工作区数据。'}
   state=initial();
  }
 }
@@ -333,20 +870,27 @@ function todayPlan(c){
  return {n,done:done.size,points:pool.slice(0,n-done.size)};
 }
 // Practice records are written through the API; the response carries the updated track summary.
+// 离线（offline-mode D2/D4/D7）：快照态与"练习中途断网"都做同一件事——先入队（入队失败绝不假装已存），
+// 成功后立刻本地演算进度显示；恢复联网 FIFO 重放（带客户端 day 口径与 X-Op-Id 去重），refresh 以服务端真值覆盖。
+// volatile/游客模式没有可写服务也不落盘：保留现行为的纯内存演算。
 async function mark(c,p,ok,attempt,mode,questionId){
- if(volatile){
-  // 临时模式没有可写服务：保留本轮的内存进度，练习过程不再每题弹一次连接失败。
-  const day=dateKey(),prev=p.track||{},streak=ok?(prev.streak||0)+1:0;
+ const computeLocal=day=>{
+  const prev=p.track||{},streak=ok?(prev.streak||0)+1:0;
   const next=ok?dateKey([1,3,7,14][Math.min(3,Math.max(0,streak-1))]):day;
   p.track={tries:(prev.tries||0)+1,correct:(prev.correct||0)+(ok?1:0),miss:(prev.miss||0)+(ok?0:1),
    ok,streak,next,day,...(ok?{}:{last:String(attempt??'').slice(0,180),mode})};
   c.updated=Date.now();c.history.push({point:p.id,day,ok,mode});
-  return;
- }
+ };
+ if(volatile){computeLocal(dateKey());return}
+ // FE-2：练习走 apiWrite 统一写口——opId 在发起时生成、首击就带 X-Op-Id；"服务端已计数、响应断在
+ // 线上"的极端场景，恢复后的重放命中台账回放首次响应，绝不二次计入（此前现场新生成 uuid 会双计）。
+ // day 口径（D7）：payload 恒定携带客户端作答日——在线直发同样按作答日排期，与补传后口径一致。
+ const day=dateKey();
+ const body={pointId:p.id,questionId:questionId||null,ok,answer:String(attempt??'').slice(0,180),mode,day};
  try{
-  const r=await api(`/api/courses/${c.id}/review`,{pointId:p.id,questionId:questionId||null,ok,answer:String(attempt??'').slice(0,180),mode});
-  p.track=r.track;c.updated=Date.now();c.history.push({point:p.id,day:r.track.day,ok,mode});
- }catch(e){notify(e.message||'学习记录保存失败。',5000)}
+  const r=await apiWrite('POST',`/api/courses/${c.id}/review`,body,()=>{computeLocal(day);return null});
+  if(r&&r.track){p.track=r.track;c.updated=Date.now();c.history.push({point:p.id,day:r.track.day,ok,mode})}
+ }catch(e){notify(e&&e.message||'练习记录未能记入离线队列，请重试。',6000)}
 }
 function navigate(to){
  closeModal();
@@ -464,4 +1008,15 @@ function download(name,obj){
 // PWA 地基：注册服务线程（仅浏览器 http/https；file:// 与无 navigator 的沙箱环境跳过）。失败静默——它只是加速器，不是依赖。
 if(typeof navigator!=='undefined' && typeof location!=='undefined' && 'serviceWorker' in navigator && location.protocol.startsWith('http')){
  addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+ // offline-mode D8：controllerchange 只提示"可获得新版本"，绝不自动刷新——练习做到一半、表单填到一半
+ // 都不许被热更新打断。首次被接管的 controllerchange（原来没有 controller）不是新版本，也不提示。
+ try{
+  let swControlled=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+   if(!swControlled){swControlled=true;return}
+   if(typeof notify==='function')notify('可获得新版本，下次打开或手动刷新后生效。',8000);
+  });
+ }catch{}
+ // D8：首屏申请持久存储，降低离线快照被系统清理的概率；拒绝/不支持都静默（渐进增强，不是依赖）。
+ try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().then(()=>{},()=>{})}catch{}
 }

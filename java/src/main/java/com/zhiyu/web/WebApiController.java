@@ -89,6 +89,20 @@ public class WebApiController {
     }
 
     /**
+     * 离线补传去重头 X-Op-Id（openspec offline-mode，design D6）：客户端为每条写操作生成的
+     * uuid，服务端在 {@link Store#dedupRun} 里查 op_ledger 回放。形状不合法（含超长）一律
+     * 按【未携带】处理走旧语义——去重是渐进增强，不该让怪头把正常请求打成 400。
+     */
+    static String opId(HttpServletRequest request) {
+        String raw = request.getHeader("X-Op-Id");
+        if (raw == null) {
+            return "";
+        }
+        raw = raw.trim();
+        return raw.matches("[a-zA-Z0-9_-]{1,96}") ? raw : "";
+    }
+
+    /**
      * 每用户存储配额（openspec user-storage-quota）：只挂在能把库显著写大的门上——
      * 新增资料、导入备份、迁移导入三个写入口，外加生成管线启动（管线在后台线程把模型输出
      * 落进 cache_entries/generation_steps，那里没有 Current 上下文、事后无法记账，只能拦在
@@ -180,28 +194,39 @@ public class WebApiController {
     @PutMapping("/api/profile")
     public void profile(HttpServletRequest request, HttpServletResponse response) throws IOException {
         Map<String, Object> data = Req.jsonObject(request, MIB);
-        ApiController.write(response, request, Map.of("name", store().setName(data.get("name"))));
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "PUT /api/profile",
+                () -> Map.of("name", store().setName(data.get("name")))));
     }
 
     @PostMapping("/api/courses")
     public void createCourse(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store().createCourse(Req.jsonObject(request, MIB)));
+        Map<String, Object> data = Req.jsonObject(request, MIB);
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "POST /api/courses",
+                () -> store().createCourse(data)));
     }
 
     @PatchMapping("/api/courses/{id}")
     public void updateCourse(@PathVariable("id") String id, HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
         requireCourse(id);
-        ApiController.write(response, request, store().updateCourse(id, Req.jsonObject(request, MIB)));
+        Map<String, Object> data = Req.jsonObject(request, MIB);
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "PATCH /api/courses/{id}",
+                () -> store().updateCourse(id, data)));
     }
 
     @DeleteMapping("/api/courses/{id}")
     public void deleteCourse(@PathVariable("id") String id, HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
-        if (!store().deleteCourse(id)) {
-            throw new Problem("课程不存在。", 404);
-        }
-        ApiController.write(response, request, Map.of("ok", true));
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "DELETE /api/courses/{id}", () -> {
+            if (!store().deleteCourse(id)) {
+                throw new Problem("课程不存在。", 404);
+            }
+            return Map.of("ok", true);
+        }));
     }
 
     @PostMapping("/api/courses/{id}/sources")
@@ -216,18 +241,28 @@ public class WebApiController {
     public void review(@PathVariable("id") String id, HttpServletRequest request,
                        HttpServletResponse response) throws IOException {
         requireCourse(id);
-        ApiController.write(response, request, store().recordReview(id, Req.jsonObject(request, MIB)));
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        String opId = opId(request);
+        // 离线补传去重（D6）：同一 X-Op-Id 重放不再动 tries/streak/排期，只回放首次响应。
+        ApiController.write(response, request, store().dedupRun(opId, "POST /api/courses/{id}/review",
+                () -> store().recordReview(id, body)));
     }
 
     @PostMapping("/api/fragments")
     public void addFragment(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store().addFragment(Req.jsonObject(request, MIB)));
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "POST /api/fragments",
+                () -> store().addFragment(body)));
     }
 
     @PatchMapping("/api/fragments/{id}")
     public void updateFragment(@PathVariable("id") String id, HttpServletRequest request,
                                HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store().updateFragment(id, Req.jsonObject(request, MIB)));
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "PATCH /api/fragments/{id}",
+                () -> store().updateFragment(id, body)));
     }
 
     @PostMapping("/api/fragments/{id}/selftest")
@@ -238,35 +273,52 @@ public class WebApiController {
         if (!(ok instanceof Boolean)) {
             throw new Problem("请回答 ok（true 或 false）。", 400);
         }
-        ApiController.write(response, request, store().selftestFragment(id, (Boolean) ok));
+        boolean value = (Boolean) ok;
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "POST /api/fragments/{id}/selftest",
+                () -> store().selftestFragment(id, value)));
     }
 
     @DeleteMapping("/api/fragments/{id}")
     public void deleteFragment(@PathVariable("id") String id, HttpServletRequest request,
                                HttpServletResponse response) throws IOException {
-        if (!store().deleteFragment(id)) {
-            throw new Problem("碎片不存在。", 404);
-        }
-        ApiController.write(response, request, Map.of("ok", true));
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "DELETE /api/fragments/{id}", () -> {
+            if (!store().deleteFragment(id)) {
+                throw new Problem("碎片不存在。", 404);
+            }
+            return Map.of("ok", true);
+        }));
     }
 
     @PostMapping("/api/threads")
     public void createThread(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store().createThread(Req.jsonObject(request, MIB)));
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "POST /api/threads",
+                () -> store().createThread(body)));
     }
 
     @PatchMapping("/api/threads/{id}")
     public void updateThread(@PathVariable("id") String id, HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store().updateThread(id, Req.jsonObject(request, MIB)));
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        String opId = opId(request);
+        // base.updated 乐观护栏在 Store.updateThread 内实现（409 失败不入台账，可原 opId 改后重放）。
+        ApiController.write(response, request, store().dedupRun(opId, "PATCH /api/threads/{id}",
+                () -> store().updateThread(id, body)));
     }
 
     @PostMapping("/api/points/{id}/schedule")
     public void schedulePoint(@PathVariable("id") String id, HttpServletRequest request,
                               HttpServletResponse response) throws IOException {
         Map<String, Object> body = Req.jsonObject(request, MIB);
-        store().schedulePoint(id, String.valueOf(body.getOrDefault("day", "")));
-        ApiController.write(response, request, Map.of("ok", true));
+        String day = String.valueOf(body.getOrDefault("day", ""));
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "POST /api/points/{id}/schedule", () -> {
+            store().schedulePoint(id, day);
+            return Map.of("ok", true);
+        }));
     }
 
     @PostMapping("/api/threads/{id}/debates")
@@ -274,8 +326,9 @@ public class WebApiController {
                           HttpServletResponse response) throws IOException {
         Map<String, Object> body = Req.jsonObject(request, MIB);
         capDebateRounds(body.get("rounds"));
-        ApiController.write(response, request,
-                store().addDebate(id, body.get("rounds"), body.get("outcome"), body.get("boosts")));
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "POST /api/threads/{id}/debates",
+                () -> store().addDebate(id, body.get("rounds"), body.get("outcome"), body.get("boosts"))));
     }
 
     /**
@@ -377,16 +430,22 @@ public class WebApiController {
     @DeleteMapping("/api/threads/{id}")
     public void deleteThread(@PathVariable("id") String id, HttpServletRequest request,
                              HttpServletResponse response) throws IOException {
-        if (!store().deleteThread(id)) {
-            throw new Problem("线索不存在。", 404);
-        }
-        ApiController.write(response, request, Map.of("ok", true));
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "DELETE /api/threads/{id}", () -> {
+            if (!store().deleteThread(id)) {
+                throw new Problem("线索不存在。", 404);
+            }
+            return Map.of("ok", true);
+        }));
     }
 
     @PatchMapping("/api/points/{id}")
     public void patchPoint(@PathVariable("id") String id, HttpServletRequest request,
                            HttpServletResponse response) throws IOException {
-        ApiController.write(response, request, store().updatePoint(id, Req.jsonObject(request, MIB)));
+        Map<String, Object> body = Req.jsonObject(request, MIB);
+        String opId = opId(request);
+        ApiController.write(response, request, store().dedupRun(opId, "PATCH /api/points/{id}",
+                () -> store().updatePoint(id, body)));
     }
 
     @PostMapping("/api/migrate")

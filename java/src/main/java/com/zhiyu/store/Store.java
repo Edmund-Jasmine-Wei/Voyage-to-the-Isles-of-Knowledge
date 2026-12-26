@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.Supplier;
 
 /**
  * Port of store.py's Store class: SQLite-backed persistence with the exact
@@ -163,6 +164,8 @@ public class Store {
             ensureColumn(conn, "debates", "boosts", "ALTER TABLE debates ADD COLUMN boosts INTEGER NOT NULL DEFAULT 0");
             ensureColumn(conn, "threads", "case_no", "ALTER TABLE threads ADD COLUMN case_no INTEGER NOT NULL DEFAULT 0");
             backfillCaseNos(conn);
+            // 启动即清超期台账（对抗验收 BE-3）：常规清理挂在 dedupRun 入账事务里，这里兜存量与低频写账户。
+            pruneLedger(conn, nowMs());
         } catch (SQLException | IOException e) {
             throw new Problem("数据库初始化失败。", 500);
         } finally {
@@ -225,6 +228,106 @@ public class Store {
 
     private static String addDays(String day, long days) {
         return LocalDate.parse(day).plusDays(days).toString();
+    }
+
+    // -------------------------------------------------------------- op_ledger
+
+    /**
+     * 台账响应体帽（对抗验收 BE-4 修正）：按【UTF-8 字节】计量——原实现数 Java char，
+     * 4096 个汉字≈12KB，帽等于没帽。取值 512KB：白名单端点真实最大响应是 threads 全量
+     * 投影（成员 200×why500 的字段帽上限折算 ≈300KB），512KB 保证"重放返回与首次一致的
+     * 成功响应"（spec MUST）在一切现实路径上成立；design D6 原文的 4KB 帽会让大碎片/
+     * 大线索的超限响应走占位回执，偏离已记录到实施汇报（协调者同步 design 文案）。
+     */
+    private static final int LEDGER_BODY_LIMIT = 512 * 1024;
+
+    /**
+     * 台账留存期（对抗验收 BE-3）：每次入账顺带清超期行，Store.init 再兜一次存量。
+     * outbox 前端帽 500 条 + 时间留存的组合让表恒有上界——原来无清理时 op_ledger 行数≈
+     * 白名单写次数、4KB+ 响应随行堆积，计入 UserEnvs.usedBytes 配额却永不回落，长命账户会
+     * 被自己删得干净的可见数据反锁在 403 门外。90 天远超队列现实存活期（重放靠
+     * boot/回前台/online 触发），超期后同 opId 重放按"服务端从未见过"重新执行——语义安全，
+     * 因为那条响应早就不是任何重试方要核对的对象了。
+     */
+    private static final long LEDGER_RETENTION_MS = 90L * 24 * 60 * 60 * 1000;
+
+    /**
+     * 响应体超限时的占位回执：台账里没有真响应，回放时【绝不重算】——重算会对
+     * review 这类强时序写二次计入（tries/streak/attempts 翻倍），正是 D6 要防的事。
+     * 因此命中占位行时返回本回执，语义为"该操作此前已被受理"，客户端按 2xx 出队、
+     * 随后 refresh() 以服务端真值覆盖界面。帽升到 512KB（见 LEDGER_BODY_LIMIT）后，本分支
+     * 只在响应异常膨胀（>512KB，白名单端点正常不可达）时触发，纯存储自卫兜底。
+     */
+    public static final String LEDGER_OVERSIZE_RESPONSE = "{\"offline_dedup\":\"oversize\",\"ok\":true}";
+
+    /**
+     * 离线写去重执行器（openspec offline-mode，design D6）：
+     * <ul>
+     * <li>{@code opId} 为空 → 不碰台账，直接执行——不带 X-Op-Id 的请求行为逐字节不变；</li>
+     * <li>命中台账（op_id 且 route 同时相等）→ 原样回放缓存的 response，不改任何业务表；</li>
+     * <li>未命中 → 执行动作，再把响应体写入台账（超 512KB 存占位标记，见
+     * {@link #LEDGER_OVERSIZE_RESPONSE} 的注释）。</li>
+     * </ul>
+     * 动作抛 Problem（400/404/409…）时不写台账：失败的操作允许原 opId 重放重试。
+     *
+     * <p>并发边界（对抗验收 BE-2 must-fix 修复）：整段【查→执行→入账】持本库实例锁——
+     * 原实现三步各自独立、查段无锁，"客户端 boot 回拨 sending / 超时重发"造成的同 opId
+     * 并行请求会双双通过 SELECT 各自执行（spec 明令 MUST NOT 二次产生增量）。锁可重入，
+     * action 内部的 tx() 与本方法同线程嵌套无恙；SQLite 本就是每库单写者，去重段持锁
+     * 不额外降低吞吐。route 同键比对（BE-5）：坏客户端跨端点复用 opId 时不再让 A 端点的
+     * 缓存响应劫走 B 端点的请求（B 照常执行，不误"成功"）。
+     *
+     * <p>已知且接受的残余窗口（BE-6，协调者需在 design.md D6 补记为"接受"）：动作事务提交
+     * 与台账事务提交之间仍有毫秒级间隙，JVM 恰在此刻被杀/磁盘满时，重放查不到台账会二次
+     * 执行。"先占坑后执行"会把故障方向翻成【丢写】——D5 明确判定丢写比双计更不可接受，
+     * 故维持现序；彻底闭合需让每条动作把自身写并入台账事务，牵动全部白名单端点，超本件。
+     */
+    public Object dedupRun(String opId, String route, Supplier<Object> action) {
+        if (opId == null || opId.isEmpty()) {
+            return action.get();
+        }
+        lock.lock();
+        try {
+            String cached = read(conn -> {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "SELECT response FROM op_ledger WHERE op_id=? AND route=?")) {
+                    ps.setString(1, opId);
+                    ps.setString(2, route);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        return rs.next() ? rs.getString(1) : null;
+                    }
+                }
+            });
+            if (cached != null) {
+                return Json.parse(cached);
+            }
+            Object result = action.get();
+            String body = Json.dumps(result);
+            String stored = body.getBytes(StandardCharsets.UTF_8).length <= LEDGER_BODY_LIMIT ? body : LEDGER_OVERSIZE_RESPONSE;
+            long created = nowMs();
+            tx(conn -> {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "INSERT OR IGNORE INTO op_ledger(op_id,route,response,created) VALUES(?,?,?,?)")) {
+                    ps.setString(1, opId);
+                    ps.setString(2, route);
+                    ps.setString(3, stored);
+                    ps.setLong(4, created);
+                    ps.executeUpdate();
+                }
+                pruneLedger(conn, created);
+            });
+            return result;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /** 清掉超过留存期的台账行（BE-3）：无索引全表扫，行数被留存期本身钉死，代价可忽略。 */
+    private static void pruneLedger(Connection conn, long before) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("DELETE FROM op_ledger WHERE created<?")) {
+            ps.setLong(1, before - LEDGER_RETENTION_MS);
+            ps.executeUpdate();
+        }
     }
 
     // ------------------------------------------------------------------ meta
@@ -1116,9 +1219,23 @@ public class Store {
         List<Object> open = data.containsKey("open") ? openQuestions(data.get("open")) : null;
         List<Map<String, Object>> members = data.containsKey("fragmentIds")
                 ? memberList(data.get("fragmentIds")) : null;
+        // 离线补传乐观护栏（openspec offline-mode）：请求可带 base.updated=客户端所据版本；
+        // 不带则完全旧语义。带了且与库中当前值不一致 → 409 中文，且不改一行数据。
+        Object baseRaw = data.get("base");
+        Long baseUpdated = null;
+        if (baseRaw != null) {
+            Check.check(baseRaw instanceof Map, "base 需为对象。");
+            Object expected = ((Map<?, ?>) baseRaw).get("updated");
+            Check.check(expected instanceof Number, "base.updated 无效。");
+            baseUpdated = ((Number) expected).longValue();
+        }
+        final Long fBaseUpdated = baseUpdated;
         tx(conn -> {
             Map<String, Object> existing = thread(conn, id);
             Check.check(existing != null, "线索不存在。");
+            if (fBaseUpdated != null && ((Number) existing.get("updated")).longValue() != fBaseUpdated) {
+                throw new Problem("线索已在别处被修改，请刷新后重试。", 409);
+            }
             if (members != null) {
                 // 纯 id 元素（旧客户端/仅重排）沿用原有角色与理由，排序不会抹掉论证字段
                 Map<String, Map<String, Object>> prior = new java.util.HashMap<>();

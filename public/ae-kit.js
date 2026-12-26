@@ -93,7 +93,9 @@ async function savePoint(c,p){
  const pg=pages[pageNumber];
  const start=typeof pg.text==='string'?pg.text.indexOf(quote):-1;
  if(start<0)throw new Error('原文中没有找到这句话。请打开原文重新划选。');
- const saved=await api('/api/fragments',{courseId:c.id,sourceId:s.id,page:pageNumber,quote,start,end:start+quote.length});
+ const fbody={courseId:c.id,sourceId:s.id,page:pageNumber,quote,start,end:start+quote.length};
+ // 暗房拾取也走离线队列（D4 fragments POST）：断网时先落本地碎片，联网补传。
+ const saved=await apiWrite('POST','/api/fragments',fbody,()=>({id:uid(),...fbody,created:Date.now(),note:'',tags:[]}));
  state.fragments=[...(state.fragments||[]),saved];
  notifyFragments();
  return saved;

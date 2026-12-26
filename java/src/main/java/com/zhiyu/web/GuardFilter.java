@@ -54,6 +54,14 @@ public class GuardFilter extends OncePerRequestFilter {
             response.setStatus(200);
             response.setContentType("application/json; charset=utf-8");
             response.setHeader("Cache-Control", "no-store");
+            // 对抗验收 BE-1（must-fix）：body 必须逐字节保持 {"ok": true}——生产哨兵 canary.yml 对这个
+            // body 做精确字符串比对（`[ "$H" = '{"ok": true}' ]`），加字段会让哨兵在 jar 先上的部署窗口
+            // 里误开"探测失败"issue，且其去重逻辑（已有未关闭告警就不再开）会同时掩盖后续真宕机。
+            // D7 的 offlineApi 能力位因此改走响应头 X-Offline-Api: 1：本机已有 op_ledger 去重能力，
+            // 前端探测不到该头就把离线队列降级为"已排队，服务器升级后补传"，绝不盲重放。
+            // （与 design.md D7"探测响应加字段"的字面口径有意偏离——理由与偏离记录见实施汇报，
+            // 由协调者同步 design/tasks 文案。新增能力位一律用头，别再动这个 body。）
+            response.setHeader("X-Offline-Api", "1");
             response.getOutputStream().write("{\"ok\": true}".getBytes(StandardCharsets.UTF_8));
             return;
         }

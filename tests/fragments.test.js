@@ -1094,5 +1094,6 @@ test('接线：study 缓存件与消费点前置各就各位', () => {
   assert.match(app, /case 'study':return withStudyLoad\(el,\(\)=>launchStudy\(c,d\.mode,p\)\);/);
   assert.match(app, /case 'edit-point':return p&&withStudyLoad\(/, '校对入口先装载');
   assert.match(sea, /async function studyPath\(\)[\s\S]{0,200}await launchStudy\(c,'mix',null,pts\)/);
-  assert.match(imports, /apiSend\('PATCH','\/api\/points\/'\+p\.id[\s\S]{0,80}dropPointStudy\(c\.id,p\.id\)/, 'PATCH 成功后弃缓存');
+  // offline-mode 组 3：校对写通道从 apiSend 换成 apiWrite（在线直发、离线入队），弃缓存纪律不变——按新通道修正断言。
+  assert.match(imports, /apiWrite\('PATCH','\/api\/points\/'\+p\.id[\s\S]{0,120}dropPointStudy\(c\.id,p\.id\)/, 'PATCH 成功后弃缓存');
 });

@@ -67,7 +67,8 @@ async function launchStudy(c,mode,p,subset){
   if(item)items.push(item);
   if(!path&&mode!=='today'&&items.length===10)break;
  }
- if(failed)notify(`${failed} 个考点的题目装载失败，本组已用现有内容兜底。`,6000);
+ // 离线快照下失败=未缓存（不是网络坏了）：话术必须精确到"联网打开一次即可离线使用"（offline-mode D9）。
+ if(failed)notify(typeof offlineSnapshot!=='undefined'&&offlineSnapshot?`本组有 ${failed} 个考点题目尚未缓存，已用摘要派生题面兜底练习；联网打开一次即可离线使用。`:`${failed} 个考点的题目装载失败，本组已用现有内容兜底。`,6000);
  beginQuiz(c,mode,items,null,continuation); // 空组时它自己中文提示并原地停留
  return items.length>0;
 }
