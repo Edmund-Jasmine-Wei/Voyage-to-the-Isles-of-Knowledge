@@ -2,6 +2,7 @@ package com.zhiyu.web;
 
 import com.zhiyu.Problem;
 import com.zhiyu.ai.AiProxy;
+import com.zhiyu.accounts.Current;
 import com.zhiyu.accounts.UserEnvs;
 import com.zhiyu.gen.Generator;
 import com.zhiyu.gen.Pipeline;
@@ -10,6 +11,7 @@ import com.zhiyu.store.Json;
 import com.zhiyu.store.Store;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -32,12 +34,38 @@ public class WebApiController {
     private static final long BACKUP_LIMIT = 128 * MIB;
     private static final long SOURCE_LIMIT = 64 * MIB;
 
+    private static final java.util.logging.Logger LOG =
+            java.util.logging.Logger.getLogger(WebApiController.class.getName());
+    private static final long DEFAULT_QUOTA_MB = 64;
+
     private final UserEnvs envs;
     private final AiProxy ai;
+    private final long quotaMb;
 
-    public WebApiController(UserEnvs envs, AiProxy ai) {
+    public WebApiController(UserEnvs envs, AiProxy ai,
+                            @Value("${zhiyu.user-quota-mb:64}") String quotaMb) {
         this.envs = envs;
         this.ai = ai;
+        this.quotaMb = parseQuotaMb(quotaMb);
+    }
+
+    /**
+     * 宽松解析配额配置，对齐本项目自定义 env 数字键的既有先例（Mailer.parsePort）：
+     * 占位符默认值只在变量缺省时生效，systemd 里 {@code Environment=ZHIYU_USER_QUOTA_MB=}
+     * 这种手滑会让属性解析成空串——严格绑到 long 会让整个 context 起不来，连默认模式都躺平。
+     * 空/非法一律回退默认 64 并告警；0 或负数 = 不限；不把原值写进日志。
+     */
+    static long parseQuotaMb(String raw) {
+        if (raw == null || raw.isBlank()) {
+            LOG.warning("zhiyu.user-quota-mb 为空，已按默认 64MB 处理。");
+            return DEFAULT_QUOTA_MB;
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException e) {
+            LOG.warning("zhiyu.user-quota-mb 不是合法数字，已按默认 64MB 处理。");
+            return DEFAULT_QUOTA_MB;
+        }
     }
 
     /**
@@ -57,6 +85,36 @@ public class WebApiController {
     private void requireCourse(String courseId) {
         if (!store().courseExists(courseId)) {
             throw new Problem("课程不存在。", 404);
+        }
+    }
+
+    /**
+     * 每用户存储配额（openspec user-storage-quota）：只挂在能把库显著写大的门上——
+     * 新增资料、导入备份、迁移导入三个写入口，外加生成管线启动（管线在后台线程把模型输出
+     * 落进 cache_entries/generation_steps，那里没有 Current 上下文、事后无法记账，只能拦在
+     * 启动时；已开跑的任务放完，量受资料条数约束）。检查必须赶在读请求体之前——超限的意图
+     * 不该先让人把 128MB 传上来。
+     *
+     * <p>{@code Current.uid()==null} 就是本机默认模式（AuthFilter 从不写上下文），直接放行，
+     * 这是“默认模式行为逐字节不变”的落点；quotaMb<=0 视为不限。读、导出、删除、小编辑
+     * 一律不调这个方法，用户永远能瘦身（{@link UserEnvs#usedBytes} 用逻辑口径，删完即回落）。
+     * 文案不提路径、大小等内部信息。
+     *
+     * <p>两条已知且接受的边界（deploy.md 落地时须原样记录）：
+     * ① 软上限——“检查-后-受理”存在 TOCTOU，并发突发的大导入可短时超出配额，幅度至多
+     * “单请求体帽 × 并发线程数”，绝对上限由请求体帽兜着，做跨请求预占不划算；
+     * ② 小写端点不受配额门（threads/fragments/review 等），蓄意者可长期刷过去——其中最大的一扇
+     * debates 曾因 rounds 字段零校验、单请求净落盘近 1MB，已在账户模式加 32KB 字节帽
+     * （{@link #capDebateRounds}）；其余端点单次可写量实测受字段帽限制在约 100KB 内
+     * （成员 200×why500、碎片 note4000+quote8000、复习 answer4096）。
+     */
+    private void checkQuota() {
+        String uid = Current.uid();
+        if (uid == null || quotaMb <= 0) {
+            return;
+        }
+        if (envs.usedBytes(uid) > quotaMb * MIB) {
+            throw new Problem("账户存储空间已满，请先删除不需要的课程或资料后重试。", 403);
         }
     }
 
@@ -137,6 +195,7 @@ public class WebApiController {
     @PostMapping("/api/courses/{id}/sources")
     public void addSource(@PathVariable("id") String id, HttpServletRequest request,
                           HttpServletResponse response) throws IOException {
+        checkQuota();
         requireCourse(id);
         ApiController.write(response, request, store().addSource(id, Req.jsonObject(request, SOURCE_LIMIT)));
     }
@@ -202,8 +261,24 @@ public class WebApiController {
     public void addDebate(@PathVariable("id") String id, HttpServletRequest request,
                           HttpServletResponse response) throws IOException {
         Map<String, Object> body = Req.jsonObject(request, MIB);
+        capDebateRounds(body.get("rounds"));
         ApiController.write(response, request,
                 store().addDebate(id, body.get("rounds"), body.get("outcome"), body.get("boosts")));
+    }
+
+    /**
+     * 答辩回合是任意 Map 原样入库（Store 只数个数不查字段），不设帽时单请求能把 1MB 请求体
+     * 几乎全额净落盘，六十几击就击穿配额，让三入口的大写入检查形同虚设。32KB 的帽按既有
+     * 字段帽口径放足余量（引文 800、主张 200、至多 8 回合；前端每回合只记 kind/ok/hits/total/hint）。
+     * 只在账户模式生效——默认模式逐字节放行；备份导入带的旧 rounds 不在此复查（那条路有配额门兜底）。
+     */
+    private static void capDebateRounds(Object rounds) {
+        if (Current.uid() == null) {
+            return;
+        }
+        if (Json.dumps(rounds).length() > 32 * 1024) {
+            throw new Problem("答辩记录过长，请精简后再试。", 400);
+        }
     }
 
     /** 辩论回合的模型增强候选：默认关由前端控制，这里只做守门与形状校验。 */
@@ -304,6 +379,10 @@ public class WebApiController {
 
     @PostMapping("/api/migrate")
     public void migrate(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // 检查必须在读体之前：这扇门的全部意义就是别让超限者先把 128MB 传上来。
+        // 默认模式 checkQuota 直通，报错次序（解析失败 400 → 已有课程 409）逐字节不变；
+        // 账户模式超限回 403——对既超限又有课程的账户，“存储空间已满”比“无需再迁移”更可行动。
+        checkQuota();
         Object data = Req.jsonValue(request, BACKUP_LIMIT);
         if (store().hasCourses()) {
             throw new Problem("服务端已有课程，无需再迁移。", 409);
@@ -323,12 +402,18 @@ public class WebApiController {
 
     @PostMapping("/api/backup/import")
     public void importBackup(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        // 备份体上限 128MB，是三入口里最大的一扇写门（zhiyu-course v1 / zhiyu-backup v1 / v2
+        // 三种形态都在 Store.importBackup 方法体内部分发），配额检查必须赶在读体之前。
+        checkQuota();
         ApiController.write(response, request, store().importBackup(Req.jsonObject(request, BACKUP_LIMIT)));
     }
 
     @PostMapping("/api/courses/{id}/generate")
     public void generate(@PathVariable("id") String id, HttpServletRequest request,
                          HttpServletResponse response) throws IOException {
+        // 生成管线由后台线程向 cache_entries/generation_steps 写模型任意长文本，那头上没有
+        // Current 上下文、无法记账，只能拦在启动处：超限账户不再获准开启新管线。
+        checkQuota();
         requireCourse(id);
         Map<String, Object> body = Req.jsonObject(request, MIB);
         try {
