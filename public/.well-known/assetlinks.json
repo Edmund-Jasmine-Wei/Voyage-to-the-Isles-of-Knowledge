@@ -1,0 +1,14 @@
+[
+ {
+  "relation": [
+   "delegate_permission/common.handle_all_urls"
+  ],
+  "target": {
+   "namespace": "android_app",
+   "package_name": "online.zhiyuxingzhou.twa",
+   "sha256_cert_fingerprints": [
+    "wFveBcpO2OLbvuznCV38gC5I064oOBEB3ZTcvjWvyfU="
+   ]
+  }
+ }
+]

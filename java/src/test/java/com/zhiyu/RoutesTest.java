@@ -30,6 +30,8 @@ class RoutesTest {
         publicDir = Files.createTempDirectory("zhiyu-public");
         Files.writeString(publicDir.resolve("index.html"), "OK");
         Files.writeString(publicDir.resolve("404.html"), "<!doctype html><title>404</title><p>PAGE404</p>");
+        Files.createDirectories(publicDir.resolve(".well-known"));
+        Files.writeString(publicDir.resolve(".well-known/assetlinks.json"), "[{\"twa\":true}]");
         registry.add("zhiyu.public", () -> publicDir.toString());
     }
 
@@ -128,5 +130,14 @@ class RoutesTest {
         assertTrue(unknown.body().contains("接口不存在。"));
         assertEquals(404, request("DELETE", "/api/status").status());
         assertEquals(501, request("OPTIONS", "/").status());
+    }
+
+    @Test
+    void wellKnownServedButOtherDotPathsStayRejected() throws Exception {
+        Resp links = request("GET", "/.well-known/assetlinks.json");
+        assertEquals(200, links.status());
+        assertTrue(links.body().contains("twa"), links.body());
+        assertEquals(404, request("GET", "/.secret").status());
+        assertEquals(404, request("GET", "/.well-known/../secret").status(), "点段回跳不得借道放行");
     }
 }

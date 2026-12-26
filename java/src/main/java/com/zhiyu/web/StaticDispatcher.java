@@ -120,12 +120,17 @@ public class StaticDispatcher {
         }
         String rest = decoded.length() > 1 ? decoded.substring(1) : "index.html";
         String[] parts = rest.split("/", -1);
+        boolean first = true;
         for (String part : parts) {
-            if (part.isEmpty() || part.charAt(0) == '.'
+            // 段首点号一律拒绝（挡 ../ 与隐藏文件），唯一例外是平台资产认证目录 .well-known
+            // （Android TWA 的 assetlinks.json 标准位置）；文件仍需真实存在于 public/.well-known/ 下。
+            boolean wellKnown = first && part.equals(".well-known");
+            if (part.isEmpty() || (part.charAt(0) == '.' && !wellKnown)
                     || part.endsWith(" ") || part.endsWith(".")) {
                 notFound(request, response, body, "路径无效。");
                 return;
             }
+            first = false;
         }
         Path file;
         byte[] content;
