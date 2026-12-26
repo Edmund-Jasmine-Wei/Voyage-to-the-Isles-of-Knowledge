@@ -110,6 +110,23 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 
 前置（阿里云控制台）：开通邮件推送 → 验证发信域名（加 SPF/DKIM TXT 记录）→ 建 SMTP 发信地址。实测 smtpdm.aliyun.com:465 从海外服务器可直连。
 
+## 发布 GitHub Release 的标准流程（v0.9.0/v0.9.1 实操固化）
+
+1. **锚定干净树**：`git worktree add -f ~/zhiyu-rel <已验证提交>`——绝不从有并行会话脏改动的工作区打发布包
+2. 构建 jar（`mvn -q -f java/pom.xml package -DskipTests`）→ Python `zipfile` 组装 `zhiyu-vX.Y.Z.zip`（zhiyu.jar + public/ + 两个 .cmd + README，顶层目录名=包名；**勿用 shell tar 打 C:\ 路径**）
+3. APK：`~/zhiyu-twa` 里 sed 抬 versionCode/versionName → gradle assembleRelease（JAVA_HOME=C:\jdk-21）→ 产物即签名 release 包
+4. 建 Release：`curl` GitHub API，token 用 `printf ... | git credential fill` 现取现用（**绝不 cat/打印**，auto 模式分类器也拦）；`target_commitish` 填 **40 位 SHA** 而非分支名，tag 就锚在测过的提交上
+5. 上传资产：uploads.github.com，35MB 包必带 `--retry 3 --retry-all-errors` + 失败循环
+6. 文案指向 **releases/latest**（site/index.html 已改成永不过期写法），别把版本号焊死在下载链接里
+7. 收尾：`git worktree remove`；API 复查 `releases/tags/vX.Y.Z` 的资产名与字节数
+
+## 凭据卫生
+
+- **凡在聊天里贴过的口令一律视为泄露，立即轮换**。12-26 已轮 VPS root 口令（新值存 `Temp\zhiyu-creds\root-vps-密码.txt`，仅阿里云 VNC 控制台用；SSH 走 `~/.ssh/id_ed25519` 密钥，服务端实测 `passwordauthentication no`）
+- 轮换验证三连：改密 → 密钥登录仍 OK → 密码登录被拒（BadAuthenticationType）
+- SMTP 口令轮换需去阿里云 DirectMail 控制台重置发信地址密码，再改服务器 env 并重启 zhiyu 服务
+- 知屿网站账号（owner）口令若怀疑泄露：登录设置页改密或用备用码重置
+
 ## 日常纪律
 
 - **备份双保险**：服务器每日自动快照（见上）+ 你每周在应用内「导出备份」存回自己电脑一份

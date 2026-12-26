@@ -36,9 +36,11 @@ Trusted Web Activity = 安卓把"你的网站"包装成"一个真 App"：有自�
 
 ## 待办清单
 
-- [ ] Android SDK cmdline-tools 安装（挑网络好的日子，约 600MB）
-- [ ] Bubblewrap 生成 TWA 工程（12-26 首试两次被网络掐断下载；工程目录 ~/zhiyu-twa 已备，挑网络稳的日子重跑）
-- [ ] 首签 APK 私发测试（自己手机 + 朋友）
+- [x] Android SDK cmdline-tools 安装（12-26 完成，SDK 在 ~/android-sdk，JDK21 在 C:\jdk-21）
+- [x] TWA 工程（12-26：**放弃 bubblewrap**（npx 拉 JDK 反复被网络掐断），改为手写 ~/zhiyu-twa 工程：gradle 8.7 腾讯镜像 + AGP 8.5.2 + browserhelper 2.5.0，aliyun 镜像 28 秒构建成功；签名库 zhiyu.keystore）
+- [x] 首签 APK 已发布：GitHub Release v0.9.1 附 zhiyu-v0.9.1.apk（versionCode 2），下载二维码 PNG 在 C:\Users\Yuyin\
+- [ ] 首签 APK 私发测试（自己手机 + 朋友扫码装；重点看：装完直达站点、登录态衔接、返回键行为、assetlinks 验签不弹"不安全"提示）
+- [ ] 离线能力（另立 offline-mode 变更，见正反馈/产品路线：壳+快照读+离线练习+写队列重放）
 - [x] docs/privacy.md 隐私政策（已完成：中英双语，已入库）
 - [ ] 应用商店素材包：截图×4（法庭/潮汐/知屿/航线卡）、512 图标（已有）、一句话简介（已有）
 - [ ] 观察项：iOS 端若用户量证明需求，再议 Mac + 开发者账号投入
