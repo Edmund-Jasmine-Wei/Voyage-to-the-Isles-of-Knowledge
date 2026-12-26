@@ -91,3 +91,12 @@ LRU 只逐出 status=done 的镜像（永不清 pending/quarantine outbox）；o
 
 - TWA `navigator.storage.persist()` 免弹窗授予率与国产 ROM 清库策略——真机清单实测后若普遍差，考虑"重要镜像双写 localStorage 摘要头"降级（暂不做）。
 - outbox 是否需要跨标签实时合并提示（Web Locks 已防重放，UI 暂不加"另一窗口正在同步"微文案，测了再说）。
+
+## 实施勘误（组 1-4 落地时修订，2026-12-26）
+
+- **D1 accountKey**：`/api/auth/me` 的 `account` 实为布尔标记，无法区分同设备先后账号——落地改用 `'u:'+email（缺则 name）` / 默认模式 `'local'`；镜像键账号段 `encodeURIComponent` 防分隔符越界（不改存量键构成，避免孤儿化已入队数据）。
+- **D6 台账帽**：响应缓存从"4KB"改为 **512KB·UTF-8 字节**口径——白名单真实最大响应（threads 全量投影≈300KB）必须能完整回放，4KB 会砍断 spec"两次响应一致"场景；超限占位行重放**绝不重算**，回 ok 回执由前端 refresh 兜真值。另：dedupRun 整段持库 ReentrantLock 原子化；入账事务内清 90 天旧行；台账查询 `AND route=?` 防跨端点劫持。
+- **D7 能力位落点**：`/healthz` body 保持逐字节原样（canary 哨兵做精确体比较，加字段=部署即误报），`offlineApi` 移至响应头 **`X-Offline-Api: 1`**（前端读头兼读 body 兼容）。refresh 对齐加门槛：本账号队列未清空只沉淀镜像不覆盖 state；5xx/网络错回拨 pending 退避重试，quarantine 只收 4xx。
+- **D5 补强**：Web Locks 之外增 **CAS 租约**（claim 同事务翻 sending+lease 30s，rewind 只回拨过期行），无 Locks 内核双窗口互斥同样成立。
+- **D8 体积**：预缓存实测定格 **≈3.3MB**（补 coast/voyage/atlas-map 壳图后），非 2.4MB 估算；`/healthz` 加入 SW 直通名单防探活命中影子缓存假在线。
+- **D4 边界**：volatile 态一律不排队（守"刷新不保留"横幅语义）；离线入队仅发生在 offlineSnapshot 态与 normal 态中途断线。
