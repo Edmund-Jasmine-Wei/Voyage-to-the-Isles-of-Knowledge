@@ -16,5 +16,5 @@
 
 ## 组 3 · 集成
 
-- [ ] 3.1 全门禁（mvn/node/validate）+ headless 实测：完整一局含暂缓路径 + 判决书余晖截图目检
-- [ ] 3.2 随下一次合并部署上云；full_tour 回归；归档变更同步 court-debate 主规格
+- [x] 3.1 全门禁（mvn/node/validate）+ headless 实测：完整一局含暂缓路径 + 判决书余晖截图目检
+- [x] 3.2 随下一次合并部署上云；full_tour 回归；归档变更同步 court-debate 主规格
