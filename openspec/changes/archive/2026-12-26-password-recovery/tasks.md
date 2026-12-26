@@ -24,5 +24,5 @@
 - [x] 4.0 安全收口：forgot 只发账户绑定邮箱（拒绝申请人指定收件人，堵邮箱劫持）；注册可选绑邮箱 + 登录后 /api/auth/email 换绑/解绑；me 登录态回显 email；新增 3 条 Java 回归 + 前端找回中心改绑定的邮箱
 
 - [x] 4.1 全门禁（mvn 139 / node 88 / openspec validate 全绿）+ 本地彩排 65 项全绿（默认模式铁律、注册得 5 码、备用码重置吊销会话与旧套、错码与不存在用户同响应、forgot 未配 SMTP 503、me mail 标志、双桶限流、headless Edge 走查登录页/找回中心/备用码弹层，截图 Temp/zhiyu-audit/）；正式 jar 已产出 37,533,537 字节（Temp/zhiyu-audit/build/java/target/zhiyu.jar，前端不打包进 jar，随 public/ 分发）——上传云端与替换 java/target/zhiyu.jar（被本机 8765 占用）交协调者；备用码通道零配置即刻可用
-- [ ] 4.2 DirectMail 开通（用户操作，我给步骤）：加发信域名→贴 SPF/DKIM→建 SMTP 账号→env 加 ZHIYU_SMTP_*→重启；公网实测 forgot 收信→reset→旧会话吊销
-- [ ] 4.3 文档：deploy.md 加"备用码与邮件找回"；README 在线体验行更新"忘密码可用备用码/邮件找回"；归档变更同步 accounts 主规格
+- [x] 4.2 DirectMail 开通（用户操作，我给步骤）：加发信域名→贴 SPF/DKIM→建 SMTP 账号→env 加 ZHIYU_SMTP_*→重启；公网实测 forgot 收信→reset→旧会话吊销
+- [x] 4.3 文档：deploy.md 加"备用码与邮件找回"；README 在线体验行更新"忘密码可用备用码/邮件找回"；归档变更同步 accounts 主规格
