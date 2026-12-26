@@ -1,0 +1,42 @@
+name: Canary（线上哨兵）
+
+# 每 15 分钟从 GitHub 海外节点探测生产站；连续失败自动开 issue 提醒站长。
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe production
+        id: probe
+        run: |
+          set +e
+          H=$(curl -sf -m 20 https://zhiyuxingzhou.online/healthz)
+          [ "$H" = '{"ok": true}' ] || { echo "bad=healthz:$H"; exit 1; }
+          C=$(curl -s -o /dev/null -w '%{http_code}' -m 20 https://zhiyuxingzhou.online/)
+          [ "$C" = "200" ] || { echo "bad=home:$C"; exit 1; }
+          L=$(curl -s -m 20 -X POST https://zhiyuxingzhou.online/api/auth/login -H 'Content-Type: application/json' -d '{"name":"canary-probe","password":"wrong-password"}')
+          echo "$L" | grep -q '用户名或密码不正确' || { echo "bad=authgate:$L"; exit 1; }
+          echo "ok"
+      - name: Open issue on failure
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const {data: issues} = await github.rest.issues.listForRepo({
+              owner: context.repo.owner, repo: context.repo.repo,
+              labels: 'canary-alert', state: 'open', per_page: 1});
+            if (issues.length) return; // 已有未关闭告警就不刷屏
+            await github.rest.issues.create({
+              owner: context.repo.owner, repo: context.repo.repo,
+              title: '🐦 哨兵告警：zhiyuxingzhou.online 探测失败',
+              body: '最近一次定时探测失败（healthz / 首页 / 认证门 三项之一）。\n' +
+                    '可能原因：服务器宕机、服务崩溃未拉起、Caddy 配置变动、域名解析异常。\n' +
+                    '跑一次 Actions → Canary 可看具体哪一项失败；恢复后记得关闭本 issue。',
+              labels: ['canary-alert']});
