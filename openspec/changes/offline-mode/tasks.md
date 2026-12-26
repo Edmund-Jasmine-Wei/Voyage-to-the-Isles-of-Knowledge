@@ -32,6 +32,6 @@
 
 - [ ] 5.1 后端先上（独立部署+公网验 X-Op-Id/409/X-Offline-Api 头），前端后上（public 同版纪律延续）；回滚演练一遍
 - [ ] 5.2 真机清单（飞行模式）：TWA 冷启开壳见快照、离线练 10 题杀进程重开不丢、恢复联网自动补传且服务端只计一次、双窗口不重复重放、华为/小米 ROM 各一台、iOS 主屏添加后断网重开；结果如实记录（不达标项开后续变更，不放水）
-- [ ] 5.3 文档：app-plan.md 改写"数据层无法离线"旧口径 + deploy.md 缓存滚动纪律（sw CACHE 名+PRECACHE 清单增删同步）+ privacy.md 补"离线数据存在你手机浏览器/WebView 里"；归档同步 offline-continuity 主规格
+- [ ] 5.3 文档：app-plan.md 改写"数据层无法离线"旧口径 + deploy.md 缓存滚动纪律（sw CACHE 名+PRECACHE 清单增删同步）+ privacy.md 补"离线数据存在你手机浏览器/WebView 里"；归档同步 offline-continuity 主规格（实况：三个文档已改完入库；剩"归档同步主规格"随部署验收后执行）
 
 **对抗评审记录**：前端 9 条 + 后端 6 条发现全部 FIXED（裁决见各条实况注）；两处有意偏离 design.md（能力位落头、512KB 字节帽）与一处超估算（预缓存 3.3MB）已在对应条目标注，design.md 已同步勘正。

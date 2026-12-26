@@ -27,6 +27,10 @@
 
 HTTPS 全站加密；会话 Cookie HttpOnly + SameSite + Secure；登录限流与找回限流；每用户存储配额防滥用；服务器每日自动备份（备份文件同样仅存你本人的数据）。
 
+## 离线缓存（offline-mode）
+
+为了断网可用，应用会把**你本人的课程摘要、已看过的原文与题目、未同步的操作队列**存放在你自己手机的浏览器/WebView 存储（IndexedDB）里——这些数据只在你设备上，不上传任何第三方；恢复联网后队列仅回传到你自己的账户数据库。清除入口：浏览器站点设置→删除数据，或 App 内退出登录可选择清空。注意：在他人设备上登录并用了离线模式，数据会留在那台设备，离开前请退出登录并清理。
+
 ## 联系方式
 
 Issue 或 Discussions：<https://github.com/Edmund-Jasmine-Wei/Voyage-to-the-Isles-of-Knowledge>
