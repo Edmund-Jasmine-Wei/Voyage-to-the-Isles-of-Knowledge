@@ -116,6 +116,12 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 
 摘要接口不再下发 `questions/flashcards`，题目改由 `GET /api/courses/{id}/points/{pid}/study` 按需回源。**jar 与 public 必须同版一起换、一起回滚**——只换 jar 会让旧前端缺题、只换 public 会让新前端拿旧摘要空转。部署脚本 `Temp\zhiyu_deploy_lazy.py` 已把"上传双件→字节校验→旧件备份（`zhiyu.jar.pre-lazy`/`public.pre-lazy.tgz`）→停服→替换→重启→healthz"焊成一条，回滚就是把备份件反向 mv 回去再 restart。12-26 已同版上线 zhiyuxingzhou.online 并公网回归全绿（摘要 57KB/零题库泄漏/study 200/304/404/ETag 全中）。
 
+## 官网静态托管（12-27 起）
+
+- 布局：`www.zhiyuxingzhou.online` = 官网落地页（Caddy file_server 出 `/opt/zhiyu/site`）；裸域 = App（反代 8080）；github.io 保留为镜像不再主推
+- **改官网必同步两处**：`git push`（Pages 镜像自动重建）+ 把 `site/` 重新打包上传 `/opt/zhiyu/site`（tar → 字节校验 → 解压覆盖，零停机）
+- **Caddy 改动纪律**：先 `cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.pre-<本次事由>`，`caddy validate` 通过才 `systemctl reload caddy`，失败立即回拷重载。现存回滚链：`.before-20261226-052132 / .pre-dl / .pre-site / .pre-site2`
+
 ## 发布 GitHub Release 的标准流程（v0.9.0/v0.9.1 实操固化）
 
 1. **锚定干净树**：`git worktree add -f ~/zhiyu-rel <已验证提交>`——绝不从有并行会话脏改动的工作区打发布包
