@@ -85,3 +85,32 @@ test('focus：仅专注模式的非首页页面收起左栏，保留点击/拖�
   assert.match(css, /body\.fx-shell\.fx-focus-collapsed\.fx-drawer-open #fx-rail/);
   assert.match(css, /body\.fx-shell\.fx-focus-collapsed \.fx-rail-close \{ display: grid; \}/);
 });
+
+test('focus：入口在休闲模式的桌面、移动与隐藏页头页都显眼可见', () => {
+  const focus = read('focus.js');
+  const css = read('focus.css');
+  assert.match(focus, /const label = compact \? '专注' : text\.long;/);
+  assert.match(focus, /class="fx-entry fx-entry-fixed"[^>]*data-fx-toggle/);
+  assert.match(focus, /if \(hiddenHeader\) \{[\s\S]*?fxEntryFixedButton\(\)/);
+  assert.match(focus, /pair\.insertAdjacentHTML\('afterend', fxEntryButton\(false\)\)/);
+  assert.match(focus, /firstBtn\.insertAdjacentHTML\('beforebegin', fxEntryButton\(true\)\)/);
+  assert.match(css, /^\.fx-entry \{/m, '入口样式不应再被 body.fx-mode 锁住');
+  assert.doesNotMatch(css, /body\.fx-mode \.fx-entry \{/);
+  assert.match(css, /\.fx-entry-fixed \{[\s\S]*?position: fixed;[\s\S]*?right: 0;/);
+});
+
+test('focus：旧 HTML 的简化页全部接入，完整法庭仍保留原版入口', () => {
+  const focus = read('focus.js');
+  for (const page of ['learn', 'review', 'sea', 'threads', 'darkroom', 'shelf', 'pack', 'plan', 'wrong', 'tide', 'game', 'lobby']) {
+    assert.ok(focus.includes("'" + page + "'"), '缺少简化页路由 ' + page);
+  }
+  for (const fn of ['fxHubHtml', 'fxSeaHtml', 'fxThreadsHtml', 'fxShelfHtml', 'fxPlanHtml', 'fxWrongHtml', 'fxTideHtml', 'fxGameHtml']) {
+    assert.match(focus, new RegExp('function ' + fn + '\\('), '缺少简化页渲染函数 ' + fn);
+  }
+  assert.match(focus, /function fxIsCustomPage\(page\)/);
+  assert.match(focus, /page === 'lobby' && route && route\[1\] === 'full'/);
+  assert.match(focus, /if \(!app \|\| !fxOn\(\) \|\| !fxIsCustomPage\(page\)\) return;/);
+  assert.match(focus, /href="#lobby\/full"/);
+  assert.match(focus, /function fxMobileContextHtml\(page\)/);
+  assert.match(focus, /class="fx-mobile-nav"/);
+});

@@ -1,16 +1,17 @@
 /* 知屿行舟 · 专注模式
  * 默认界面（休闲模式）、原版 logo 与首页完全沿用现有实现；本文件只在用户主动开启专注模式时接管。
- * 自定义页面：我的资料 / 循证 / 群屿图志；其它普通页面沿用原版内容与交互，但继续使用专注模式导航壳；
- * 原本隐藏全站页头的全屏作品页（星图、潮汐、法庭、暗房、观澜等）保持原版，不叠加专注导航壳。
+ * 自定义页面：我的资料 / 循证 / 知屿 / 知新 / 温故 / 行海 / 线索 / 观澜 / 复习计划 / 错题本 / 记忆潮汐 / 海难法庭；
+ * 原版全屏作品页（如星图、法庭等）在进入专注模式后同样改用之前的简化页面，点击“进入”再进入完整作品；
+ * 其它普通页面沿用原版内容与交互，仍使用专注模式导航壳。
  * 桌面端专注模式只在首页保留完整左栏，其余页面收起左栏，通过左侧把手点击或拖出。
  */
 (() => {
   'use strict';
 
-  const FX_BUILD = 'focus-2026-12-27-05';
+  const FX_BUILD = 'focus-2026-12-27-06';
   document.documentElement.dataset.fxBuild = FX_BUILD;
   const FX_PREF = 'focus';
-  const FX_CUSTOM = new Set(['home', 'methods', 'atlas']);
+  const FX_CUSTOM = new Set(['home', 'methods', 'atlas', 'learn', 'review', 'sea', 'threads', 'darkroom', 'shelf', 'pack', 'plan', 'wrong', 'tide', 'game', 'lobby']);
   const FX_TITLES = {
     home: '我的资料', methods: '循证', atlas: '群屿图志',
     sea: '行海', tide: '记忆潮汐', game: '海难法庭', lobby: '海难法庭',
@@ -99,8 +100,79 @@
     '“强证据”说的是平均效果更稳定，不是每个人、每门课都必须照做。先试一条，再按结果调整。',
     '最值得警惕的，不是方法太简单，而是把“看过了”误当成“想起来了”。',
   ];
+  /* 下面是专注模式的简化页。内容沿用之前导航原型，数据仍放在本文件内，不依赖原版的全屏作品脚本。 */
+  const FX_HUBS = {
+    learn: {
+      kicker: '知新 · 分组页', title: '知新',
+      lead: '新学的东西放进四个抽屉：知屿看考点，行海看关系，线索看跨资料的呼应，观澜看别人整理好的资料。功能名一个不改，只是把大页面下的入口收进二级导航。',
+      items: {
+        course: '把一章，连成一座屿。按章翻看考点，再决定先学哪一个。',
+        sea: '概念不是孤岛。从一张星图里看见它们之间的牵引。',
+        threads: '把两段长得像的话放在一起，找出那一处错位。',
+        shelf: '别人递来的信，收进自己的海图。',
+      },
+    },
+    review: {
+      kicker: '温故 · 分组页', title: '温故',
+      lead: '复习计划、错题本、记忆潮汐，各盯住一件容易忘的事：什么时候看、哪一处总混、哪条记忆快沉下去。功能名一个不改。',
+      items: {
+        plan: '今天只做三件事。做完一件，海面就亮一格。',
+        wrong: '错题不是废纸，是下一次想起的线索。',
+        tide: '有些记忆，会在快忘的时候自己浮上来。',
+      },
+    },
+  };
+  const FX_ITEM_NOTES = {
+    course: '考点学习', sea: '知识串联', threads: '跨资料串联', shelf: '资料共享',
+    plan: '今日安排', wrong: '易混与失误', tide: '遗忘曲线',
+  };
+  const FX_TODAY_TASKS = [
+    { id: 't1', title: '权责发生制：一笔收入该记在哪一年？', meta: '基础会计 · 第二章', initialDone: true },
+    { id: 't2', title: '海图标题栏里的四个关键信息', meta: '航海英语 · 第一章', initialDone: false },
+    { id: 't3', title: '会计基本假设：主体、持续经营、分期、货币计量', meta: '基础会计 · 第一章', initialDone: false },
+  ];
+  const FX_SEA_CONCEPTS = [
+    { id: 'asset', label: '资产', x: 20, y: 24, desc: '企业过去交易或事项形成、由企业拥有或控制、预期会给企业带来经济利益的资源。', links: ['liability', 'equity', 'income'] },
+    { id: 'liability', label: '负债', x: 51, y: 18, desc: '过去交易或事项形成、预期会导致经济利益流出企业的现时义务。', links: ['asset', 'equity', 'expense'] },
+    { id: 'equity', label: '所有者权益', x: 82, y: 28, desc: '资产扣除负债后由所有者享有的剩余权益。', links: ['asset', 'liability', 'profit'] },
+    { id: 'income', label: '收入', x: 21, y: 54, desc: '日常活动中形成、会导致所有者权益增加的、与所有者投入资本无关的经济利益总流入。', links: ['asset', 'profit', 'expense'] },
+    { id: 'expense', label: '费用', x: 51, y: 54, desc: '日常活动中发生、会导致所有者权益减少的、与向所有者分配利润无关的经济利益总流出。', links: ['liability', 'income', 'profit'] },
+    { id: 'profit', label: '利润', x: 82, y: 59, desc: '一定会计期间的经营成果，等于收入减费用后的净额，加上直接计入当期利润的利得和损失。', links: ['income', 'expense', 'equity'] },
+    { id: 'equation', label: '会计恒等式', x: 51, y: 84, desc: '资产 = 负债 + 所有者权益。它是复式记账和编制资产负债表的基石。', links: ['asset', 'liability', 'equity'] },
+  ];
+  const FX_SEA_BY_ID = Object.fromEntries(FX_SEA_CONCEPTS.map(item => [item.id, item]));
+  const FX_SEA_EDGES = (() => {
+    const map = new Map();
+    FX_SEA_CONCEPTS.forEach(concept => concept.links.forEach(other => {
+      const key = [concept.id, other].sort().join('|');
+      if (!map.has(key)) map.set(key, [concept.id, other]);
+    }));
+    return Array.from(map.values()).map(([a, b]) => ({ a, b }));
+  })();
+  const FX_THREADS = [
+    { id: 'w1', course: '基础会计', title: '权责发生制 vs 收付实现制', left: '收到一笔两年的服务费，今年全部确认为收入。', right: '收到一笔两年的服务费，今年只确认属于今年的那部分。', note: '甲是收付实现制，按“钱有没有到账”确认；乙是权责发生制，按“收入是不是今年赚到的”确认。前者进的是合同负债，后面期间再慢慢确认。' },
+    { id: 'w2', course: '航海英语', title: '海图标题栏 vs 潮汐表', left: '海图标题栏里写着比例尺、基准面和出版日期。', right: '海图标题栏里可以查到某港明天的潮高。', note: '标题栏回答的是“这张图是什么、比例尺多少、基准面在哪”；某港某天的潮高要去查潮汐表。两句话长得像，是因为都在海图桌边出现。' },
+  ];
+  const FX_PACKS = [
+    { id: 'acc-1', title: '基础会计 · 第一章 总论', meta: '12 页 · 共学资料', tag: '共学资料', cover: 'assets/book0.svg' },
+    { id: 'mar-1', title: '航海英语 · 海图标题栏与潮汐表', meta: '8 页 · 共学资料', tag: '共学资料', cover: 'assets/book1.svg' },
+    { id: 'acc-2', title: '基础会计 · 第二章 会计等式', meta: '10 页 · 共学资料', tag: '共学资料', cover: 'assets/book3.svg' },
+  ];
+  const FX_WRONGS = [
+    { id: 'w1', course: '基础会计', tag: '权责发生制', question: '收到一笔两年的服务费，今年全部确认为收入。', answer: '这是收付实现制。权责发生制下，今年只能确认属于今年的那部分收入，剩下的先记合同负债，等以后期间再确认。' },
+    { id: 'w2', course: '航海英语', tag: '航海图书资料', question: '海图标题栏里能查到某港明天的潮高。', answer: '潮高要去查潮汐表。海图标题栏说明的是图名、比例尺、基准面、出版日期等，不能回答“明天几点涨潮”。' },
+  ];
+  const FX_TIDES = [
+    { name: '大圆航线', retention: 46, when: '明天晚上', meta: '航海英语 · 第二章' },
+    { name: '权责发生制', retention: 58, when: '明天上午', meta: '基础会计 · 第二章' },
+    { name: '会计基本假设', retention: 72, when: '后天下午', meta: '基础会计 · 第一章' },
+    { name: '海图标题栏', retention: 81, when: '4 天后', meta: '航海英语 · 第一章' },
+  ];
 
-  const fxUi = { atlasCourseId: '', atlasIndex: 0, atlasView: 'map', methodFilter: 'all' };
+  const fxUi = {
+    atlasCourseId: '', atlasIndex: 0, atlasView: 'map', methodFilter: 'all',
+    seaId: 'asset', planDone: Object.fromEntries(FX_TODAY_TASKS.map(task => [task.id, task.initialDone])),
+  };
   let inOriginalRender = false;
   let fxDrag = null;
   let fxSuppressDrawerClick = false;
@@ -113,6 +185,10 @@
   function fxIco(name, size = 18) { return `<span class="fx-ico" aria-hidden="true">${ico(name, size)}</span>`; }
   function fxOn() { return pref(FX_PREF) === '1'; }
   function fxPage() { return (route && route[0]) || 'home'; }
+  /* 专注模式中的海难法庭先显示简化页；#lobby/full 才进入原版全屏法庭。 */
+  function fxIsCustomPage(page) {
+    return FX_CUSTOM.has(page) && !(page === 'lobby' && route && route[1] === 'full');
+  }
   function fxTodayLabel() {
     const d = new Date();
     return `${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]}`;
@@ -177,6 +253,12 @@
   function fxGroupDef(key) {
     if (!key) return null;
     return FX_NAV_GROUPS.find(group => group.key === key) || null;
+  }
+  function fxHubHref(key) { return key === 'learn' || key === 'review' ? '#' + key : ''; }
+  function fxBackHref(page) {
+    const group = fxGroupFor(page);
+    if (group === 'learn' || group === 'review') return page === group ? '#home' : '#' + group;
+    return '#home';
   }
 
   /* ---------- 岛与海图绘制 ---------- */
@@ -268,7 +350,11 @@
   }
   function fxEntryButton(compact) {
     const text = fxModeText();
-    return `<button type="button" class="fx-entry${compact ? ' fx-entry-compact' : ''}" data-fx-toggle aria-label="${fxH(text.aria)}" title="${fxH(text.aria)}">${fxIco('target', 18)}${compact ? '' : `<span>${fxH(text.long)}</span>`}</button>`;
+    const label = compact ? '专注' : text.long;
+    return `<button type="button" class="fx-entry${compact ? ' fx-entry-compact' : ''}" data-fx-toggle aria-label="${fxH(text.aria)}" title="${fxH(text.aria)}">${fxIco('target', 18)}<span>${fxH(label)}</span></button>`;
+  }
+  function fxEntryFixedButton() {
+    return `<button type="button" class="fx-entry fx-entry-fixed" data-fx-toggle aria-label="进入专注模式" title="进入专注模式">${fxIco('target', 17)}<span>专注模式</span></button>`;
   }
   function fxModeButton() {
     const text = fxModeText();
@@ -294,14 +380,30 @@
   }
   function fxMobileNav(page, courseId) {
     const hrefAtlas = '#atlas' + (courseId ? '/' + courseId : '');
-    const item = (key, label, icon, href, active) => `<a class="fx-mob-item${active ? ' is-current' : ''}" href="${fxH(href)}"${active ? ' aria-current="page"' : ''}>${fxIco(icon, 20)}<span>${fxH(label)}</span></a>`;
+    const group = fxGroupFor(page);
+    const activeHome = page === 'home' || page === 'methods' || page === 'inbox';
+    const activeAtlas = group === 'learn';
+    const activePlan = group === 'review';
+    const activeMore = !activeHome && !activeAtlas && !activePlan;
+    const item = (label, icon, href, active) => `<a class="fx-mob-item${active ? ' is-current' : ''}" href="${fxH(href)}"${active ? ' aria-current="page"' : ''}>${fxIco(icon, 20)}<span>${fxH(label)}</span></a>`;
     return `<nav class="fx-mobile-nav" aria-label="专注模式移动导航">
-      ${item('home', '我的资料', 'home', '#home', page === 'home')}
-      ${item('atlas', '知屿', 'island', hrefAtlas, page === 'atlas')}
-      ${item('plan', '复习计划', 'plan', '#plan', page === 'plan')}
-      ${item('wrong', '错题本', 'wrong', '#wrong', page === 'wrong')}
-      <button type="button" class="fx-mob-item" data-do="menu" aria-label="打开更多功能">${fxIco('menu', 20)}<span>更多</span></button>
+      ${item('我的资料', 'home', '#home', activeHome)}
+      ${item('知屿', 'island', hrefAtlas, activeAtlas)}
+      <button type="button" class="fx-mob-item fx-mob-up" data-do="import" aria-label="上传资料">${fxIco('upload', 22)}<span>上传</span></button>
+      ${item('复习计划', 'plan', '#plan', activePlan)}
+      <button type="button" class="fx-mob-item${activeMore ? ' is-current' : ''}" data-do="menu" aria-label="打开更多功能">${fxIco('menu', 20)}<span>更多</span></button>
     </nav>`;
+  }
+  function fxMobileContextHtml(page) {
+    if (page === 'home') return '';
+    const key = fxGroupFor(page);
+    const def = fxGroupDef(key);
+    if (!def || def.items.length < 2) return '';
+    const view = fxNavView(page);
+    const root = fxHubHref(key)
+      ? `<a class="fx-mob-ctx-root" href="${fxH(fxHubHref(key))}">${fxH(def.title)}</a>`
+      : `<span class="fx-mob-ctx-root">${fxH(def.title)}</span>`;
+    return `<nav class="fx-mob-context" aria-label="${fxH(def.title)}二级导航">${root}<span class="fx-mob-ctx-rule" aria-hidden="true"></span><div class="fx-mob-ctx-tabs">${def.items.map(item => `<a class="fx-mob-ctx-tab${view === item ? ' is-current' : ''}" href="${fxH(fxHrefFor(item))}"${view === item ? ' aria-current="page"' : ''}>${fxH(fxNavLabel(item))}</a>`).join('')}</div></nav>`;
   }
   function fxFooter(page, courseId) {
     const hrefAtlas = '#atlas' + (courseId ? '/' + courseId : '');
@@ -314,7 +416,9 @@
   /* ---------- 侧栏与顶栏 ---------- */
   function fxRailGroup(label, title, items) {
     if (!items.length) return '';
-    return `<div class="fx-rail-group">${label ? `<span class="fx-rail-title">${fxH(label)}</span>` : ''}<nav aria-label="${fxH(title)}">${items.join('')}</nav></div>`;
+    const hub = fxHubHref(label === '知新' ? 'learn' : label === '温故' ? 'review' : '');
+    const head = label ? (hub ? `<a class="fx-rail-title" href="${fxH(hub)}">${fxH(label)}</a>` : `<span class="fx-rail-title">${fxH(label)}</span>`) : '';
+    return `<div class="fx-rail-group">${head}<nav aria-label="${fxH(title)}">${items.join('')}</nav></div>`;
   }
   function fxRailItem(href, label, icon, active, badge = 0) {
     return `<a class="fx-rail-link${active ? ' is-current' : ''}" href="${fxH(href)}"${active ? ' aria-current="page"' : ''}>${fxIco(icon, 18)}<span>${fxH(label)}</span>${badge > 0 ? `<em class="fx-rail-badge">${badge}</em>` : ''}</a>`;
@@ -355,8 +459,9 @@
     const def = fxGroupDef(fxGroupFor(page));
     if (def) {
       const links = def.items.map(key => `<a class="fx-sec-link${view === key ? ' is-current' : ''}" href="${fxH(fxHrefFor(key))}"${view === key ? ' aria-current="page"' : ''}>${fxH(fxNavLabel(key))}</a>`).join('');
+      const groupHub = fxHubHref(def.key);
       return `<div class="fx-crumb fx-crumb-sec">
-        ${def.label ? `<span class="fx-sec-group">${fxH(def.label)}</span>` : ''}
+        ${def.label ? (groupHub ? `<a class="fx-sec-group" href="${fxH(groupHub)}">${fxH(def.label)}</a>` : `<span class="fx-sec-group">${fxH(def.label)}</span>`) : ''}
         <nav class="fx-sec-nav" aria-label="${fxH(def.title)}">${links}</nav>
       </div>`;
     }
@@ -365,8 +470,10 @@
     </div>`;
   }
   function fxTopbarHtml(page, collapsed = false) {
-    return `<div class="fx-topbar">
-      <a class="fx-topbar-brand" href="#home" aria-label="知屿行舟 · 我的资料">${fxLogoMini()}<strong>知屿行舟</strong></a>
+    const subpage = page !== 'home';
+    return `<div class="fx-topbar${subpage ? ' is-subpage' : ''}">
+      ${subpage ? `<a class="fx-top-back" href="${fxH(fxBackHref(page))}" aria-label="返回上一级">${fxIco('left', 18)}</a>` : ''}
+      <a class="fx-topbar-brand" href="#home" aria-label="知屿行舟 · 我的资料">${fxLogoMini()}<strong>知屿行舟</strong>${subpage ? `<span class="fx-top-page">${fxH(fxPageLabel(page))}</span>` : ''}</a>
       ${fxCrumbHtml(page, collapsed)}
       <span class="fx-date">${fxH(fxTodayLabel())}</span>
       ${fxModeButton()}
@@ -380,7 +487,7 @@
       <button type="button" class="fx-edge" data-fx-drawer-open aria-label="打开导航" title="打开导航" aria-controls="fx-rail" aria-expanded="false">${fxIco('menu', 17)}<span aria-hidden="true">导航</span></button>`;
   }
   function fxHeaderHtml(page, collapsed = false) {
-    return fxRailHtml(page) + fxTopbarHtml(page, collapsed) + (collapsed ? fxDrawerHtml() : '');
+    return fxRailHtml(page) + fxTopbarHtml(page, collapsed) + fxMobileContextHtml(page) + (collapsed ? fxDrawerHtml() : '');
   }
 
   /* ---------- 我的资料 ---------- */
@@ -677,17 +784,183 @@
     </div>`;
   }
 
+  /* ---------- 专注模式简化页：知新 / 温故 / 线索 / 观澜等 ---------- */
+  function fxSimpleBack(page) {
+    const group = fxGroupFor(page);
+    const def = fxGroupDef(group);
+    if ((group === 'learn' || group === 'review') && page !== group) return { href: '#' + group, label: def.title };
+    return { href: '#home', label: '我的资料' };
+  }
+  function fxSimpleHead(page, kicker, title, lead) {
+    const back = fxSimpleBack(page);
+    return `<header class="fx-page-head">
+      <a class="fx-back" href="${fxH(back.href)}">← ${fxH(back.label)}</a>
+      <p class="fx-eyebrow">${fxH(kicker)}</p>
+      <h1>${title}</h1>
+      <p class="fx-lede">${fxH(lead)}</p>
+    </header>`;
+  }
+  function fxSimplePage(page, inner) {
+    const cur = fxCurrentCourse();
+    const cid = cur ? cur.id : '';
+    return `<div class="fx-page fx-simple fx-simple-${page}">
+      <div class="fx-page-inner">${inner}</div>
+      ${fxFooter(page, cid)}
+      ${fxMobileNav(page, cid)}
+    </div>`;
+  }
+  function fxHubHtml(key) {
+    const def = fxGroupDef(key);
+    const hub = FX_HUBS[key];
+    if (!def || !hub) return '';
+    const cards = def.items.map(item => `<a class="fx-hub-card" href="${fxH(fxHrefFor(item))}">
+      <span class="fx-hub-icon">${fxIco((typeof navIcons === 'object' && navIcons[item]) || 'file', 23)}</span>
+      <span class="fx-hub-copy">
+        <strong>${fxH(fxNavLabel(item))}</strong>
+        <p>${fxH(hub.items[item] || '')}</p>
+        <small>${fxH(FX_ITEM_NOTES[item] || '')}</small>
+      </span>
+      <span class="fx-hub-arrow" aria-hidden="true">${fxIco('right', 18)}</span>
+    </a>`).join('');
+    return fxSimplePage(key, `${fxSimpleHead(key, hub.kicker, fxH(hub.title), hub.lead)}<div class="fx-hub-grid">${cards}</div>`);
+  }
+  function fxSeaHtml() {
+    const selected = FX_SEA_BY_ID[fxUi.seaId] || FX_SEA_CONCEPTS[0];
+    fxUi.seaId = selected.id;
+    const lines = FX_SEA_EDGES.map(({ a, b }) => {
+      const from = FX_SEA_BY_ID[a];
+      const to = FX_SEA_BY_ID[b];
+      return `<line class="${selected.id === a || selected.id === b ? 'is-on' : ''}" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" />`;
+    }).join('');
+    const nodes = FX_SEA_CONCEPTS.map(concept => `<button type="button" class="fx-star-node${concept.id === selected.id ? ' is-current' : ''}" data-fx-sea="${fxH(concept.id)}" aria-pressed="${concept.id === selected.id}" style="--x:${concept.x}%;--y:${concept.y}%">
+      <span class="fx-star-dot" aria-hidden="true"></span><span class="fx-star-label">${fxH(concept.label)}</span>
+    </button>`).join('');
+    const chips = selected.links.map(id => FX_SEA_BY_ID[id]).filter(Boolean).map(other => `<button type="button" class="fx-sea-chip" data-fx-sea="${fxH(other.id)}">${fxH(other.label)} ${fxIco('right', 13)}</button>`).join('');
+    const body = `${fxSimpleHead('sea', '知新 · 知识串联', '概念不是孤岛，<br>它们彼此牵航。', '点一个概念，看看它和哪些考点牵着线。真正要记的，不是七颗孤立的星，而是它们之间的路。')}
+      <div class="fx-star-layout">
+        <section class="fx-simple-card fx-star-panel" aria-label="行海星图：七个会计概念及它们之间的联系">
+          <div class="fx-star-field" aria-hidden="true"></div>
+          <svg class="fx-star-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
+          ${nodes}
+          <span class="fx-star-caption">点选一颗星，查看它和其它考点的关系。</span>
+        </section>
+        <section class="fx-simple-card fx-star-detail" aria-live="polite">
+          <p class="fx-detail-kicker">行海 · 知识串联</p>
+          <h2>${fxH(selected.label)}</h2>
+          <p>${fxH(selected.desc)}</p>
+          ${chips ? `<div class="fx-sea-chips">${chips}</div>` : ''}
+        </section>
+      </div>`;
+    return fxSimplePage('sea', body);
+  }
+  function fxThreadsHtml(page) {
+    const cards = FX_THREADS.map((thread, i) => `<article class="fx-simple-card fx-thread-card">
+      <p class="fx-detail-kicker">第 ${i + 1} 对 · ${fxH(thread.course)}</p>
+      <h2>${fxH(thread.title)}</h2>
+      <div class="fx-thread-pair">
+        <blockquote><span>甲</span>${fxH(thread.left)}</blockquote>
+        <span class="fx-thread-link" aria-hidden="true">${fxIco('link', 15)}</span>
+        <blockquote><span>乙</span>${fxH(thread.right)}</blockquote>
+      </div>
+      <p class="fx-thread-note">${fxH(thread.note)}</p>
+    </article>`).join('');
+    const body = `${fxSimpleHead(page, '知新 · 跨资料串联', '两段话，<br>到底差在哪？', '把两段长得像的话放在一起，只追问那一处错位。你学的不只是答案，是下一次能想起的线索。')}
+      <div class="fx-thread-grid">${cards}</div>`;
+    return fxSimplePage(page, body);
+  }
+  function fxShelfHtml(page) {
+    const cards = FX_PACKS.map((pack, i) => `<button type="button" class="fx-simple-card fx-pack-card" data-do="sample" data-i="${i}" aria-label="把《${fxH(pack.title)}》收进我的资料">
+      <span class="fx-pack-cover"><img src="${fxH(pack.cover)}" alt="" width="64" height="80"></span>
+      <span class="fx-pack-copy">
+        <strong>${fxH(pack.title)}</strong>
+        <small>${fxH(pack.meta)}</small>
+        <em>${fxH(pack.tag)}</em>
+      </span>
+      <span class="fx-pack-arrow" aria-hidden="true">${fxIco('right', 18)}</span>
+    </button>`).join('');
+    const body = `${fxSimpleHead(page, '知新 · 资料共享', '把别人递来的信，<br>收进自己的海图。', '这里是「观澜」：先看别人整理好的资料包，再决定要不要收进自己的复习。')}
+      <div class="fx-shelf-grid">${cards}</div>
+      <p class="fx-simple-note">点开一份资料包，会把它作为示例课程收进「我的资料」，不会上传或公开你的内容。</p>`;
+    return fxSimplePage(page, body);
+  }
+  function fxPlanHtml() {
+    const done = FX_TODAY_TASKS.filter(task => fxUi.planDone[task.id]).length;
+    const total = FX_TODAY_TASKS.length;
+    const percent = total ? Math.round(done / total * 100) : 0;
+    const rows = FX_TODAY_TASKS.map(task => {
+      const isDone = !!fxUi.planDone[task.id];
+      return `<button type="button" class="fx-plan-row${isDone ? ' is-done' : ''}" data-fx-task="${fxH(task.id)}" aria-pressed="${isDone}">
+        <span class="fx-plan-check" aria-hidden="true">${isDone ? fxIco('check', 13) : ''}</span>
+        <span class="fx-plan-copy"><strong>${fxH(task.title)}</strong><small>${fxH(task.meta)}</small></span>
+      </button>`;
+    }).join('');
+    const body = `${fxSimpleHead('plan', '温故 · 复习计划', '今天，只做三件事。', '别把整本书都摊开。把今天该想起来的三件事做完，剩下的交给间隔。')}
+      <section class="fx-simple-card fx-plan-board">
+        <div class="fx-plan-summary">
+          <div class="fx-plan-ring" style="--p:${percent}" role="img" aria-label="今日完成 ${percent}%"><span><strong>${percent}%</strong><small>今日完成</small></span></div>
+          <div><h2>今天的三件事</h2><p>${done} / ${total} 件已完成。做完一件，海面就亮一格。</p></div>
+        </div>
+        <div class="fx-plan-list">${rows}</div>
+      </section>`;
+    return fxSimplePage('plan', body);
+  }
+  function fxWrongHtml() {
+    const cards = FX_WRONGS.map((wrong, i) => `<details class="fx-simple-card fx-wrong-sheet">
+      <summary>
+        <span class="fx-wrong-no">${i + 1}</span>
+        <span class="fx-wrong-q"><strong>${fxH(wrong.question)}</strong><small>${fxH(wrong.course)} · ${fxH(wrong.tag)}</small></span>
+        <span class="fx-wrong-chevron" aria-hidden="true">${fxIco('right', 17)}</span>
+      </summary>
+      <div class="fx-wrong-answer"><strong>要点</strong><p>${fxH(wrong.answer)}</p></div>
+    </details>`).join('');
+    const body = `${fxSimpleHead('wrong', '温故 · 错题本', '错题不是废纸，<br>是下一次想起的线索。', '这里只留下最容易混的几对。先分清它们差在哪里，再回去做题。')}
+      <div class="fx-wrong-list">${cards}</div>`;
+    return fxSimplePage('wrong', body);
+  }
+  function fxTideHtml() {
+    const rows = FX_TIDES.map(tide => `<article class="fx-tide-row">
+      <div class="fx-tide-copy"><strong>${fxH(tide.name)}</strong><small>${fxH(tide.meta)}</small></div>
+      <div class="fx-tide-bar" role="img" aria-label="记忆强度 ${tide.retention}%"><i style="width:${tide.retention}%"></i></div>
+      <div class="fx-tide-state"><strong>${tide.retention}%</strong><small>${fxH(tide.when)}浮上来</small></div>
+    </article>`).join('');
+    const body = `${fxSimpleHead('tide', '温故 · 记忆潮汐', '有些记忆，<br>会自己浮上来。', '每一次想起，都会把那条记忆曲线往上抬一点。这里是「记忆潮汐」：按快忘的程度排一排。')}
+      <div class="fx-tide-list">${rows}</div>`;
+    return fxSimplePage('tide', body);
+  }
+  function fxGameHtml(page) {
+    const body = `${fxSimpleHead(page, '游戏 · 海难法庭', '沉船之上，<br>只剩你的嘴替你辩护。', '把最像的两个选项带上法庭，说清楚它们到底差在哪。这里是海难法庭的简化入口，完整庭审仍在原版里。')}
+      <section class="fx-court">
+        <div class="fx-court-copy">
+          <p class="fx-eyebrow">海难法庭 · 第 07 案</p>
+          <h2>不是背错，<br>是还没想清楚。</h2>
+          <p>被告：会计基本假设。控方说，它只是四个背下来的词；辩方说，没有它，账根本无法开始记。</p>
+          <a class="fx-btn fx-btn-primary" href="#lobby/full">进入完整海难法庭 ${fxIco('arrow', 15)}</a>
+          <div class="fx-court-meta"><span>3 个待审案件</span><span>证据来自你的错题</span></div>
+        </div>
+        <div class="fx-court-art" aria-hidden="true"></div>
+      </section>`;
+    return fxSimplePage(page, body);
+  }
+
   /* ---------- 页面分发与焦点刷新 ---------- */
   function fxPageHtml(page) {
     if (page === 'home') return fxHomeHtml();
     if (page === 'methods') return fxMethodsHtml();
     if (page === 'atlas') return fxAtlasHtml();
+    if (page === 'learn' || page === 'review') return fxHubHtml(page);
+    if (page === 'sea') return fxSeaHtml();
+    if (page === 'threads' || page === 'darkroom') return fxThreadsHtml(page);
+    if (page === 'shelf' || page === 'pack') return fxShelfHtml(page);
+    if (page === 'plan') return fxPlanHtml();
+    if (page === 'wrong') return fxWrongHtml();
+    if (page === 'tide') return fxTideHtml();
+    if (page === 'game' || page === 'lobby') return fxGameHtml(page);
     return '';
   }
   function fxRefreshFocus(focusSelector) {
     const page = fxPage();
     const app = document.getElementById('app');
-    if (!app || !fxOn() || !FX_CUSTOM.has(page)) return;
+    if (!app || !fxOn() || !fxIsCustomPage(page)) return;
     app.innerHTML = fxPageHtml(page);
     if (typeof applyOfflineGate === 'function') applyOfflineGate();
     if (focusSelector) {
@@ -696,7 +969,7 @@
     }
   }
   function fxApplyTheme() {
-    const custom = fxOn() && FX_CUSTOM.has(fxPage());
+    const custom = fxOn() && fxIsCustomPage(fxPage());
     const want = custom ? 'light' : (pref('theme') === 'dark' ? 'dark' : 'light');
     if (document.documentElement.dataset.theme !== want) {
       document.documentElement.dataset.theme = want;
@@ -706,7 +979,7 @@
   function fxSyncBody(immersive = false) {
     const page = fxPage();
     const on = fxOn();
-    const custom = on && FX_CUSTOM.has(page);
+    const custom = on && fxIsCustomPage(page);
     const collapsed = on && !immersive && page !== 'home';
     fxCloseDrawer(false);
     document.body.classList.toggle('fx-mode', on);
@@ -822,15 +1095,29 @@
     route = clean.split('/');
   }
   function fxInjectEntry() {
+    if (fxOn()) return;
     const header = document.getElementById('header');
     if (!header || header.querySelector('.fx-topbar')) return;
+    const hiddenHeader = getComputedStyle(header).display === 'none';
+    if (hiddenHeader) {
+      if (!document.querySelector('.fx-entry-fixed')) document.body.insertAdjacentHTML('beforeend', fxEntryFixedButton());
+      return;
+    }
+    const fixed = document.querySelector('.fx-entry-fixed');
+    if (fixed) fixed.remove();
     const rail = header.querySelector('.rail');
     if (rail) {
-      const base = rail.querySelector('.rail-base');
-      if (base && !base.querySelector('[data-fx-toggle]')) base.insertAdjacentHTML('beforeend', fxEntryButton(false));
+      const pair = rail.querySelector('.upload-pair');
+      const existing = rail.querySelector('.fx-entry');
+      if (existing) existing.remove();
+      if (pair) pair.insertAdjacentHTML('afterend', fxEntryButton(false));
+      else {
+        const base = rail.querySelector('.rail-base');
+        if (base) base.insertAdjacentHTML('beforeend', fxEntryButton(false));
+      }
     }
     const mobile = header.querySelector('.mobile-top');
-    if (mobile && !mobile.querySelector('[data-fx-toggle]')) {
+    if (mobile && !mobile.querySelector('.fx-entry')) {
       const firstBtn = mobile.querySelector('button');
       if (firstBtn) firstBtn.insertAdjacentHTML('beforebegin', fxEntryButton(true));
       else mobile.insertAdjacentHTML('beforeend', fxEntryButton(true));
@@ -839,7 +1126,7 @@
   function fxAfterRender() {
     const page = fxPage();
     const on = fxOn();
-    const custom = on && FX_CUSTOM.has(page);
+    const custom = on && fxIsCustomPage(page);
     fxApplyAtlasDeepLink();
     fxApplyTheme();
     if (!on) {
@@ -850,6 +1137,7 @@
     const header = document.getElementById('header');
     const app = document.getElementById('app');
     if (!header || !app) return;
+    document.querySelectorAll('.fx-entry-fixed').forEach(node => node.remove());
     // 有些原版页面（星图、潮汐、海难法庭、暗房、观澜等）自带全屏页头并故意隐藏全局 header。
     // 专注模式尊重这些完整作品：原样保留它们的页头与布局，不叠加专注侧栏/顶栏。
     const immersive = !custom && getComputedStyle(header).display === 'none';
@@ -919,6 +1207,24 @@
     }
     const toggle = target.closest('[data-fx-toggle]');
     if (toggle) { event.preventDefault(); fxToggleMode(); return; }
+    const seaBtn = target.closest('[data-fx-sea]');
+    if (seaBtn) {
+      event.preventDefault();
+      const id = seaBtn.dataset.fxSea || 'asset';
+      fxUi.seaId = FX_SEA_BY_ID[id] ? id : 'asset';
+      fxRefreshFocus(`[data-fx-sea="${CSS.escape(fxUi.seaId)}"]`);
+      return;
+    }
+    const taskBtn = target.closest('[data-fx-task]');
+    if (taskBtn) {
+      event.preventDefault();
+      const id = taskBtn.dataset.fxTask || '';
+      if (id) {
+        fxUi.planDone[id] = !fxUi.planDone[id];
+        fxRefreshFocus(`[data-fx-task="${CSS.escape(id)}"]`);
+      }
+      return;
+    }
     const viewBtn = target.closest('[data-fx-atlas-view]');
     if (viewBtn) {
       event.preventDefault();
@@ -977,7 +1283,7 @@
       if (!inOriginalRender && fxOn()) {
         const header = document.getElementById('header');
         if (header) {
-          const custom = FX_CUSTOM.has(fxPage());
+          const custom = fxIsCustomPage(fxPage());
           const hidden = !custom && getComputedStyle(header).display === 'none';
           if (!hidden) {
             fxApplyTheme();
@@ -1006,7 +1312,7 @@
     if (!fxDrawerAvailable() && document.body.classList.contains('fx-drawer-open')) fxCloseDrawer(false);
   });
   // 自定义页以浅色呈现，避免深色主题把纸面配色打乱；其它页保留用户自己的主题。
-  if (fxOn() && FX_CUSTOM.has(fxPage())) {
+  if (fxOn() && fxIsCustomPage(fxPage())) {
     document.documentElement.dataset.theme = 'light';
     if (typeof syncThemeColor === 'function') syncThemeColor();
   }
