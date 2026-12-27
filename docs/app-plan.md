@@ -6,7 +6,10 @@
 产品已经是 PWA（manifest/Service Worker/独立窗口/移动窄屏全部就位），最短路径：
 
 ```
-Phase 1  Android TWA 安装包（本窗口可做）→ 发给朋友装
+Phase 1  Android 安装包（本窗口可做）→ 发给朋友装
+         └ 实况改道：TWA 壳在国产系统（vivo 实测）启动即闪退——它强依赖 Chrome；
+           0.9.2 起改为【独立内核壳】：自带 Activity + 系统 WebView 直载在线站，
+           零浏览器依赖、断网有中文提示页、文件上传桥接齐全；包名签名不变可覆盖升级
 Phase 2  上架准备（素材+合规，需少量花钱）→ Google Play / 国内商店
 Phase 3  iOS（需要一台 Mac + 苹果开发者账号，暂无条件，PWA 先顶）
 ```
@@ -15,7 +18,7 @@ Phase 3  iOS（需要一台 Mac + 苹果开发者账号，暂无条件，PWA 先
 
 | 路线 | 成本 | 前提 | 现状 |
 |---|---|---|---|
-| Android TWA（网页套壳为真 App） | 免费 | JDK 21 ✓ 已有；Android SDK ✗ 需装（~600MB） | 脚手架可先建 |
+| Android 内核壳（系统 WebView 套壳，~~TWA~~ 因国产系统闪退改道） | 免费 | JDK 21 ✓；Android SDK ✓（~/android-sdk，自建工程 ~/zhiyu-twa） | 0.9.2 已发（211KB，versionCode 5） |
 | Google Play 上架 | $25 一次性 | Google 开发者账号+银行卡 | 未注册 |
 | 国内商店上架 | 0-数百 | **软著证书**（周期 1-2 月，可加急）+备案 | 远期 |
 | iOS 上架 | $99/年 + Mac | 苹果开发者账号、审核 | **暂不可行**（无 Mac；审核周期长） |

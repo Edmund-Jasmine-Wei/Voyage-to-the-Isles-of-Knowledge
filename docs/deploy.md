@@ -120,7 +120,7 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 
 1. **锚定干净树**：`git worktree add -f ~/zhiyu-rel <已验证提交>`——绝不从有并行会话脏改动的工作区打发布包
 2. 构建 jar（`mvn -q -f java/pom.xml package -DskipTests`）→ Python `zipfile` 组装 `zhiyu-vX.Y.Z.zip`（zhiyu.jar + public/ + 两个 .cmd + README，顶层目录名=包名；**勿用 shell tar 打 C:\ 路径**）
-3. APK：`~/zhiyu-twa` 里 sed 抬 versionCode/versionName → gradle assembleRelease（JAVA_HOME=C:\jdk-21）→ 产物即签名 release 包
+3. APK：`~/zhiyu-twa` 里 sed 抬 versionCode/versionName → gradle assembleRelease（JAVA_HOME=C:\jdk-21）→ 产物即签名 release 包。**0.9.2 起为独立内核壳**（MainActivity+系统 WebView，不再依赖 Chrome/TWA；改图标=重跑 `Temp\gen_icons.py` 再打包；测试要点：国产系统冷启不闪退、断网进中文提示页、上传资料能唤起文件选择）
 4. 建 Release：`curl` GitHub API，token 用 `printf ... | git credential fill` 现取现用（**绝不 cat/打印**，auto 模式分类器也拦）；`target_commitish` 填 **40 位 SHA** 而非分支名，tag 就锚在测过的提交上
 5. 上传资产：uploads.github.com，35MB 包必带 `--retry 3 --retry-all-errors` + 失败循环
 6. **下载入口一律走自有域名稳定直链**（12-27 起因 GitHub 对国内移动网按出口 IP 浮动 403，发布物必须自托管）：站点首屏/扫码卡/FAQ、App 内「更多功能」、README 全部指向 `https://zhiyuxingzhou.online/dl/zhiyu-latest.apk` 与 `/dl/zhiyu-latest.zip`——**文件名不含版本号，发版后这些链接与二维码永远不用改**。GitHub Release 降级为海外镜像（页面只留"历史版本/海外镜像"入口）
