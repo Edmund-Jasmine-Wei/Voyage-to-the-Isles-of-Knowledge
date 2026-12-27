@@ -380,7 +380,7 @@ test('白名单外置 JSON 的只减不增机器锁（评审 i18n-5）：ceiling
 
 test('sw：CACHE v9、PRECACHE 收录 lang/en.core.js、不留 v8 旧号', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v10'/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v14'/);
   assert.doesNotMatch(sw, /zhiyu-static-v8/);
   assert.ok(sw.includes("'lang/en.core.js'"), '词表进预缓存（离线切英文不至于两手空空）');
 });

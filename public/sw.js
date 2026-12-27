@@ -3,22 +3,22 @@
    导航请求断网回退缓存的壳 "/"——深链的路由在壳内用 hash 解析。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
    缓存名随发版滚动（v3→v4），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v10';
+const CACHE = 'zhiyu-static-v14';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。
 // 清单从 public/ 实际文件逐一核对（2026-12-26），换文件要同步这里并滚 CACHE 名。
 const PRECACHE = [
   '/',
-  // index.html 首屏样式（17）
+  // index.html 首屏样式（18）
   'style.css', 'shell.css', 'sea.css', 'imports.css', 'quiz.css', 'fragments.css', 'home.css',
   'constellation.css', 'folio.css', 'compass.css', 'prism.css', 'debate.css', 'route.css', 'tide.css',
-  'boost.css', 'mobile.css', 'theme-bridge.css',
-  // index.html 首屏脚本（26）
+  'boost.css', 'mobile.css', 'focus.css', 'theme-bridge.css',
+  // index.html 首屏脚本（27）
   'samples.js', 'engine.js', 'icons.js', 'core.js', 'views.js', 'practice.js', 'compass.js', 'prism.js',
   'debate.js', 'route.js', 'tide.js', 'imports.js', 'tutor.js', 'transfer.js', 'generate.js', 'workspace.js',
   'connections.js', 'sea.js', 'fragments.js', 'constellation.js', 'folio.js', 'boost.js', 'weekly.js',
-  'route-assets.js', 'app.js',
+  'route-assets.js', 'app.js', 'focus.js',
   // 登录门（账户模式动态注入）
   'auth.css', 'auth.js',
   // 英文叠加词表（i18n-foundation D6）：仅 en 态由页面注入执行，但必须预缓存（spec 钉死）——

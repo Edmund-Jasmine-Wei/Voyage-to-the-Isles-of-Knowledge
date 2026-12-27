@@ -1,0 +1,1013 @@
+/* 知屿行舟 · 专注模式
+ * 默认界面（休闲模式）、原版 logo 与首页完全沿用现有实现；本文件只在用户主动开启专注模式时接管。
+ * 自定义页面：我的资料 / 循证 / 群屿图志；其它普通页面沿用原版内容与交互，但继续使用专注模式导航壳；
+ * 原本隐藏全站页头的全屏作品页（星图、潮汐、法庭、暗房、观澜等）保持原版，不叠加专注导航壳。
+ * 桌面端专注模式只在首页保留完整左栏，其余页面收起左栏，通过左侧把手点击或拖出。
+ */
+(() => {
+  'use strict';
+
+  const FX_BUILD = 'focus-2026-12-27-05';
+  document.documentElement.dataset.fxBuild = FX_BUILD;
+  const FX_PREF = 'focus';
+  const FX_CUSTOM = new Set(['home', 'methods', 'atlas']);
+  const FX_TITLES = {
+    home: '我的资料', methods: '循证', atlas: '群屿图志',
+    sea: '行海', tide: '记忆潮汐', game: '海难法庭', lobby: '海难法庭',
+    plan: '复习计划', wrong: '错题本', darkroom: '证据暗房', threads: '线索',
+    shelf: '观澜', pack: '拆信', weekly: '每周航迹', course: '知屿',
+    study: '练习', debate: '练习', learn: '知新', review: '温故', inbox: '我的资料', catalog: '知屿',
+  };
+  // 导航分组、名称与顺序以原版 workspace.js 为准。
+  const FX_VIEW_GROUPS = {
+    home: 'common', methods: 'common', inbox: 'common',
+    course: 'learn', sea: 'learn', threads: 'learn', shelf: 'learn', pack: 'learn',
+    catalog: 'learn', learn: 'learn', debate: 'learn',
+    review: 'review', plan: 'review', wrong: 'review', tide: 'review',
+    game: 'game', lobby: 'game',
+  };
+  const FX_NAV_GROUPS = [
+    { key: 'common', label: '', title: '常用入口', items: ['home', 'methods'] },
+    { key: 'learn', label: '知新', title: '知新', items: ['course', 'sea', 'threads', 'shelf'] },
+    { key: 'review', label: '温故', title: '温故', items: ['plan', 'wrong', 'tide'] },
+    { key: 'game', label: '游戏', title: '游戏', items: ['game'] },
+  ];
+  const FX_ISLAND_POSITIONS = [
+    { x: 27, y: 33 }, { x: 74, y: 32 }, { x: 51, y: 55 },
+    { x: 26, y: 75 }, { x: 75, y: 74 }, { x: 51, y: 19 }, { x: 16, y: 54 },
+  ];
+  const FX_SHORTCUT = /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘ K' : 'Ctrl K';
+
+  const FX_METHODS = [
+    {
+      id: 'retrieval', no: '01', title: '提取练习', strength: 'strong', strengthLabel: '强证据',
+      summary: '合上资料，先回忆，再看答案。回忆本身，就是一次学习。',
+      steps: ['读一小段后合上资料。', '用空白纸写下能想起的关键词、公式或例子。', '再对照原文，只补写漏掉和写错的部分。', '隔一天再来一次，而不是立刻重读。'],
+      why: '每一次主动提取，都会让下一次想起来更容易。只看书，常常只是获得“已经会了”的熟悉感。',
+      caution: '开始时会不顺畅，这是提取在起作用，不是方法失败。',
+      source: 'Dunlosky 等（2013）· Psychological Science in the Public Interest',
+    },
+    {
+      id: 'spacing', no: '02', title: '分散练习', strength: 'strong', strengthLabel: '强证据',
+      summary: '把同一内容拆到几天里，每次忘掉一点，再把它找回来。',
+      steps: ['第一次学完后，当天做一次快速回忆。', '第二天、第四天、第七天各留 10 分钟。', '每次先做题或自测，再决定要不要重看。', '记不起来的地方，下一次间隔缩短，而不是从头再学。'],
+      why: '间隔让记忆经历一次轻微的遗忘和再次提取，比连续重复更能留下长期痕迹。',
+      caution: '间隔不是拖到考试前，而是在还能想起来的时候提前复习。',
+      source: 'Dunlosky 等（2013）· Cepeda 等（2006）',
+    },
+    {
+      id: 'interleaving', no: '03', title: '交错练习', strength: 'moderate', strengthLabel: '中等证据',
+      summary: '把相似但不相同的题型混在一起练，先判断“这是哪一类”，再动笔。',
+      steps: ['一次练习中安排 2–3 种相关题型。', '每道题先写下题型或方法名，再开始算。', '做错后，比较正确题和它差在哪个条件。', '同类题连续做 2–3 道后，再换回混合。'],
+      why: '交错会让题目更难，但也迫使你练习“辨认条件”和“选择方法”，而不是只看字面提示。',
+      caution: '刚学新方法时先集中练熟，再进入交错；否则容易变成无意义的碰撞。',
+      source: 'Rohrer 等（2020）· 交错练习研究综述',
+    },
+    {
+      id: 'explain', no: '04', title: '自我解释', strength: 'moderate', strengthLabel: '中等证据',
+      summary: '每一步不只问“怎么做”，再问一句“为什么这样做”。',
+      steps: ['读一道例题，遮住下一步。', '自己写出下一步，并说明理由。', '对照原解，只找出“理由写错”的地方。', '合上书，把这一步讲给一个假想的人听。'],
+      why: '解释会逼你暴露“照着做”与“真的理解”之间的缝隙，尤其是条件为什么成立。',
+      caution: '如果只是把答案换一种说法抄一遍，没有产生联系，就不能算自我解释。',
+      source: 'Chi 等（1994）· 自我解释研究',
+    },
+    {
+      id: 'elaboration', no: '05', title: '追问为什么', strength: 'moderate', strengthLabel: '中等证据',
+      summary: '把新知识和你已经知道的东西连起来，问它为什么成立。',
+      steps: ['学一个新概念时，问一句“它解决什么问题”。', '找一条它和旧知识的相似处与相反处。', '用自己的例子解释，而不是照抄书上的例子。', '写一句“如果……会怎样”的推论。'],
+      why: '有联系的记忆更容易被线索找到；孤立的名词只能靠反复背诵维持。',
+      caution: '别把“举个例子”变成“再抄一个例子”，例子要能解释原理。',
+      source: 'Dunlosky 等（2013）· 精细询问研究',
+    },
+    {
+      id: 'reread', no: '06', title: '划线与重读', strength: 'weak', strengthLabel: '弱证据',
+      summary: '读第二遍本身没有错，但它更适合用来定位，不适合单独承担记忆。',
+      steps: ['把划线当作“下次自测的索引”，不是终点。', '划完一页后，合上书，用空白纸写出这页的结构。', '只重读那些自测暴露出来、仍想不起的段落。', '把复习时间分一半给提取练习，而不是全部给重读。'],
+      why: '熟悉感很容易被误认为掌握；重读能帮助定位，却很少主动检查“我能不能想起”。',
+      caution: '如果你花的时间比做自测还多，就该换一种方式了。',
+      source: 'Dunlosky 等（2013）· 学习技术评估',
+    },
+  ];
+  const FX_METHOD_FILTERS = [
+    { id: 'all', label: '全部' },
+    { id: 'strong', label: '强证据' },
+    { id: 'moderate', label: '中等证据' },
+    { id: 'weak', label: '弱证据' },
+  ];
+  const FX_JUDGMENTS = [
+    '方法不是护身符。同一方法，用在你已经能判断自己哪里不会的地方，才是它最强的样子。',
+    '“强证据”说的是平均效果更稳定，不是每个人、每门课都必须照做。先试一条，再按结果调整。',
+    '最值得警惕的，不是方法太简单，而是把“看过了”误当成“想起来了”。',
+  ];
+
+  const fxUi = { atlasCourseId: '', atlasIndex: 0, atlasView: 'map', methodFilter: 'all' };
+  let inOriginalRender = false;
+  let fxDrag = null;
+  let fxSuppressDrawerClick = false;
+  const origRender = window.render;
+  const origHeader = window.header;
+
+  function fxH(value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+  function fxIco(name, size = 18) { return `<span class="fx-ico" aria-hidden="true">${ico(name, size)}</span>`; }
+  function fxOn() { return pref(FX_PREF) === '1'; }
+  function fxPage() { return (route && route[0]) || 'home'; }
+  function fxTodayLabel() {
+    const d = new Date();
+    return `${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]}`;
+  }
+  function fxCurrentCourse() {
+    try { return selectedCourse() || null; } catch { return null; }
+  }
+  function fxChapters(course) {
+    const chapters = [], index = new Map();
+    for (const point of (course && course.points) || []) {
+      const title = String((point && point.section) || '').trim() || '其他章节';
+      let chapter = index.get(title);
+      if (!chapter) { chapter = { title, points: [] }; index.set(title, chapter); chapters.push(chapter); }
+      chapter.points.push(point);
+    }
+    return chapters;
+  }
+  function fxStats(chapter) {
+    const points = chapter.points || [];
+    const known = points.filter(p => p.track && p.track.ok).length;
+    return { known, n: points.length, percent: points.length ? Math.round(100 * known / points.length) : 0 };
+  }
+  function fxWrongCount() {
+    try {
+      return state.courses.filter(c => c.sample == null).reduce((sum, c) => sum + stats(c).wrong, 0);
+    } catch { return 0; }
+  }
+  function fxWeekly() {
+    try { return computeWeekly(state, dateKey()); } catch { return null; }
+  }
+  function fxActiveDays(week) {
+    if (!week || !Array.isArray(week.days)) return 0;
+    return week.days.filter(day => day && day.hasActivity).length;
+  }
+  function fxNavView(page) {
+    if (page === 'atlas') return 'course';
+    if (page === 'darkroom') return 'threads';
+    if (page === 'lobby') return 'game';
+    if (page === 'pack') return 'shelf';
+    if (page === 'debate') return 'threads';
+    if (page === 'inbox') return 'home';
+    if (page === 'catalog') return 'course';
+    if (page === 'study') { try { return navView(); } catch { return 'course'; } }
+    return page;
+  }
+  function fxPageLabel(page) {
+    if (FX_TITLES[page]) return FX_TITLES[page];
+    const label = typeof sections === 'object' && sections[page] ? sections[page] : page;
+    try { return typeof t === 'function' ? t(label) : label; } catch { return label; }
+  }
+  function fxNavLabel(key) {
+    const label = typeof sections === 'object' && sections[key] ? sections[key] : key;
+    try { return typeof t === 'function' ? t(label) : label; } catch { return label; }
+  }
+  function fxHrefFor(key) {
+    try { return '#' + navTarget(key); } catch { return '#' + key; }
+  }
+  function fxNavBadge(key) {
+    try { return typeof navCount === 'function' ? navCount(key) : 0; } catch { return 0; }
+  }
+  function fxGroupFor(page) { return FX_VIEW_GROUPS[fxNavView(page)] || ''; }
+  function fxGroupDef(key) {
+    if (!key) return null;
+    return FX_NAV_GROUPS.find(group => group.key === key) || null;
+  }
+
+  /* ---------- 岛与海图绘制 ---------- */
+  const FX_BLOB = 'M31 95C9 81 13 59 31 51 37 29 61 20 83 28 101 15 131 18 143 38 165 41 176 63 160 82 152 100 123 105 104 96 87 110 57 109 42 99 36 101 33 99 31 95Z';
+  function fxIslandArt(index) {
+    const variant = ((index % 5) + 5) % 5;
+    let art = '';
+    if (variant === 0) {
+      art = `<path d="M40 83C53 67 79 66 102 71 122 75 143 81 139 90 119 100 67 101 44 92 38 89 37 85 40 83Z" fill="#4e7265"/>
+        <path d="M78 46H95L100 81H73Z" fill="#f7eedb" stroke="#1b3c45" stroke-width="1.6"/>
+        <path d="M76 56H97M74 67H99" stroke="#b6513a" stroke-width="5"/>
+        <path d="M76 46 86 29 97 46Z" fill="#173c46"/><rect x="80" y="22" width="13" height="8" rx="2" fill="#d9a55b"/>
+        <path d="M86 22V15" stroke="#173c46" stroke-width="1.5"/><path d="M86 15l8 3-8 3Z" fill="#b6513a"/>`;
+    } else if (variant === 1) {
+      art = `<path d="M40 84C53 69 80 67 102 72 122 76 144 82 140 91 119 101 68 101 44 92 38 89 37 86 40 84Z" fill="#4c7062"/>
+        <path d="M50 85 82 42 109 85Z" fill="#2f5a56"/><path d="M74 54 82 42 90 54 82 51Z" fill="#f2e6cf"/>
+        <path d="M98 85 120 55 143 85Z" fill="#3d685e"/><path d="M114 63 120 55 127 64 120 61Z" fill="#ece1cc"/>
+        <path d="M130 85V70M130 74l-8-4M130 78l7-4" stroke="#234b47" stroke-width="2" fill="none"/>`;
+    } else if (variant === 2) {
+      art = `<path d="M38 85C52 70 78 67 101 72 122 76 144 82 140 91 120 101 66 102 42 93 37 90 36 87 38 85Z" fill="#527366"/>
+        <path d="M57 54H90V84H57Z" fill="#f7eedb" stroke="#1b3c45" stroke-width="1.6"/><path d="M52 54 73.5 36 95 54Z" fill="#b8543b"/>
+        <rect x="67" y="64" width="11" height="12" fill="#e5d2ac" stroke="#1b3c45" stroke-width="1.2"/>
+        <path d="M98 60H127V85H98Z" fill="#f4ead4" stroke="#1b3c45" stroke-width="1.5"/><path d="M94 60 112.5 45 131 60Z" fill="#4d7164"/>
+        <path d="M108 69H117V79H108Z" fill="#caa46f"/><path d="M132 86V68" stroke="#234b47" stroke-width="2"/><circle cx="132" cy="64" r="9" fill="#315a50"/>`;
+    } else if (variant === 3) {
+      art = `<path d="M38 85C52 70 78 67 101 72 122 76 144 82 140 91 120 101 66 102 42 93 37 90 36 87 38 85Z" fill="#4d7164"/>
+        <path d="M60 87V58" stroke="#234b47" stroke-width="2.5"/><path d="M60 59 85 64 60 72Z" fill="#b8543b"/>
+        <path d="M92 86 108 59 124 86Z" fill="#2f5a56"/><path d="M108 69 125 86H111Z" fill="#3e685d"/>
+        <path d="M119 86 130 67 141 86Z" fill="#315a50"/><circle cx="76" cy="82" r="10" fill="#365f56"/>`;
+    } else {
+      art = `<path d="M38 83C52 68 78 66 101 71 122 75 144 81 140 90 120 100 66 101 42 92 37 89 36 86 38 83Z" fill="#4a7065"/>
+        <path d="M79 81C92 70 120 71 135 82 124 95 93 95 79 81Z" fill="#3a8796" opacity=".8"/>
+        <path d="M103 83V49M103 50 123 66H103Z" fill="#f8edda" stroke="#f8edda" stroke-width="1.2"/><path d="M103 51V83" stroke="#234b47" stroke-width="1.6"/>
+        <path d="M69 63 98 61 92 76H73Z" fill="#e9d3ad"/><path d="M69 63 98 61" stroke="#234b47" stroke-width="1.3"/>`;
+    }
+    return `<svg class="fx-island-svg" viewBox="0 0 180 110" aria-hidden="true" focusable="false">
+      <path class="fx-island-sand" d="${FX_BLOB}"/>${art}
+    </svg>`;
+  }
+  function fxMapArt(chapters) {
+    const positions = chapters.map((_, i) => FX_ISLAND_POSITIONS[i % FX_ISLAND_POSITIONS.length]);
+    const contours = positions.map((p, i) => {
+      const cx = p.x * 10, cy = p.y * 6.4 + 20;
+      return `<g transform="translate(${cx} ${cy})" fill="none" stroke="rgba(151,201,194,.17)" stroke-width="1.2" vector-effect="non-scaling-stroke">
+        <ellipse rx="${150 + (i % 3) * 14}" ry="${78 + (i % 2) * 8}"/>
+        <ellipse rx="${108 + (i % 2) * 12}" ry="${54 + (i % 3) * 5}" stroke="rgba(151,201,194,.11)"/>
+      </g>`;
+    }).join('');
+    const route = positions.map((p, i) => `${i ? 'L' : 'M'}${p.x * 10} ${p.y * 6.4 + 20}`).join(' ');
+    return `<svg class="fx-map-art" viewBox="0 0 1000 640" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path d="${route}" fill="none" stroke="rgba(226,189,141,.34)" stroke-width="1.5" stroke-dasharray="4 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      ${contours}
+    </svg>`;
+  }
+  function fxCompassSvg() {
+    return `<svg viewBox="0 0 480 480" fill="none" aria-hidden="true" focusable="false">
+      <g stroke="#285f69" stroke-opacity=".34" stroke-width="1">
+        <circle cx="240" cy="240" r="208"/><circle cx="240" cy="240" r="166"/><circle cx="240" cy="240" r="104" stroke-dasharray="3 7"/>
+        <path d="M240 18V462M18 240H462" stroke-opacity=".2"/>
+        <path d="M88 88 392 392M392 88 88 392" stroke-opacity=".18"/>
+      </g>
+      <g fill="#1f5963" fill-opacity=".68">
+        <path d="M240 70 254 226 240 240 226 226Z"/><path d="M240 410 254 254 240 240 226 254Z"/>
+        <path d="M70 240 226 226 240 240 226 254Z" fill-opacity=".38"/><path d="M410 240 254 226 240 240 254 254Z" fill-opacity=".38"/>
+      </g>
+      <g fill="#a55237" fill-opacity=".72"><path d="M240 70 246 234 240 240 234 234Z"/></g>
+      <circle cx="240" cy="240" r="14" fill="#f4efe3" stroke="#1f5963" stroke-opacity=".4"/>
+      <circle cx="240" cy="240" r="4" fill="#a55237"/>
+      <g fill="#285f69" fill-opacity=".7" font-family="Georgia,serif" font-size="15" text-anchor="middle">
+        <text x="240" y="40">N</text><text x="240" y="458">S</text><text x="34" y="246">W</text><text x="446" y="246">E</text>
+      </g>
+    </svg>`;
+  }
+  function fxCompassMark() {
+    return `<svg class="fx-compass-mark" viewBox="0 0 72 72" fill="none" aria-hidden="true" focusable="false">
+      <circle cx="36" cy="36" r="26" stroke="currentColor" stroke-opacity=".5"/>
+      <circle cx="36" cy="36" r="19" stroke="currentColor" stroke-opacity=".25" stroke-dasharray="2 4"/>
+      <path d="M36 12 40 33 36 36 32 33Z" fill="currentColor"/><path d="M36 60 40 39 36 36 32 39Z" fill="currentColor" fill-opacity=".35"/>
+      <path d="M12 36 33 32 36 36 33 40Z" fill="currentColor" fill-opacity=".35"/><path d="M60 36 39 32 36 36 39 40Z" fill="currentColor" fill-opacity=".35"/>
+      <circle cx="36" cy="36" r="2.6" fill="#f3eee2"/>
+    </svg>`;
+  }
+
+  /* ---------- 通用组件 ---------- */
+  function fxModeText() {
+    return fxOn()
+      ? { long: '休闲模式', short: '休闲', aria: '切换到休闲模式' }
+      : { long: '专注模式', short: '专注', aria: '进入专注模式' };
+  }
+  function fxEntryButton(compact) {
+    const text = fxModeText();
+    return `<button type="button" class="fx-entry${compact ? ' fx-entry-compact' : ''}" data-fx-toggle aria-label="${fxH(text.aria)}" title="${fxH(text.aria)}">${fxIco('target', 18)}${compact ? '' : `<span>${fxH(text.long)}</span>`}</button>`;
+  }
+  function fxModeButton() {
+    const text = fxModeText();
+    return `<button type="button" class="fx-mode-btn" data-fx-toggle aria-label="${fxH(text.aria)}" title="${fxH(text.aria)}">${fxIco('target', 17)}<span class="fx-mode-full">${fxH(text.long)}</span><span class="fx-mode-short">${fxH(text.short)}</span></button>`;
+  }
+  function fxLogoMini() {
+    return `<span class="fx-logo-mini"><img src="assets/logo-mark.png" alt="" width="36" height="36"></span>`;
+  }
+  function fxLogoPlate() {
+    return `<span class="fx-logo-plate"><img src="assets/logo-mark.png" alt="" width="42" height="42"></span>`;
+  }
+  function fxBrand() {
+    return `<a class="fx-rail-brand" href="#home" aria-label="知屿行舟 · 我的资料">${fxLogoPlate()}<span><strong>知屿行舟</strong><small>ZHIYU · XINGZHOU</small></span></a>`;
+  }
+  function fxBtn(label, attrs, kind = '') {
+    return `<button type="button" class="fx-btn ${kind}" ${attrs}>${label}</button>`;
+  }
+  function fxLink(label, href, cls = 'fx-link') {
+    return `<a class="${cls}" href="${fxH(href)}">${label}</a>`;
+  }
+  function fxTrack(percent, light = false) {
+    return `<span class="fx-track${light ? ' is-light' : ''}" aria-hidden="true"><i style="--p:${Math.max(0, Math.min(100, percent))}%"></i></span>`;
+  }
+  function fxMobileNav(page, courseId) {
+    const hrefAtlas = '#atlas' + (courseId ? '/' + courseId : '');
+    const item = (key, label, icon, href, active) => `<a class="fx-mob-item${active ? ' is-current' : ''}" href="${fxH(href)}"${active ? ' aria-current="page"' : ''}>${fxIco(icon, 20)}<span>${fxH(label)}</span></a>`;
+    return `<nav class="fx-mobile-nav" aria-label="专注模式移动导航">
+      ${item('home', '我的资料', 'home', '#home', page === 'home')}
+      ${item('atlas', '知屿', 'island', hrefAtlas, page === 'atlas')}
+      ${item('plan', '复习计划', 'plan', '#plan', page === 'plan')}
+      ${item('wrong', '错题本', 'wrong', '#wrong', page === 'wrong')}
+      <button type="button" class="fx-mob-item" data-do="menu" aria-label="打开更多功能">${fxIco('menu', 20)}<span>更多</span></button>
+    </nav>`;
+  }
+  function fxFooter(page, courseId) {
+    const hrefAtlas = '#atlas' + (courseId ? '/' + courseId : '');
+    return `<footer class="fx-foot">
+      <span>© ${new Date().getFullYear()} 知屿行舟 · 把今天，想明白一点。</span>
+      <nav aria-label="页脚导航"><a href="#home">${fxNavLabel('home')}</a><a href="#methods">${fxNavLabel('methods')}</a><a href="${fxH(hrefAtlas)}">${fxNavLabel('course')}</a><a href="#weekly">${fxNavLabel('weekly')}</a></nav>
+    </footer>`;
+  }
+
+  /* ---------- 侧栏与顶栏 ---------- */
+  function fxRailGroup(label, title, items) {
+    if (!items.length) return '';
+    return `<div class="fx-rail-group">${label ? `<span class="fx-rail-title">${fxH(label)}</span>` : ''}<nav aria-label="${fxH(title)}">${items.join('')}</nav></div>`;
+  }
+  function fxRailItem(href, label, icon, active, badge = 0) {
+    return `<a class="fx-rail-link${active ? ' is-current' : ''}" href="${fxH(href)}"${active ? ' aria-current="page"' : ''}>${fxIco(icon, 18)}<span>${fxH(label)}</span>${badge > 0 ? `<em class="fx-rail-badge">${badge}</em>` : ''}</a>`;
+  }
+  function fxRailItemFor(key, view) {
+    const icon = (typeof navIcons === 'object' && navIcons[key]) || 'file';
+    return fxRailItem(fxHrefFor(key), fxNavLabel(key), icon, view === key, fxNavBadge(key));
+  }
+  function fxRailHtml(page) {
+    const cur = fxCurrentCourse();
+    const cid = cur ? cur.id : '';
+    const week = fxWeekly();
+    const active = fxActiveDays(week);
+    const view = fxNavView(page);
+    return `<div class="fx-rail" id="fx-rail">
+      <button type="button" class="fx-rail-close" data-fx-drawer-close aria-label="收起导航" title="收起导航">${fxIco('close', 16)}</button>
+      ${fxBrand()}
+      <div class="fx-rail-tools">
+        <button type="button" class="fx-rail-tool is-primary" data-do="import">${fxIco('upload', 16)}<span>上传资料</span></button>
+        <button type="button" class="fx-rail-tool" data-do="ai"${cid ? ` data-c="${fxH(cid)}"` : ''}>${fxIco('ai', 16)}<span>学习助手</span></button>
+      </div>
+      <p class="fx-rail-intro"><b>把今天，想明白一点。</b><span>资料、错题、记忆和节奏，放回同一片海域。</span></p>
+      ${fxRailGroup('', '常用入口', ['home', 'methods'].map(k => fxRailItemFor(k, view)))}
+      ${fxRailGroup('知新', '知新', ['course', 'sea', 'threads', 'shelf'].map(k => fxRailItemFor(k, view)))}
+      ${fxRailGroup('温故', '温故', ['plan', 'wrong', 'tide'].map(k => fxRailItemFor(k, view)))}
+      ${fxRailGroup('游戏', '游戏', ['game'].map(k => fxRailItemFor(k, view)))}
+      <div class="fx-rail-end">
+        <div class="fx-rail-status">${fxCompassMark()}<span>本周留下 <b>${active}</b> 天航迹<br><small>${active ? '按真实作答记录统计 · 示例课不计' : '从今天开始，留下第一条航迹'}</small></span></div>
+        <a class="fx-rail-quote" href="#methods"><b>“先想起，再看书。”</b><span>${fxNavLabel('methods')} · ${FX_METHODS.length} 条 · 从可靠的那条开始</span><em>打开方法手册 →</em></a>
+      </div>
+    </div>`;
+  }
+  function fxCrumbHtml(page, collapsed) {
+    if (!collapsed) {
+      return `<div class="fx-crumb"><b>${fxH(fxPageLabel(page))}</b></div>`;
+    }
+    const view = fxNavView(page);
+    const def = fxGroupDef(fxGroupFor(page));
+    if (def) {
+      const links = def.items.map(key => `<a class="fx-sec-link${view === key ? ' is-current' : ''}" href="${fxH(fxHrefFor(key))}"${view === key ? ' aria-current="page"' : ''}>${fxH(fxNavLabel(key))}</a>`).join('');
+      return `<div class="fx-crumb fx-crumb-sec">
+        ${def.label ? `<span class="fx-sec-group">${fxH(def.label)}</span>` : ''}
+        <nav class="fx-sec-nav" aria-label="${fxH(def.title)}">${links}</nav>
+      </div>`;
+    }
+    return `<div class="fx-crumb fx-crumb-sec">
+      <a class="fx-crumb-link" href="#home">${fxH(fxNavLabel('home'))}</a><i aria-hidden="true"></i><b>${fxH(fxPageLabel(page))}</b>
+    </div>`;
+  }
+  function fxTopbarHtml(page, collapsed = false) {
+    return `<div class="fx-topbar">
+      <a class="fx-topbar-brand" href="#home" aria-label="知屿行舟 · 我的资料">${fxLogoMini()}<strong>知屿行舟</strong></a>
+      ${fxCrumbHtml(page, collapsed)}
+      <span class="fx-date">${fxH(fxTodayLabel())}</span>
+      ${fxModeButton()}
+      <button type="button" class="fx-search" data-do="search-all" aria-label="搜索课程、资料、碎片或线索" title="搜索课程、资料、碎片或线索"><span class="fx-ico" aria-hidden="true">${ico('search', 17)}</span><span class="fx-search-text">搜索课程、资料、碎片或线索</span><kbd>${fxH(FX_SHORTCUT)}</kbd></button>
+      <button type="button" class="fx-top-upload" data-do="import" aria-label="上传资料" title="上传资料">${ico('upload', 17)}</button>
+      <button type="button" class="fx-avatar" data-do="settings" aria-label="设置与备份" title="设置与备份"><span aria-hidden="true">舟</span></button>
+    </div>`;
+  }
+  function fxDrawerHtml() {
+    return `<div class="fx-scrim" data-fx-drawer-close aria-hidden="true"></div>
+      <button type="button" class="fx-edge" data-fx-drawer-open aria-label="打开导航" title="打开导航" aria-controls="fx-rail" aria-expanded="false">${fxIco('menu', 17)}<span aria-hidden="true">导航</span></button>`;
+  }
+  function fxHeaderHtml(page, collapsed = false) {
+    return fxRailHtml(page) + fxTopbarHtml(page, collapsed) + (collapsed ? fxDrawerHtml() : '');
+  }
+
+  /* ---------- 我的资料 ---------- */
+  function fxHomeHtml() {
+    const cur = fxCurrentCourse();
+    const week = fxWeekly();
+    const active = fxActiveDays(week);
+    if (!cur) {
+      const empty = `<div class="fx-empty fx-empty-home">${fxIco('book', 34)}<h1>还没有课程</h1><p>从一份资料开始：上传课件或粘贴笔记，系统会自动建课，并把今天该做的事情排进航程。</p><div class="fx-empty-actions">${fxBtn('上传资料开始', 'data-do="import"', 'fx-btn-primary')}${fxBtn('新建课程', 'data-do="new"')}</div></div>`;
+      return `<div class="fx-page fx-home"><div class="fx-page-inner">${empty}</div>${fxFooter('home', '')}</div>`;
+    }
+    const plan = todayPlan(cur);
+    const st = stats(cur);
+    const wrongPts = cur.points.filter(missed);
+    const allWrong = fxWrongCount();
+    const remaining = plan.points.length;
+    const planned = plan.n;
+    const done = plan.done;
+    const complete = planned > 0 && remaining === 0;
+    const progress = planned > 0 ? Math.min(100, Math.round(100 * done / planned)) : 0;
+    let desc;
+    if (!cur.points.length) desc = '这门课还没有资料。先添加一份资料，今天的路就会显现。';
+    else if (complete) desc = '今天排定的任务已经完成。可以去错题本看一眼，或让记忆潮汐再回来一次。';
+    else if (planned > 0) desc = `把今天的 ${planned} 件事放在眼前。点开，就只做眼前这一件。`;
+    else desc = '今天没有排定任务，给自己留一点空白，也很好。';
+
+    let primary;
+    if (!cur.points.length) primary = fxBtn(`添加资料 ${fxIco('upload', 16)}`, 'data-do="import"', 'fx-btn-primary');
+    else if (complete) primary = fxBtn(`今天的任务已完成 ${fxIco('check', 16)}`, 'disabled', 'fx-btn-primary');
+    else if (planned > 0) primary = fxBtn(`继续今天的航程 ${fxIco('arrow', 16)}`, `data-do="study" data-c="${fxH(cur.id)}" data-mode="today"`, 'fx-btn-primary');
+    else primary = fxBtn('今天没有排定任务', 'disabled', 'fx-btn-primary');
+
+    const tasks = plan.points.slice(0, 6).map((p, i) => `
+      <li class="fx-task">
+        <button type="button" class="fx-task-main" data-do="study" data-c="${fxH(cur.id)}" data-mode="single" data-p="${fxH(p.id)}" aria-label="开始考点：${fxH(p.title || p.blank || '未命名考点')}">
+          <span class="fx-task-no">${String(i + 1).padStart(2, '0')}</span>
+          <span class="fx-task-copy"><b>${fxH(p.title || p.blank || '未命名考点')}</b><small>${fxH(p.section || '未分章节')}</small></span>
+          <span class="fx-task-go">开始 →</span>
+        </button>
+      </li>`).join('');
+    const moreTasks = plan.points.length > 6 ? `<li class="fx-task-more"><a href="#plan">还有 ${plan.points.length - 6} 个考点，查看完整计划 →</a></li>` : '';
+
+    const courses = orderedCourses();
+    const courseRows = courses.map(c => {
+      const t = stats(c);
+      const tp = todayPlan(c);
+      const sample = c.sample != null;
+      const isCur = c.id === cur.id;
+      return `<article class="fx-course${isCur ? ' is-current' : ''}${sample ? ' is-sample' : ''}">
+        <button type="button" class="fx-course-select" data-do="select-book" data-c="${fxH(c.id)}" aria-pressed="${isCur}" title="${fxH(c.name)}">
+          <span class="fx-course-cover">${bookArt(c)}</span>
+          <span class="fx-course-info">
+            <span class="fx-course-name">${fxH(c.name)}${sample ? '<span class="fx-course-tag">示例</span>' : ''}</span>
+            <span class="fx-course-meta">${sample ? '示例课程 · 可自测，不计入你的战绩' : `${c.sources.length} 份资料 · ${tp.points.length ? tp.points.length + ' 个待复习' : '今日已完成'}`}</span>
+          </span>
+        </button>
+        ${sample
+          ? `<span class="fx-course-tail"><span class="fx-course-chip">示例</span><a class="fx-course-arrow" href="#atlas/${fxH(c.id)}" aria-label="进入 ${fxH(c.name)}">${fxIco('arrow', 16)}</a></span>`
+          : `<span class="fx-course-progress"><span class="fx-course-pct"><b>${t.known}/${t.n}</b><small>已练对</small></span>${fxTrack(t.percent, true)}</span><a class="fx-course-arrow" href="#atlas/${fxH(c.id)}" aria-label="进入 ${fxH(c.name)}">${fxIco('arrow', 16)}</a>`}
+      </article>`;
+    }).join('');
+
+    const weekCard = week ? `<section class="fx-side-card fx-week-card">
+      <div class="fx-side-head"><h3>本周航迹</h3><a href="#weekly">完整航迹 →</a></div>
+      <div class="fx-week-days">${week.days.map(d => `<span class="fx-week-day${d.hasActivity ? ' is-on' : ''}" title="${fxH(d.label)}${d.hasActivity ? ' · 有学习记录' : ' · 还没有记录'}"><i></i><small>${fxH(d.label)}</small></span>`).join('')}</div>
+      <p class="fx-week-copy">本周留下 <b>${active}</b> 天航迹，记下 ${week.fragments.count} 条碎片与 ${week.threads.count} 条线索。</p>
+      <div class="fx-week-foot"><span>${week.cases.total ? `过堂 ${week.cases.total} 次` : '本周还没有过堂'}</span><span>${week.stable && week.stable.count ? `稳住 ${week.stable.count} 个考点` : '稳住的考点会留在这里'}</span></div>
+    </section>` : '';
+
+    const wrongCard = `<section class="fx-side-card fx-wrong-card">
+      <div class="fx-side-head"><h3>错题回顾</h3><a href="#wrong">全部 ${allWrong} 道 →</a></div>
+      ${wrongPts.length ? wrongPts.slice(0, 3).map(p => `<button type="button" class="fx-wrong-item" data-do="study" data-c="${fxH(cur.id)}" data-mode="single" data-p="${fxH(p.id)}" aria-label="重练错题：${fxH(p.title || p.blank || '未命名考点')}"><span><b>${fxH(p.title || p.blank || '未命名考点')}</b><small>${fxH(p.section || '未分章节')}</small></span><span>重练 →</span></button>`).join('') : `<p class="fx-side-empty">${allWrong ? '这门课没有错题。其它课程的错题，还在错题本里等你。' : '暂时没有待重练的错题，继续保持。'}</p>`}
+      ${wrongPts.length > 3 ? `<p class="fx-side-more">还有 ${wrongPts.length - 3} 道，去错题本里慢慢看。</p>` : ''}
+    </section>`;
+
+    const methodStrip = `<section class="fx-method-strip" aria-label="科学方法">
+      <div class="fx-method-strip-head"><span class="fx-eyebrow">方法手册 · 先想起，再看书</span><h2>把方法，放在书页之间。</h2></div>
+      <div class="fx-method-chips">${FX_METHODS.slice(0, 3).map(m => `<span class="fx-method-chip"><i>${m.no}</i>${fxH(m.title)}</span>`).join('')}<a href="#methods" class="fx-link">六条方法 ${fxIco('right', 14)}</a></div>
+    </section>`;
+
+    return `<div class="fx-page fx-home">
+      <div class="fx-page-inner">
+        <section class="fx-hero" aria-labelledby="fx-home-title">
+          <div class="fx-hero-copy">
+            <p class="fx-eyebrow">我的资料 · ${fxH(fxTodayLabel())}</p>
+            <h1 id="fx-home-title">先想起，<br>再看书<span class="fx-dot">。</span></h1>
+            <p class="fx-hero-lede">${fxH(desc)}</p>
+            <div class="fx-hero-actions">${primary}<a class="fx-hero-plan" href="#plan">查看完整计划 ${fxIco('arrow', 15)}</a></div>
+            <div class="fx-hero-meta"><span>${fxH(cur.name)}</span><i></i><span>已练对 ${st.known} / ${st.n} 个考点</span></div>
+          </div>
+          <span class="fx-hero-seal" aria-hidden="true">行<br>舟</span>
+          <div class="fx-hero-art" aria-hidden="true">${fxCompassSvg()}</div>
+          <aside class="fx-today-panel" aria-labelledby="fx-today-title">
+            <div class="fx-today-head">
+              <h2 id="fx-today-title">${planned > 0 ? `今天的 ${planned} 件事` : '今天的事'}</h2>
+              <span class="fx-today-kind">${planned > 0 ? `已完成 ${done} / ${planned}` : '暂无任务'}<br>${fxH(fxTodayLabel().split(' · ')[1] || '')}</span>
+            </div>
+            <div class="fx-today-progress">${fxTrack(progress)}</div><!-- D2 删裸%大字：上方已有「已完成 done/planned」事实计数，迷你条只留视觉 -->
+            ${tasks ? `<ol class="fx-today-list">${tasks}${moreTasks}</ol>` : `<div class="fx-today-empty">
+              <p>${complete ? '今天的任务都已靠岸。剩下的时间，留给回忆和休息。' : !cur.points.length ? '这门课还没有可复习的考点。先上传一份资料。' : '今天没有排定任务。'}</p>
+              <div class="fx-today-empty-actions">
+                ${wrongPts.length && complete ? fxBtn(`重做昨天的错题 ${fxIco('flip', 15)}`, `data-do="study" data-c="${fxH(cur.id)}" data-mode="wrong"`, 'fx-btn-coral') : ''}
+                <a class="fx-today-link" href="#plan">查看完整计划</a>
+              </div>
+            </div>`}
+            <div class="fx-today-foot"><span>按回忆结果排，不按页数。</span><a href="#plan">完整计划 ${fxIco('arrow', 14)}</a></div>
+          </aside>
+        </section>
+
+        <section class="fx-voyage" aria-label="今日一航">
+          <div>
+            <p class="fx-eyebrow">今日一航 · 帆船与灯塔</p>
+            <h2>把今天不会的，<br>留给明天再想起。</h2>
+            <a class="fx-voyage-link" href="#plan">查看今天的完整计划 ${fxIco('arrow', 15)}</a>
+          </div>
+        </section>
+
+        <div class="fx-columns">
+          <section class="fx-courses" aria-labelledby="fx-courses-title">
+            <div class="fx-section-head">
+              <div><h2 id="fx-courses-title">我的资料</h2><p>${courses.length} 份资料 · ${courses.length} 门课程 · 三种读法</p></div>
+              <a class="fx-link" href="#atlas/${fxH(cur.id)}">去图志里看章 ${fxIco('arrow', 14)}</a>
+            </div>
+            <div class="fx-course-list">${courseRows || `<p class="fx-side-empty">还没有课程。从观澜添加示例课，或上传一份自己的资料。</p>`}</div>
+            ${methodStrip}
+          </section>
+          <aside class="fx-col-side" aria-label="本周与错题">${weekCard}${wrongCard}</aside>
+        </div>
+      </div>
+      ${fxFooter('home', cur.id)}
+      ${fxMobileNav('home', cur.id)}
+    </div>`;
+  }
+
+  /* ---------- 科学方法 ---------- */
+  function fxMethodsHtml() {
+    const filter = fxUi.methodFilter;
+    const methods = FX_METHODS.filter(m => filter === 'all' || m.strength === filter);
+    const items = methods.map((m, i) => `<details class="fx-method" data-strength="${m.strength}"${i === 0 ? ' open' : ''}>
+      <summary>
+        <span class="fx-method-no">${m.no}</span>
+        <span class="fx-method-main">
+          <span class="fx-method-line"><h3>${fxH(m.title)}</h3><span class="fx-strength fx-strength-${m.strength}">${fxH(m.strengthLabel)}</span></span>
+          <span class="fx-method-summary">${fxH(m.summary)}</span>
+        </span>
+        <span class="fx-method-chev" aria-hidden="true">${fxIco('down', 18)}</span>
+      </summary>
+      <div class="fx-method-body">
+        <div class="fx-method-grid">
+          <div><h4>怎么做</h4><ol>${m.steps.map(s => `<li>${fxH(s)}</li>`).join('')}</ol></div>
+          <div>
+            <h4>为什么有效</h4><p>${fxH(m.why)}</p>
+            <h4>需要注意</h4><p class="fx-method-caution">${fxH(m.caution)}</p>
+          </div>
+        </div>
+        <p class="fx-method-source">依据 · ${fxH(m.source)}</p>
+      </div>
+    </details>`).join('');
+    const cur = fxCurrentCourse();
+    return `<div class="fx-page fx-methods">
+      <div class="fx-page-inner">
+        <header class="fx-page-head">
+          <a class="fx-back" href="#home">← 我的资料</a>
+          <p class="fx-eyebrow">科学方法 · LEARNING SCIENCE</p>
+          <h1>把方法，<br>放在书页之间。</h1>
+          <p class="fx-lede">六条有证据的学习方法，按“强、中、弱”排开。弱证据不等于没用，只是别让它独自承担记忆。点开一条，看它具体怎么做。</p>
+        </header>
+        <div class="fx-method-filters" role="group" aria-label="按证据强度筛选方法">
+          ${FX_METHOD_FILTERS.map(f => `<button type="button" class="fx-filter-btn${f.id === filter ? ' is-on' : ''}" data-fx-method-filter="${f.id}" aria-pressed="${f.id === filter}">${fxH(f.label)}<span>${f.id === 'all' ? FX_METHODS.length : FX_METHODS.filter(m => m.strength === f.id).length}</span></button>`).join('')}
+        </div>
+        <div class="fx-methods-list" aria-live="polite">${items || `<p class="fx-empty-line">这一组暂时没有方法。</p>`}</div>
+        <section class="fx-judgments" aria-labelledby="fx-judgments-title">
+          <div><p class="fx-eyebrow">使用之前</p><h2 id="fx-judgments-title">方法不是护身符。</h2></div>
+          <ul>${FX_JUDGMENTS.map(j => `<li>${fxH(j)}</li>`).join('')}</ul>
+        </section>
+      </div>
+      ${fxFooter('methods', cur ? cur.id : '')}
+      ${fxMobileNav('methods', cur ? cur.id : '')}
+    </div>`;
+  }
+
+  /* ---------- 群屿图志 ---------- */
+  function fxAtlasContext() {
+    const course = fxCurrentCourse();
+    if (!course) return { course: null, chapters: [], index: 0 };
+    const chapters = fxChapters(course);
+    if (fxUi.atlasCourseId !== course.id) { fxUi.atlasCourseId = course.id; fxUi.atlasIndex = 0; }
+    let index = Number(fxUi.atlasIndex) || 0;
+    if (index < 0 || index >= chapters.length) index = 0;
+    fxUi.atlasIndex = index;
+    return { course, chapters, index };
+  }
+  function fxAtlasDetailHtml(ctx) {
+    const { course, chapters, index } = ctx;
+    if (!chapters.length) return `<aside class="fx-atlas-detail"><p class="fx-empty-line">这门课还没有可以分章的考点。先去上传一份资料，或从观澜添加示例课。</p></aside>`;
+    const chapter = chapters[index];
+    const st = fxStats(chapter);
+    const sample = course.sample != null;
+    return `<aside class="fx-atlas-detail" aria-labelledby="fx-chapter-title">
+      <p class="fx-detail-kicker">${fxH(course.name)} · ${sample ? '示例课程' : `第 ${index + 1} 章`}</p>
+      <h2 id="fx-chapter-title" class="fx-detail-title">${fxH(chapter.title)}</h2>
+      <p class="fx-detail-desc">${chapter.points.length ? `这一章有 ${chapter.points.length} 个考点。已经能回忆起来 ${st.known} 个，剩下的 ${st.n - st.known} 个还在岸边。` : '这一章还没有可复习的考点。'}</p>
+      <div class="fx-detail-meta"><span>已练对 <b>${st.known}</b> / ${st.n} 个考点</span></div>
+      ${fxTrack(st.percent, true)}
+      <ul class="fx-point-list">${chapter.points.slice(0, 5).map(p => `<li>${fxH(p.title || p.blank || '未命名考点')}</li>`).join('')}${chapter.points.length > 5 ? `<li>还有 ${chapter.points.length - 5} 个考点，进入学习后可见</li>` : ''}</ul>
+      <div class="fx-detail-actions">
+        ${fxBtn(`开始这章的自测 ${fxIco('arrow', 15)}`, `data-fx-chapter-test="${index}"`, 'fx-btn-primary')}
+        <a class="fx-btn fx-btn-soft" href="#sea/${fxH(course.id)}">看概念星图</a>
+      </div>
+      <p class="fx-detail-note">进度只是按最近作答的估算，不是分数。<br>${sample ? '示例课程不计入你的战绩。' : '错题会回到错题本，明天再见。'}</p>
+    </aside>`;
+  }
+  function fxAtlasMapHtml(ctx) {
+    const { course, chapters, index } = ctx;
+    const positions = chapters.map((_, i) => FX_ISLAND_POSITIONS[i % FX_ISLAND_POSITIONS.length]);
+    const buttons = chapters.map((chapter, i) => {
+      const st = fxStats(chapter);
+      const active = i === index;
+      return `<button type="button" class="fx-island${active ? ' is-current' : ''}" style="--x:${positions[i].x}%;--y:${positions[i].y}%" data-fx-island="${i}" aria-pressed="${active}" aria-label="${fxH(chapter.title)}，已练对 ${st.known} / ${st.n} 个考点">
+        <span class="fx-island-art">${fxIslandArt(i)}</span>
+        <span class="fx-island-label"><b>${fxH(chapter.title)}</b><span>${st.known}/${st.n}</span></span>
+      </button>`;
+    }).join('');
+    return `<div class="fx-atlas-main">
+      <div class="fx-sea-map" role="group" aria-label="${fxH(course.name)} 群屿海图">
+        ${fxMapArt(chapters)}
+        <div class="fx-sea-head">
+          <div><p class="fx-eyebrow">GROUP ISLANDS · 群屿海图</p><h2>${fxH(course.name)}</h2></div>
+          <span class="fx-sea-meta">${chapters.length} 座岛<br>${course.points.length} 个考点</span>
+        </div>
+        ${buttons}
+        <div class="fx-sea-foot"><span><i class="fx-legend-dot"></i>已经靠岸</span><span><i class="fx-legend-dot is-empty"></i>尚未开始</span></div>
+        <span class="fx-map-compass" aria-hidden="true">${ico('compass', 24)}</span>
+      </div>
+      <p class="fx-map-caption">点选岛屿，右侧展开本章。未选中的岛，不是空白，是还没靠岸。</p>
+    </div>`;
+  }
+  function fxAtlasListHtml(ctx) {
+    const { chapters, index } = ctx;
+    return `<div class="fx-atlas-main">
+      <div class="fx-atlas-list" role="group" aria-label="章节列表">
+        ${chapters.map((chapter, i) => {
+          const st = fxStats(chapter);
+          const active = i === index;
+          return `<button type="button" class="fx-chapter-row${active ? ' is-current' : ''}" data-fx-island="${i}" aria-pressed="${active}">
+            <span class="fx-chapter-no">${String(i + 1).padStart(2, '0')}</span>
+            <span class="fx-chapter-copy"><b>${fxH(chapter.title)}</b><small>${st.known} / ${st.n} 个考点已练对</small></span>
+          </button>`;
+        }).join('') || '<p class="fx-empty-line">这门课还没有可复习的章节。</p>'}
+      </div>
+      <p class="fx-map-caption">点选一行，右侧展开本章。进度只是按最近作答的估算，不是分数。</p>
+    </div>`;
+  }
+  function fxAtlasHtml() {
+    const ctx = fxAtlasContext();
+    const { course, chapters, index } = ctx;
+    const cur = fxCurrentCourse();
+    const courses = orderedCourses();
+    if (!course) {
+      return `<div class="fx-page fx-atlas"><div class="fx-page-inner">
+        <header class="fx-page-head"><a class="fx-back" href="#home">← 我的资料</a><p class="fx-eyebrow">知识图谱 · ZHĪ YǓ TÚ ZHÌ</p><h1>把一章，<br>连成一座屿。</h1><p class="fx-lede">每座岛是一章，岛上的数字是你已经能回忆起来的部分。先去添加一份资料，或者从观澜带回一门示例课。</p></header>
+        <div class="fx-empty">${fxIco('island', 34)}<h2>海图还是空的</h2><p>上传一份资料，就会自动分章；也可以先从观澜添加示例课，看看一座岛怎么长出来。</p>${fxBtn('去观澜看看', 'data-do="shelf"', 'fx-btn-primary')}<a class="fx-btn" href="#home">回到我的资料</a></div>
+      </div>${fxFooter('atlas', '')}${fxMobileNav('atlas', '')}</div>`;
+    }
+    const st = stats(course);
+    const sample = course.sample != null;
+    const map = fxUi.atlasView === 'list' ? fxAtlasListHtml(ctx) : fxAtlasMapHtml(ctx);
+    const detail = fxAtlasDetailHtml(ctx);
+    return `<div class="fx-page fx-atlas">
+      <div class="fx-page-inner">
+        <header class="fx-page-head">
+          <a class="fx-back" href="#home">← 我的资料</a>
+          <p class="fx-eyebrow">知识图谱 · ZHĪ YǓ TÚ ZHÌ</p>
+          <h1>把一章，<br>连成一座屿。</h1>
+          <p class="fx-lede">每座岛是一章，岛上的数字是你已经能回忆起来的部分。点选一个，看看它离岸边还有多远。</p>
+        </header>
+        <div class="fx-atlas-toolbar">
+          <div class="fx-course-tabs" role="group" aria-label="选择课程">
+            ${courses.map(c => `<button type="button" class="${c.id === course.id ? 'is-on' : ''}" data-fx-atlas-course="${fxH(c.id)}" aria-pressed="${c.id === course.id}">${fxH(c.name)}</button>`).join('')}
+          </div>
+          <div class="fx-view-switch" role="group" aria-label="切换图志视图">
+            <button type="button" data-fx-atlas-view="map" aria-pressed="${fxUi.atlasView !== 'list'}">${fxIco('grid', 15)}海图</button>
+            <button type="button" data-fx-atlas-view="list" aria-pressed="${fxUi.atlasView === 'list'}">${fxIco('list', 15)}列表</button>
+          </div>
+        </div>
+        <div class="fx-atlas-summary"><span>${fxH(course.name)}</span><i></i><span>${chapters.length} 座岛 · 已练对 ${st.known} / ${st.n} 个考点${sample ? ' · 示例课程' : ''}</span></div>
+        <div class="fx-atlas-layout">
+          ${map}
+          ${detail}
+        </div>
+      </div>
+      ${fxFooter('atlas', course.id)}
+      ${fxMobileNav('atlas', course.id)}
+    </div>`;
+  }
+
+  /* ---------- 页面分发与焦点刷新 ---------- */
+  function fxPageHtml(page) {
+    if (page === 'home') return fxHomeHtml();
+    if (page === 'methods') return fxMethodsHtml();
+    if (page === 'atlas') return fxAtlasHtml();
+    return '';
+  }
+  function fxRefreshFocus(focusSelector) {
+    const page = fxPage();
+    const app = document.getElementById('app');
+    if (!app || !fxOn() || !FX_CUSTOM.has(page)) return;
+    app.innerHTML = fxPageHtml(page);
+    if (typeof applyOfflineGate === 'function') applyOfflineGate();
+    if (focusSelector) {
+      const target = app.querySelector(focusSelector);
+      if (target && typeof target.focus === 'function') target.focus({ preventScroll: true });
+    }
+  }
+  function fxApplyTheme() {
+    const custom = fxOn() && FX_CUSTOM.has(fxPage());
+    const want = custom ? 'light' : (pref('theme') === 'dark' ? 'dark' : 'light');
+    if (document.documentElement.dataset.theme !== want) {
+      document.documentElement.dataset.theme = want;
+      if (typeof syncThemeColor === 'function') syncThemeColor();
+    }
+  }
+  function fxSyncBody(immersive = false) {
+    const page = fxPage();
+    const on = fxOn();
+    const custom = on && FX_CUSTOM.has(page);
+    const collapsed = on && !immersive && page !== 'home';
+    fxCloseDrawer(false);
+    document.body.classList.toggle('fx-mode', on);
+    document.body.classList.toggle('fx-shell', on && !immersive);
+    document.body.classList.toggle('fx-fallback', on && !custom && !immersive);
+    document.body.classList.toggle('fx-focus-collapsed', collapsed);
+    if (!collapsed) {
+      document.body.classList.remove('fx-drawer-open', 'fx-rail-dragging');
+      document.body.style.removeProperty('--fx-drag-x');
+    }
+  }
+  function fxDrawerAvailable() {
+    try { return window.matchMedia('(min-width: 861px)').matches; } catch { return false; }
+  }
+  function fxDrawerCollapsed() {
+    return document.body.classList.contains('fx-focus-collapsed');
+  }
+  function fxSetDrawerAria(open = false) {
+    const edge = document.querySelector('.fx-edge');
+    if (edge) edge.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const rail = document.getElementById('fx-rail');
+    if (!rail) return;
+    if (fxDrawerCollapsed() && !open) rail.setAttribute('aria-hidden', 'true');
+    else rail.removeAttribute('aria-hidden');
+  }
+  function fxOpenDrawer() {
+    if (!fxDrawerCollapsed() || !fxDrawerAvailable() || document.body.classList.contains('fx-drawer-open')) return;
+    fxDrag = null;
+    document.body.classList.remove('fx-rail-dragging');
+    document.body.style.removeProperty('--fx-drag-x');
+    document.body.classList.add('fx-drawer-open');
+    fxSetDrawerAria(true);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (!document.body.classList.contains('fx-drawer-open')) return;
+      const close = document.querySelector('.fx-rail-close');
+      if (close && typeof close.focus === 'function') close.focus({ preventScroll: true });
+    }));
+  }
+  function fxCloseDrawer(restoreFocus = true) {
+    const had = document.body.classList.contains('fx-drawer-open') || document.body.classList.contains('fx-rail-dragging');
+    document.body.classList.remove('fx-drawer-open', 'fx-rail-dragging');
+    document.body.style.removeProperty('--fx-drag-x');
+    fxDrag = null;
+    fxSetDrawerAria(false);
+    if (restoreFocus && had) {
+      const focusEdge = () => {
+        if (document.body.classList.contains('fx-drawer-open')) return;
+        const edge = document.querySelector('.fx-edge');
+        if (edge && typeof edge.focus === 'function') edge.focus({ preventScroll: true });
+      };
+      window.setTimeout(focusEdge, 60);
+    }
+  }
+  function fxDrawerPointerDown(event) {
+    if (event.button !== undefined && event.button !== 0) return;
+    const target = event.target instanceof Element ? event.target.closest('[data-fx-drawer-open]') : null;
+    if (!target || !fxDrawerAvailable() || !fxDrawerCollapsed() || document.body.classList.contains('fx-drawer-open')) return;
+    const rail = document.getElementById('fx-rail');
+    const width = rail ? rail.getBoundingClientRect().width : 258;
+    fxDrag = { handle: target, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, dx: 0, width, moved: false, cleanup: null };
+    try { target.setPointerCapture(event.pointerId); } catch {}
+    const move = ev => {
+      if (!fxDrag || ev.pointerId !== fxDrag.pointerId) return;
+      const dx = Math.max(0, Math.min(fxDrag.width, ev.clientX - fxDrag.startX));
+      const dy = Math.abs(ev.clientY - fxDrag.startY);
+      if (!fxDrag.moved && dx > 6 && dx > dy) {
+        fxDrag.moved = true;
+        document.body.classList.add('fx-rail-dragging');
+        fxSetDrawerAria(true);
+      }
+      if (fxDrag.moved) {
+        fxDrag.dx = dx;
+        document.body.style.setProperty('--fx-drag-x', dx + 'px');
+        ev.preventDefault();
+      }
+    };
+    const end = ev => {
+      if (!fxDrag || ev.pointerId !== fxDrag.pointerId) return;
+      const state = fxDrag;
+      const moved = state.moved;
+      const dx = state.dx;
+      state.handle.removeEventListener('pointermove', move);
+      state.handle.removeEventListener('pointerup', end);
+      state.handle.removeEventListener('pointercancel', end);
+      try { if (state.handle.hasPointerCapture(state.pointerId)) state.handle.releasePointerCapture(state.pointerId); } catch {}
+      fxDrag = null;
+      if (!moved) return;
+      fxSuppressDrawerClick = true;
+      setTimeout(() => { fxSuppressDrawerClick = false; }, 120);
+      if (ev.type === 'pointerup' && dx >= Math.min(110, state.width * 0.34)) fxOpenDrawer();
+      else fxCloseDrawer(false);
+    };
+    target.addEventListener('pointermove', move);
+    target.addEventListener('pointerup', end);
+    target.addEventListener('pointercancel', end);
+    fxDrag.cleanup = () => {
+      target.removeEventListener('pointermove', move);
+      target.removeEventListener('pointerup', end);
+      target.removeEventListener('pointercancel', end);
+    };
+  }
+  function fxApplyAtlasDeepLink() {
+    if (!fxOn() || fxPage() !== 'atlas' || !route[2]) return;
+    const course = fxCurrentCourse();
+    if (!course) return;
+    const chapters = fxChapters(course);
+    const index = chapters.findIndex(ch => ch.points.some(p => p.id === route[2]));
+    if (index < 0) return;
+    fxUi.atlasCourseId = course.id;
+    fxUi.atlasIndex = index;
+    const clean = 'atlas/' + course.id;
+    history.replaceState(null, '', '#' + clean);
+    route = clean.split('/');
+  }
+  function fxInjectEntry() {
+    const header = document.getElementById('header');
+    if (!header || header.querySelector('.fx-topbar')) return;
+    const rail = header.querySelector('.rail');
+    if (rail) {
+      const base = rail.querySelector('.rail-base');
+      if (base && !base.querySelector('[data-fx-toggle]')) base.insertAdjacentHTML('beforeend', fxEntryButton(false));
+    }
+    const mobile = header.querySelector('.mobile-top');
+    if (mobile && !mobile.querySelector('[data-fx-toggle]')) {
+      const firstBtn = mobile.querySelector('button');
+      if (firstBtn) firstBtn.insertAdjacentHTML('beforebegin', fxEntryButton(true));
+      else mobile.insertAdjacentHTML('beforeend', fxEntryButton(true));
+    }
+  }
+  function fxAfterRender() {
+    const page = fxPage();
+    const on = fxOn();
+    const custom = on && FX_CUSTOM.has(page);
+    fxApplyAtlasDeepLink();
+    fxApplyTheme();
+    if (!on) {
+      fxSyncBody(false);
+      fxInjectEntry();
+      return;
+    }
+    const header = document.getElementById('header');
+    const app = document.getElementById('app');
+    if (!header || !app) return;
+    // 有些原版页面（星图、潮汐、海难法庭、暗房、观澜等）自带全屏页头并故意隐藏全局 header。
+    // 专注模式尊重这些完整作品：原样保留它们的页头与布局，不叠加专注侧栏/顶栏。
+    const immersive = !custom && getComputedStyle(header).display === 'none';
+    fxSyncBody(immersive);
+    if (immersive) {
+      app.classList.remove('fx-app', 'fx-fallback');
+      return;
+    }
+    header.innerHTML = fxHeaderHtml(page, page !== 'home');
+    fxSetDrawerAria(false);
+    if (custom) {
+      app.className = 'fx-app';
+      app.innerHTML = fxPageHtml(page);
+      document.title = FX_TITLES[page] + ' · 知屿行舟';
+    } else {
+      app.classList.add('fx-app', 'fx-fallback');
+      if (!app.querySelector('.fx-mobile-nav')) {
+        const cur = fxCurrentCourse();
+        app.insertAdjacentHTML('beforeend', fxMobileNav(page, cur ? cur.id : ''));
+      }
+    }
+    if (typeof applyOfflineGate === 'function') applyOfflineGate();
+  }
+  function fxToggleMode() {
+    const next = !fxOn();
+    pref(FX_PREF, next ? '1' : '0');
+    if (typeof closeModal === 'function') closeModal();
+    fxApplyTheme();
+    if (typeof render === 'function') render(false);
+    else window.location.reload();
+  }
+  function fxChooseAtlasCourse(id) {
+    const course = getCourse(id);
+    if (!course) return;
+    fxUi.atlasCourseId = course.id;
+    fxUi.atlasIndex = 0;
+    const same = fxCurrentCourse() && fxCurrentCourse().id === course.id;
+    if (!same) {
+      rememberCourse(course);
+      const target = 'atlas/' + course.id;
+      if (location.hash.slice(1) !== target) { location.hash = target; return; }
+    }
+    fxRefreshFocus(`[data-fx-atlas-course="${CSS.escape(course.id)}"]`);
+  }
+  function fxClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (fxSuppressDrawerClick && target.closest('[data-fx-drawer-open]')) {
+      fxSuppressDrawerClick = false;
+      event.preventDefault();
+      return;
+    }
+    const closeDrawerBtn = target.closest('[data-fx-drawer-close]');
+    if (closeDrawerBtn) {
+      event.preventDefault();
+      fxCloseDrawer();
+      return;
+    }
+    const openDrawerBtn = target.closest('[data-fx-drawer-open]');
+    if (openDrawerBtn) {
+      event.preventDefault();
+      fxOpenDrawer();
+      return;
+    }
+    if (document.body.classList.contains('fx-drawer-open') && target.closest('.fx-rail a, .fx-rail button')) {
+      fxCloseDrawer(false);
+    }
+    const toggle = target.closest('[data-fx-toggle]');
+    if (toggle) { event.preventDefault(); fxToggleMode(); return; }
+    const viewBtn = target.closest('[data-fx-atlas-view]');
+    if (viewBtn) {
+      event.preventDefault();
+      fxUi.atlasView = viewBtn.dataset.fxAtlasView === 'list' ? 'list' : 'map';
+      fxRefreshFocus(`[data-fx-atlas-view="${fxUi.atlasView}"]`);
+      return;
+    }
+    const islandBtn = target.closest('[data-fx-island]');
+    if (islandBtn) {
+      event.preventDefault();
+      const next = Number(islandBtn.dataset.fxIsland) || 0;
+      fxUi.atlasIndex = next;
+      fxRefreshFocus(`[data-fx-island="${next}"]`);
+      return;
+    }
+    const courseBtn = target.closest('[data-fx-atlas-course]');
+    if (courseBtn) {
+      event.preventDefault();
+      fxChooseAtlasCourse(courseBtn.dataset.fxAtlasCourse);
+      return;
+    }
+    const filterBtn = target.closest('[data-fx-method-filter]');
+    if (filterBtn) {
+      event.preventDefault();
+      fxUi.methodFilter = filterBtn.dataset.fxMethodFilter || 'all';
+      fxRefreshFocus(`[data-fx-method-filter="${fxUi.methodFilter}"]`);
+      return;
+    }
+    const testBtn = target.closest('[data-fx-chapter-test]');
+    if (testBtn) {
+      event.preventDefault();
+      const course = fxCurrentCourse();
+      const chapters = fxChapters(course);
+      const chapter = chapters[Number(testBtn.dataset.fxChapterTest)] || chapters[fxUi.atlasIndex];
+      if (!course || !chapter || !chapter.points.length) return;
+      if (typeof withStudyLoad === 'function') {
+        withStudyLoad(testBtn, () => launchStudy(course, 'single', null, chapter.points));
+      } else {
+        launchStudy(course, 'single', null, chapter.points);
+      }
+    }
+  }
+
+  if (typeof origRender === 'function') {
+    window.render = function (scroll = true) {
+      inOriginalRender = true;
+      let result;
+      try { result = origRender.call(this, scroll); }
+      finally { inOriginalRender = false; }
+      fxAfterRender();
+      return result;
+    };
+  }
+  if (typeof origHeader === 'function') {
+    window.header = function () {
+      if (!inOriginalRender && fxOn()) {
+        const header = document.getElementById('header');
+        if (header) {
+          const custom = FX_CUSTOM.has(fxPage());
+          const hidden = !custom && getComputedStyle(header).display === 'none';
+          if (!hidden) {
+            fxApplyTheme();
+            fxCloseDrawer(false);
+            header.innerHTML = fxHeaderHtml(fxPage(), fxPage() !== 'home');
+            fxSetDrawerAria(false);
+            if (typeof applyOfflineGate === 'function') applyOfflineGate();
+            return;
+          }
+        }
+      }
+      const result = origHeader.apply(this, arguments);
+      if (!fxOn()) fxInjectEntry();
+      return result;
+    };
+  }
+  document.addEventListener('click', fxClick);
+  document.addEventListener('pointerdown', fxDrawerPointerDown);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.body.classList.contains('fx-drawer-open')) {
+      event.preventDefault();
+      fxCloseDrawer();
+    }
+  });
+  window.addEventListener('resize', () => {
+    if (!fxDrawerAvailable() && document.body.classList.contains('fx-drawer-open')) fxCloseDrawer(false);
+  });
+  // 自定义页以浅色呈现，避免深色主题把纸面配色打乱；其它页保留用户自己的主题。
+  if (fxOn() && FX_CUSTOM.has(fxPage())) {
+    document.documentElement.dataset.theme = 'light';
+    if (typeof syncThemeColor === 'function') syncThemeColor();
+  }
+})();
