@@ -22,7 +22,7 @@
 直接复用/重命名 atlas.js 既有 `done` 计算为导出的纯函数 `atlasIslandLit(list, itemsOf)` 形态（供测试从源码切片进沙箱），与 #mastery、placard 勾三处**同一函数**——消灭并存的三份 every 拷贝。无 ebb 调用、无阈值。
 
 ### D2 灯色与图层
-atlas.css `:host` 加令牌 `--lit:#e7c991`（纸白底图 3.27:1 过非文本 3:1）与 `--lit-glow`；夜航主题预留值（`[data-theme=dark]` 时 #efd199）。灯态走 placard 新增 `::before` 光晕层（z-index 低于按钮内容、独立于 `aria-pressed` 反色规则命中的背景/::after）；pressed+lit 叠印由测试锁对比（pressed 环与灯晕不同伪元素）。未亮岛不加任何警示色（L0=常态）。
+atlas.css `:host` 加令牌 `--lit:#e7c991`（纸白底图 3.27:1 过非文本 3:1）与 `--lit-glow`；夜航主题预留值（`[data-theme=dark]` 时 #efd199）。灯态走 `.placard.lit span` 的 box-shadow 独立层（**实施修正**：design 初稿写 ::before，落地时发现 pin rod 白吊杆已占 `.placard:before`，字面照搬互相覆盖；span 阴影层与 pressed 的 background/::after 零交叉，atlas.css 头注与测试双向锁死）。静态灯对比经 WCAG 实算补 1px 暗铜缘 --lit-edge:#654b1c（纯金环对海图实测仅 1.32:1，未证先于已证——新增"从 CSS 解析色值现算 WCAG≥3"的对比锁测试）；pressed+lit 叠印由测试锁对比（pressed 环与灯晕不同伪元素）。未亮岛不加任何警示色（L0=常态）。
 
 ### D3 一次性动效与抑制键
 `.lit-enter`（入场 once，抄 db-stamp from-scale 模式）+ `.lit-breathe`（≤3.2s 呼吸一次，不 infinite）。`atlasMount` 内模块级 `firstDrawDone` 标志只门控"本次进页"，跨重绘不重播；持久抑制用 `localStorage zhiyu.atlas.<accountKey>.<courseId>.<chapterIdx>`（accountKey 取 offline-mode 的 currentAccountKey()，无键环境=不写不弹动效但灯照常亮）。同页会话内某岛由灭→亮（练完回来）时，若抑制键未置：放动效+置键；已置：静态亮。

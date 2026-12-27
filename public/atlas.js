@@ -7,6 +7,57 @@ const BRAND='<svg viewBox="0 0 46 43" fill="none" aria-hidden="true"><circle cx=
 const MODES=[['mix','edit','综合练习'],['flash','flash','闪卡背诵'],['mock','clock','限时测验'],['wrong','wrong','错题重练']];
 const TOP=[['search','search','考点索引'],['library','folder','原始资料'],['fragments','quote','碎片夹'],['full','book','完整知屿'],['thread','link','线索']];
 
+/* —— atlas-lights 纯函数层（D1/D5/D6/D3）——收尾 } 顶格是测试 fnSlice 的取法契约。
+   岛灯谓词与整章完成勾、#mastery 计数三处同源：known 判定全文件只住在 atlasKnown 一处。 */
+function atlasKnown(pt){
+ return !!(pt&&pt.track&&pt.track.ok===true);
+}
+
+function atlasIslandLit(list,itemsOf){
+ if(!list||!list.length)return false;
+ return list.every(i=>atlasKnown(itemsOf(i)));
+}
+
+function atlasPlacardLabel(name,i,n,m){
+ const s='第 '+String(i+1).padStart(2,'0')+' 章 '+name+' · 已亮 '+n+'/'+m+' 考点';
+ return n>0&&n===m?s+' · 已点亮':s;
+}
+
+function atlasPlacesText(at,total,countOf){
+ const pad=x=>String(x).padStart(2,'0');
+ let s='第 '+pad(at+1)+' 章  /  '+pad(total);
+ if(total>4)s+='　地图标出前四章';
+ for(let i=4;i<total;i++){
+  const c=countOf(i)||[0,0];
+  s+='　第 '+pad(i+1)+' 章 亮 '+c[0]+'/'+c[1];
+ }
+ return s;
+}
+
+function atlasMakeLitGate(opts){
+ const prev={};
+ let firstDrawDone=false;
+ return {
+  shouldAnimate:function(i,lit){
+   if(!lit)return false;
+   if(firstDrawDone&&prev[i])return false;
+   try{
+    if(opts.reduced())return false;
+    var ak=opts.accountKey();
+    if(!ak)return false;
+    var k='zhiyu.atlas.'+ak+'.'+opts.courseId+'.'+i;
+    if(opts.seen(k))return false;
+    opts.mark(k);
+    return true;
+   }catch(e){return false}
+  },
+  endFrame:function(flags){
+   for(var i=0;i<flags.length;i++)prev[i]=!!flags[i];
+   firstDrawDone=true;
+  }
+ };
+}
+
 function atlasView(){return '<div id="ae-atlas" class="ae-theme"></div>';}
 
 function atlasMount(){
@@ -14,6 +65,8 @@ function atlasMount(){
  const course=current()||selectedCourse();
  if(!course)return;
  const shadow=host.shadowRoot||host.attachShadow({mode:'open'});
+ // 夜航主题下灯色换 #efd199：host-context 在 FF 缺席，用宿主属性兜底（进页定格，切主题下次进页生效）
+ if(document.documentElement&&document.documentElement.dataset&&document.documentElement.dataset.theme==='dark')host.setAttribute('data-theme','dark');
  shadow.innerHTML=`<link rel="stylesheet" href="atlas.css">
   <dialog id="kt" aria-labelledby="kt-title"></dialog><div id="kt-alert" role="status"></div>
   <header class="mast">
@@ -25,7 +78,7 @@ function atlasMount(){
    <div class="spread">
     <section class="chart" aria-label="章节地图">
      <div class="map"><img alt="帆船港、瀑布山、灯塔和渔村组成的四座岛" src="assets/atlas-map.webp"><div id="pins"></div></div>
-     <div class="atlas-key"><span class="key"><i></i>点击岛屿，切换章节</span><span id="places"></span></div>
+     <div class="atlas-key"><span class="key"><i></i>点击岛屿，切换章节</span><span class="lit-legend">一座岛的每颗考点都练到末次答对，岛才亮。</span><span id="places"></span></div>
     </section>
     <section class="folio" aria-label="考点手册" id="reader"></section>
    </div>
@@ -37,10 +90,25 @@ function atlasMount(){
  const all=course.points||[];
  const sections=()=>[...new Set(all.map(x=>x.section||'未分章'))];
  const itemsOf=chapter=>all.map((_,i)=>i).filter(i=>(all[i].section||'未分章')===chapter);
- const known=pt=>pt&&pt.track&&pt.track.ok===true;
+ const known=atlasKnown;
  const num=n=>String(n).padStart(2,'0');
  let p=initialPoint();
  let saving=false;
+ // D3 一次性见证门：reduced-motion / 游客无账户键 / 本机已见 → 不放动效（灯照常静态亮）。
+ // seen 读失败按"已见过"处理：无键环境宁可不弹，不虚报首见。
+ // 有意不对称于 milestoneClaimable（core.js 拦 guestMode/volatile/offlineSnapshot）：
+ // 游客/volatile 走示例课，考点无 track→岛永不 lit，shouldAnimate 在 !lit 处即返回，
+ // 根本摸不到抑制键；离线快照里的"亮"是派生状态而非刚发生的事件，本机首见即真首见。
+ // localStorage 写失败（配额/隐私写阻断）时回退 sessionStorage 做会话级抑制，
+ // 同标签页内切章重绘不再重播；两级全败只剩内存 firstDraw 门，最坏每次进页重播一次
+ // 入场动效——纯观感降级，灯的真值从不依赖抑制键，可接受。
+ const litGate=atlasMakeLitGate({
+  courseId:course.id,
+  reduced:()=>{try{return !!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)}catch{return false}},
+  accountKey:()=>{try{return (typeof currentAccountKey==='function'&&currentAccountKey())||''}catch{return ''}},
+  seen:k=>{try{if(localStorage.getItem(k)==='1')return true}catch{return true}try{if(sessionStorage.getItem(k)==='1')return true}catch{}return false},
+  mark:k=>{try{localStorage.setItem(k,'1')}catch{try{sessionStorage.setItem(k,'1')}catch{}}}
+ });
 
  function initialPoint(){
   if(typeof route!=='undefined'&&route[0]==='atlas'&&route[2]){
@@ -77,11 +145,17 @@ function atlasMount(){
   const n=all.filter(known).length,step=Math.max(1,Math.ceil(all.length/64));
   q('#mastery').innerHTML=`<div><small>已掌握 ${n} / ${all.length} 个考点</small><i aria-hidden="true">${all.filter((_,i)=>i%step===0).map(x=>`<s class="${known(x)?'filled':''}"></s>`).join('')}</i></div><b>${Math.round(n*100/all.length)}%</b>`;
   const positions=[[25,39],[75,42],[27,86],[75,85]];
+  const litFlags=[];
   q('#pins').innerHTML=chapters.slice(0,4).map((s,i)=>{
-   const [x,y]=positions[i],done=itemsOf(s).every(j=>known(all[j]));
-   return `<button type="button" class="placard" style="left:${x}%;top:${y}%" data-chapter="${i}" aria-pressed="${at===i}" title="${h(s)} · 已掌握 ${itemsOf(s).filter(j=>known(all[j])).length} 个考点"><span><em>${num(i+1)}</em>${h(s)}${done?ico('circle',14):''}</span></button>`;
+   const [x,y]=positions[i],idx=itemsOf(s),cn=idx.filter(j=>known(all[j])).length;
+   const lit=atlasIslandLit(idx,j=>all[j]);
+   litFlags[i]=lit;
+   const anim=litGate.shouldAnimate(i,lit);
+   const label=atlasPlacardLabel(s,i,cn,idx.length);
+   return `<button type="button" class="placard${lit?' lit':''}${anim?' lit-enter lit-breathe':''}" style="left:${x}%;top:${y}%" data-chapter="${i}" aria-pressed="${at===i}" aria-label="${h(label)}" title="${h(label)}"><span><em>${num(i+1)}</em>${h(s)}${lit?ico('circle',14):''}</span></button>`;
   }).join('');
-  q('#places').textContent='第 '+num(at+1)+' 章  /  '+num(chapters.length)+(chapters.length>4?'　地图标出前四章':'');
+  litGate.endFrame(litFlags);
+  q('#places').textContent=atlasPlacesText(at,chapters.length,i=>{const l=itemsOf(chapters[i]);return [l.filter(j=>known(all[j])).length,l.length];});
   const source=sourceOf(course,cur);
   const sourceLabel=source?`${h(source.name)}　${h(source.pages&&source.pages[cur.page]&&source.pages[cur.page].label||'原文')}`:'';
   q('#reader').innerHTML=`<div class="topline"><span>第 ${num(at+1)} 章</span><span class="attrib">${ico('circle',15)} 已掌握 ${list.filter(i=>known(all[i])).length} / ${list.length}</span></div>
@@ -154,4 +228,9 @@ function atlasMount(){
 
 window.atlasView=atlasView;
 window.atlasMount=atlasMount;
+window.atlasKnown=atlasKnown;
+window.atlasIslandLit=atlasIslandLit;
+window.atlasPlacardLabel=atlasPlacardLabel;
+window.atlasPlacesText=atlasPlacesText;
+window.atlasMakeLitGate=atlasMakeLitGate;
 })();

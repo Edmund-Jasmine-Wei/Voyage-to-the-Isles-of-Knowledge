@@ -1,5 +1,17 @@
-
-:host{--navy:#103b49;--ink:#143b43;--paper:#fbf8ed;--muted:#4b6567;--sea:#136d70;--line:#223e461f;--serif:Georgia,"Songti SC","STSong","SimSun",serif;--red:#bf4924}
+/* 知屿 · 群屿图志（Shadow DOM 独立样式表，宿主 #ae-atlas）。
+   类名契约（tests/atlas.test.js 源码扫描锁定，改名必同步测试）：
+   .placard.lit —— 静态亮灯层，走 span box-shadow（金环+暗铜缘环；::before 已被 pin rod
+   占用，故意不新增该伪元素），与 [aria-pressed] 命中的
+   span 背景、::after 灯点互不同层，叠印两态均可辨；
+   .placard.lit-enter 首见入场 / .placard.lit-breathe 呼吸光环 —— 均一次性（禁 infinite），
+   由 atlas.js 的 firstDraw 门 + zhiyu.atlas.<accountKey>.<courseId>.<chapterIdx> 抑制键放行；
+   .lit-legend —— 亮灯口径图例；#places —— 第 5 章起「亮 n/m」注记；
+   灯色令牌 --lit/--lit-glow 双主题（纸 #e7c991，夜航 #efd199）；--lit-edge 暗铜缘环
+   不分主题——海图位图两主题同一张，缘环对海 #6fbdc9、对奶油地 #f9f5e6 均≥3:1
+   （tests/atlas.test.js 对比锁实算钉死），金环本身对浅底仅~1.4:1，无缘即近隐形。
+   reduced-motion 军规：*,*::before,*::after 同时杀 transition+animation——
+   灯亮靠静态 .lit 类，动效只挂入场类，杀动画不杀灯。 */
+:host{--navy:#103b49;--ink:#143b43;--paper:#fbf8ed;--muted:#4b6567;--sea:#136d70;--line:#223e461f;--serif:Georgia,"Songti SC","STSong","SimSun",serif;--red:#bf4924;--lit:#e7c991;--lit-glow:#e7c99159;--lit-edge:#654b1c}
 *{box-sizing:border-box}:host,h1,h2,h3,p{margin:0}
 :host{display:block;min-height:100vh;background:#f6f3e6;color:var(--ink);font:14px/1.55 "Segoe UI","PingFang SC","Microsoft YaHei UI",sans-serif}
 button,select,input{font:inherit;color:inherit;border:0;background:none;margin:0;padding:0;cursor:pointer;min-width:0}
@@ -40,6 +52,18 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
 .placard[aria-pressed=true] em{color:#ffce88}
 .placard[aria-pressed=true]:after{background:#d34c1e;box-shadow:0 0 0 6px #fffffe42,0 0 0 1px white}
 .placard svg{color:#197669}.placard[aria-pressed=true] svg{color:#abe1d2}
+/* 岛灯（atlas-lights D2/D3）：灯晕独立走 span box-shadow 层，不碰 pressed 的背景与 ::after 灯点；
+   金环外贴 1px 暗铜缘环兜底非文本对比（评审实证金环对海图仅 1.32:1，不达 3:1）；
+   入场+呼吸各一次性，backwards 收束回静态 .lit 形态，动画杀尽灯仍亮。 */
+:host-context(html[data-theme='dark']){--lit:#efd199;--lit-glow:#efd1996b}
+:host([data-theme='dark']){--lit:#efd199;--lit-glow:#efd1996b}
+.placard.lit span{box-shadow:0 0 0 2px var(--lit),0 0 0 3px var(--lit-edge),0 0 15px 3px var(--lit-glow)}
+.placard.lit-enter{animation:lit-pop .55s cubic-bezier(.2,1.4,.4,1) backwards}
+.placard.lit-breathe span{animation:lit-breathe 2.5s ease-out .35s backwards}
+@keyframes lit-pop{0%{opacity:0;transform:translate(-50%,-64%) scale(.72)}55%{opacity:1}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes lit-breathe{0%,100%{box-shadow:0 0 0 2px var(--lit),0 0 0 3px var(--lit-edge),0 0 15px 3px var(--lit-glow)}45%{box-shadow:0 0 0 3px var(--lit),0 0 0 4px var(--lit-edge),0 0 26px 8px var(--lit-glow)}}
+.lit-legend{font:italic 13px/1.45 var(--serif);color:#5b6b6e}
+@media(max-width:900px){.atlas-key{flex-wrap:wrap;row-gap:2px}.lit-legend{order:3;width:100%}}
 .atlas-key{min-height:54px;color:#445e61;padding:10px 4%;font-size:13px;gap:10px;border-top:1px solid #e2ddce}
 .key{gap:8px}.key i{width:7px;height:7px;background:#d65e32;border-radius:50%;box-shadow:0 0 0 3px #d65e3223;margin-right:2px}
 .atlas-key span:last-child{font:italic 14px var(--serif);color:#536367}
@@ -69,7 +93,7 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
 @media(max-width:900px){.brand small{display:none}.spread{grid-template-columns:1fr}.map{aspect-ratio:1.65;min-height:0}.folio{padding:24px 5%}.folio h2{font-size:25px}.row{min-height:46px}.modes button svg{display:block}.mast{min-height:59px}.titlebar{min-height:87px;padding:17px 0}.atlas-key{min-height:40px;padding:8px 5%}.folio{border-top:1px solid var(--line);border-left:0;background:#fffdf4}.item{scroll-margin-top:12px}}
 @media(max-width:670px){.mast{gap:10px}.mast .to-thread{border:none;padding:0}.mast-end{gap:15px}.mast-end span{display:none}.mast-end svg{width:20px;height:20px}.progress i{display:none}.progress b{font-size:21px}.progress small{font-size:11px}.progress{flex-flow:column-reverse;gap:1px;line-height:1}.course{gap:12px}.course label{padding:6px 9px;font-size:13px}.course h1{font-size:27px}.brand{font-size:19px;gap:6px}.brand svg{width:33px;height:32px}.titlebar{min-height:74px;gap:5px}.placard span{min-height:32px;gap:4px;padding:5px 8px;outline-offset:-3px;font-size:11px}.placard span em{font-size:11px}.map{aspect-ratio:1.32}.placard:before{height:12px}.placard:after{height:7px;width:7px;border-width:2px;bottom:calc(100% - 1px);left:calc(50% - 4px)}.atlas-key{font-size:12px;min-height:36px}.atlas-key span:last-child{font-size:12px}.folio{padding:17px 5%}.folio h2{font-size:21px;margin:6px 0 12px}.row{min-height:43px}.strip{font-size:12px}.strip>span{display:none}.modes button{font-size:12px;gap:4px}.modes{gap:5px 10px}.modes svg{width:14px}.modes button{flex-direction:column}.titlebar{padding:11px 0}}
 @media(max-width:380px){.mast-end{gap:11px}.brand{font-size:17px}.course h1{font-size:23px}.course{gap:8px}.progress small{display:none}.placard span svg{display:none}.placard span{font-size:10px}.placard .tick{display:none}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 
 
 #kt,#kt *{box-sizing:border-box}#kt{color-scheme:light;position:fixed;inset:0;width:min(550px,94vw);max-width:94vw;max-height:88vh;max-height:88dvh;margin:auto;padding:0;border:1px solid #182a320f;border-radius:14px;background:var(--ktPaper,#fffef9);color:#162e38;font:14px/1.68 "Segoe UI","Microsoft YaHei UI","PingFang SC",sans-serif;box-shadow:0 18px 80px #11222b40;overflow:auto;text-align:left;overscroll-behavior:contain;letter-spacing:normal}
