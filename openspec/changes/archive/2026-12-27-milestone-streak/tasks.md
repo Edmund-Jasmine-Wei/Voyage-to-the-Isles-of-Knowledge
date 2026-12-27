@@ -31,4 +31,4 @@
 
 - [x] 4.1 positive-feedback-plan.md 修正两处事实（verdict→outcome 枚举；reclaimed 恒 null 表述）；第三波两行状态更新
 - [x] 4.2 部署：后端先上（公网验投影 milestones 字段+回填生效）→ 前端同版 → 手机看收束页连对数字与 weekly 里程碑段
-- [ ] 4.3 归档同步 progress-milestones 新主规格 + active-recall 增补
+- [x] 4.3 归档同步 progress-milestones 新主规格 + active-recall 增补
