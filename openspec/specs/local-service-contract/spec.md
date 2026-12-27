@@ -38,7 +38,7 @@
 - **THEN** 返回 401 且 JSON 含 `"login": true`，前端据此渲染登录页
 
 ### Requirement: REST API 行为契约
-服务 SHALL 提供与现有实现逐一对应的路由与 JSON 结构；错误 MUST 使用状态码 + `{"error": 中文说明}` 格式；未知字段 MUST 被服务端丢弃（白名单重建）。本契约允许增量扩展：新增路由或查询参数 MUST NOT 改变既有路由的默认形态。
+服务 SHALL 提供与现有实现逐一对应的路由与 JSON 结构；错误 MUST 使用状态码 + `{"error": 中文说明}` 格式；未知字段 MUST 被服务端丢弃（白名单重建）。本契约允许增量扩展：新增路由或查询参数 MUST NOT 改变既有路由的默认形态。未捕获异常的兜底错误消息 SHALL 为不绑定部署形态的版本中性表述（不得要求云端用户"重启本机服务"），指路补充由前端按运行形态分版呈现；配额 403 响应 SHOULD 携带上限与已用量数字以支持用户行动。
 
 #### Scenario: 路由逐一对应
 - **WHEN** 客户端调用 `/api/status`、`/api/workspace`、`/api/profile`、课程 CRUD、`/api/courses/{id}/sources`、`/api/courses/{id}/review`、`/api/points/{id}`、`/api/courses/{id}/generate`、`/api/courses/{id}/generation`、`/api/generation/{job_id}/cancel`、`/api/courses/{id}/generation/rollback`、`/api/backup`、`/api/backup/import`、`/api/migrate`、`/api/parse`、`/api/ai`
@@ -55,6 +55,14 @@
 #### Scenario: 新增形态不改默认形态
 - **WHEN** `/api/workspace` 不带任何查询参数被调用
 - **THEN** 响应仍为拆分前的全量形态，字段、语义与错误行为完全不变
+
+#### Scenario: 云端 500 不再指错机器
+- **WHEN** 云端账户版请求触发未捕获异常
+- **THEN** 返回的中性文案不含"本机"字样，前端按 localRuntime() 自行补充指引
+
+#### Scenario: 配额满报数字
+- **WHEN** 写操作触发配额 403
+- **THEN** 消息含上限与已用容量（MB），用户知道该删什么量级的东西
 
 ### Requirement: SQLite 数据文件跨实现兼容
 后端实现替换时 SHALL 直接读写既有的 `data/zhiyu.db3`（可被 `ZHIYU_DATA_DIR` 覆盖）：schema、表名、列名、行格式与既有 Python 版本写入的数据完全兼容，旧课程、学习记录、备份历史在替换后立即可见。
