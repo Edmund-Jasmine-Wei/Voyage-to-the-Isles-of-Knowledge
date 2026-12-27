@@ -1,0 +1,19 @@
+# Tasks: honest-polish
+
+## 组 1 · 样式路（css 面）
+- [ ] 1.1 暗色挑战/再辩按钮深墨字（对比 ≥4.5:1，含现算 WCAG 锁测试）；暗色 .td-cast-no 提对比；轮播 .ah-control 加胶囊底（双主题）
+- [ ] 1.2 账户版登录门输入 16px、卡底行内链接补触点；tests/polish-style.test.js 新增契约钉
+
+## 组 2 · 措辞与游客路（js 视图面）
+- [ ] 2.1 措辞替换表 D2 全落地（atlas/views/workspace/qingdeng/transfer）+ atlas.test 债钉翻转 3→0 + workspace.test 正确率两钉改写 + 新增全站 BANNED 扫描锁（含"已掌握"计数 0）
+- [ ] 2.2 示例排除五处接统一谓词（首页行/图志/徽标/潮汐/计划），徽标与列表同源
+- [ ] 2.3 游客写入口前置 disabled+角标+登录行动 toast；导入框横幅；atlas 空课撤虚指标
+- [ ] 2.4 法庭一次性图例（抑制键，可关闭，reduced-motion 无碍）
+
+## 组 3 · Java 路
+- [ ] 3.1 兜底 500 文案中性化 6 处+测试翻转；配额 403 带数字；云端话术复核
+- [ ] 3.2 mvn 全绿
+
+## 组 4 · 收口
+- [ ] 4.1 node 全绿+strict valid；审计 27 项对账表（每项"修/不修+理由"）写入本 tasks 备注
+- [ ] 4.2 部署（点名批准后）与公网目检；归档同步 honest-presentation 主规格 + local-service-contract 条款
