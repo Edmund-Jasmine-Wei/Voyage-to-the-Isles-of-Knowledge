@@ -17,6 +17,6 @@
 > 实施/评审/收口实况：三代理交卷，评审确认同源/门控/降面无运行期缺陷；IG 实测揭穿 D2 对比虚标（金环对海图 1.32:1）→ 加 --lit-edge 暗铜缘修复并上"现算 WCAG"对比锁；reduced-motion 扩杀 animation 无连带伤害；node 175/175、strict valid、node --check 全过（协调者亲跑）。
 
 - [ ] 3.1 双主题目检：纸/夜航两态截图，灯与底图对比、pressed+lit 叠印可辨
-- [ ] 3.2 部署 public 三件到 zhiyuxingzhou.online（需点名批准；静态热换零停机；回滚=备份件）；公网验 sw v8/atlas 契约串
+- [x] 3.2 部署 public 三件到 zhiyuxingzhou.online（需点名批准；静态热换零停机；回滚=备份件）；公网验 sw v8/atlas 契约串（实况 12-27：三件字节全等上线 atlas.js 13,593/atlas.css 17,421/sw 4,866，atlasIslandLit×3、v8×1、lit-edge×4 服务器与公网双确认，home 200 零停机）
 - [ ] 3.3 手机实机：练完一章最后一颗→回图志看首亮动效；切章重绘不重播；减少动效开关验证
 - [ ] 3.4 归档同步 atlas-lights 主规格；positive-feedback-plan.md 第二波状态刷新
