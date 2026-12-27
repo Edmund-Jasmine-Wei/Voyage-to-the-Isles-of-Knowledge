@@ -230,6 +230,70 @@ test('详情页转义：标题里的标签与脚本全部化为文本', () => {
   assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
 });
 
+// —— milestone-streak 组 3.1：航程里程碑纯推导与整段撤下 ——
+test('computeMilestones：三键组合、day/ts 取早、marks 佐证取早、坏值撤行', () => {
+  const run = weeklyApp();
+  // 三键组合：按日升序；day 缺位时由 ts 折算
+  const s = { milestones: {
+    'first-court-win': { day: '2026-12-24', ts: noon('2026-12-24') },
+    'first-thread-close': { day: '2026-12-20', ts: noon('2026-12-20') },
+    'first-revival': { ts: noon('2026-12-22') },
+  } };
+  const list = plain(run('computeMilestones(' + JSON.stringify(s) + ')'));
+  assert.deepEqual(list.map(m => m.key), ['first-thread-close', 'first-revival', 'first-court-win']);
+  assert.deepEqual(list.map(m => m.day), ['2026-12-20', '2026-12-22', '2026-12-24']);
+  assert.deepEqual(list.map(m => m.label), ['第一条走通的线索', '考点第一次重新练稳', '第一次庭上胜诉']);
+  // 投影 day 与 ts 折出不同日：ts 是 epoch 毫秒真值，一律以本机折算为准（BE-5 修复后口径）
+  const drift = plain(run(`computeMilestones({milestones:{'first-court-win':{day:'2026-12-25',ts:${noon('2026-12-24')}}}})`));
+  assert.equal(drift.length, 1);
+  assert.equal(drift[0].day, '2026-12-24', '有合法 ts → 本机日为准');
+  // 对抗评审 BE-5：容器未钉 TZ 时服务端 day 反而整体偏早一天——旧"认更早"口径会选中这个错误日；
+  // ts 优先口径下本机凌晨达成的事件仍记本机今天
+  const behind = plain(run(`computeMilestones({milestones:{'first-court-win':{day:'2026-03-01',ts:${noon('2026-03-02')}}}})`));
+  assert.equal(behind[0].day, '2026-03-02', 'ts 有效时不采信更早的服务端伪早日');
+  // ts 缺失/无效才退投影 day 兜底
+  const fb = plain(run(`computeMilestones({milestones:{'first-thread-close':{day:'2026-12-20',ts:0}}})`));
+  assert.equal(fb[0].day, '2026-12-20', '无可用 ts → 服务端 day 兜底（值缺日期又无有效 ts 才撤行）');
+  // marks 本地佐证：更早者并入；没有投影键的 kind 不许凭佐证凭空成行
+  const withMarks = plain(run(`computeMilestones({milestones:{'first-court-win':{day:'2026-12-24',ts:${noon('2026-12-24')}}}},[{kind:'first-court-win',day:'2026-12-21'},{kind:'first-thread-close',day:'2026-12-22'}])`));
+  assert.equal(withMarks.length, 1, '投影未达成 → marks 再早也不出行为行（真值门在服务端）');
+  assert.equal(withMarks[0].day, '2026-12-21', '同键更早的本地佐证并入取早');
+  const later = plain(run(`computeMilestones({milestones:{'first-court-win':{day:'2026-12-24',ts:${noon('2026-12-24')}}}},[{kind:'first-court-win',day:'2026-12-26'}])`));
+  assert.equal(later[0].day, '2026-12-24', '更晚的佐证不把日期推后（宁早勿夸）');
+  // 坏值撤行：day 不合式且 ts 无效；全空/无字段/旧后端都是空数组
+  assert.deepEqual(plain(run(`computeMilestones({milestones:{'first-court-win':{day:'31-12-2026',ts:0}}})`)), []);
+  assert.deepEqual(plain(run('computeMilestones({milestones:{}})')), [], '无里程碑时字段为空对象 {}（跨路契约）');
+  assert.deepEqual(plain(run('computeMilestones({})')), [], '旧后端无 milestones 字段 → 空态优雅降级');
+  assert.deepEqual(plain(run('computeMilestones(undefined)')), []);
+});
+
+test('航程里程碑段：达成即列、三键全空整段撤下、前端零判定只呈现', () => {
+  const run = weeklyApp();
+  // 全空撤段：FIXTURE 无 milestones → 页面不出现空壳段
+  run(`state=${JSON.stringify(FIXTURE)}`);
+  assert.doesNotMatch(run(`weeklyPageHtml(computeWeekly(state, '2026-12-26'), null)`), /航程里程碑/, '三键全无整段撤下（宁缺毋滥）');
+  // 险胜由服务端判定后只管呈现：threads 里有「胜」有「险胜」有「休庭待考」，键给不给、给哪个都由投影说了算
+  const withMs = JSON.parse(JSON.stringify(FIXTURE));
+  withMs.milestones = {
+    'first-thread-close': { day: '2026-12-20', ts: noon('2026-12-20') },
+    'first-court-win': { day: '2026-12-21', ts: noon('2026-12-21') },
+  };
+  run(`state=${JSON.stringify(withMs)}`);
+  const page = run(`weeklyPageHtml(computeWeekly(state, '2026-12-26'), null)`);
+  assert.match(page, /航程里程碑/);
+  assert.match(page, /12月20日 达成<\/b><\/span><span class="what">第一条走通的线索/);
+  assert.match(page, /12月21日 达成<\/b><\/span><span class="what">第一次庭上胜诉/);
+  assert.ok(page.indexOf('第一条走通的线索') < page.indexOf('第一次庭上胜诉'), '按达成先后排');
+  assert.doesNotMatch(page, /重新练稳/, '未达成的键不出现 → 无该行');
+  assert.doesNotMatch(page, /捞回|从遗忘中夺回/, '复活措辞如实"重新练稳"，不夸称夺回');
+  // 反证：本地线程里明明有胜诉判决，但投影没有键（示例课剔除/回退/旧后端）→ 前端不自造行
+  const tricky = JSON.parse(JSON.stringify(FIXTURE));
+  tricky.milestones = {};
+  run(`state=${JSON.stringify(tricky)}`);
+  assert.doesNotMatch(run(`weeklyPageHtml(computeWeekly(state, '2026-12-26'), null)`), /航程里程碑/, '本地数据绝不替代服务端真值');
+  assert.doesNotMatch(page, BANNED, '里程碑段文案照过红线');
+});
+
 test('weekly.js 顶层零副作用：纯定义文件，可被任意接线时机安全加载', () => {
   const src = fs.readFileSync(path.join(__dirname, '../public/weekly.js'), 'utf8');
   assert.doesNotMatch(src, /document\.(querySelector|getElementById|write|createElement)/);

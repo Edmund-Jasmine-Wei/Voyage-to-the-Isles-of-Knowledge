@@ -14,7 +14,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -23,6 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /**
  * Port of store.py's Store class: SQLite-backed persistence with the exact
@@ -166,6 +169,27 @@ public class Store {
             backfillCaseNos(conn);
             // 启动即清超期台账（对抗验收 BE-3）：常规清理挂在 dedupRun 入账事务里，这里兜存量与低频写账户。
             pruneLedger(conn, nowMs());
+            // 里程碑启用回填（openspec milestone-streak design D5）：表为空且未记哨兵时对该库存量做一次
+            // 静默重放，老账户上线首日档案即真实完整；回填只写表、不产事件，前端 toast 只跟现场事务挂钩，天然不弹。
+            // 对抗评审 BE-7：空表不再是唯一判据——真无里程碑的账户每次启动/每次开壳只扫这一次
+            // （backfillMilestones 收尾落 milestones_backfill_done 哨兵），此后启动 O(1)；
+            // 备份还原（replaceWithV1/V2）仍显式重放，不受哨兵约束。
+            try (Statement ms = conn.createStatement();
+                 ResultSet seen = ms.executeQuery("SELECT 1 FROM milestones LIMIT 1")) {
+                if (!seen.next()) {
+                    boolean replayed;
+                    try (PreparedStatement ps = conn.prepareStatement(
+                            "SELECT 1 FROM meta WHERE key='milestones_backfill_done'");
+                         ResultSet done = ps.executeQuery()) {
+                        replayed = done.next();
+                    }
+                    if (!replayed) {
+                        backfillMilestones(conn);
+                    }
+                }
+            } catch (SQLException legacy) {
+                // 回填失败绝不阻塞启动：三键自启用日起由实时判定继续补记（宁缺毋滥，不虚报）。
+            }
         } catch (SQLException | IOException e) {
             throw new Problem("数据库初始化失败。", 500);
         } finally {
@@ -426,6 +450,10 @@ public class Store {
             if (!threads.isEmpty()) {
                 out.put("threads", threads);
             }
+            // 里程碑投影（openspec milestone-streak design D4，跨路契约钉死）：顶层键 milestones，
+            // 键与 DB 逐字相同，值 {day,ts}；未达成的键不出现；全空时为空对象（不是缺字段）；
+            // summary=1 形态同样携带（数据量极小，离线快照 mirrorGet 走 summary 天然带得走）。
+            out.put("milestones", milestoneProjection(conn));
             return out;
         });
     }
@@ -737,6 +765,12 @@ public class Store {
                 ps.setString(2, threadId);
                 ps.executeUpdate();
             }
+            // 里程碑钩子（design D2）：胜与险胜都算把利维坦打空（自己也碎过贝）；休庭待考不计。
+            // 同事务复查闭环谓词——判决常是闭环的最后一块拼图。全部 INSERT OR IGNORE，重放免疫。
+            if (MS_WIN_OUTCOMES.contains(outcome) && !threadSampleTainted(conn, threadId)) {
+                insertMilestone(conn, MS_COURT_WIN, threadId, nowMs());
+            }
+            hookThreadClose(conn, threadId);
         });
         return read(conn -> thread(conn, threadId));
     }
@@ -1204,6 +1238,9 @@ public class Store {
             }
             insertThread(conn, order("id", id, "title", title, "note", note, "claim", claim, "open", open,
                     "created", now, "updated", now, "members", members), position);
+            // 里程碑钩子（design D2）：新建线程也复查闭环（createThread 本身不带判决书，通常空转，
+            // 但判定统一挂事务、不为某条路径开后门）。
+            hookThreadClose(conn, id);
         });
         return read(conn -> thread(conn, id));
     }
@@ -1308,6 +1345,8 @@ public class Store {
                     ps.executeUpdate();
                 }
             }
+            // 里程碑钩子（design D2）：覆盖"先判决后补主张/后补碎片"的反向闭环路径。
+            hookThreadClose(conn, id);
         });
         return read(conn -> thread(conn, id));
     }
@@ -2038,6 +2077,11 @@ public class Store {
             }
             Map<String, Object> trow = firstRow(conn,
                     "SELECT * FROM point_progress WHERE point_id=?", pointId);
+            // 里程碑钩子（design D2/D3）：本次答对、且答对【之前】保持率 R<0.6（真沉没，非仅到期）才算复活。
+            // R 必须按未落库的旧行算——写库后 correct/day 已更新，口径就漂了。示例课不判。
+            if (ok) {
+                hookRevival(conn, courseId, pointId, trow, day);
+            }
             long tries = (trow != null ? ((Number) trow.get("tries")).longValue() : 0) + 1;
             long correct = (trow != null ? ((Number) trow.get("correct")).longValue() : 0) + (ok ? 1 : 0);
             long miss = (trow != null ? ((Number) trow.get("miss")).longValue() : 0) + (ok ? 0 : 1);
@@ -2445,8 +2489,27 @@ public class Store {
                 threads.add(validateV2Thread(Check.record(tRaw), fragmentIds, threadIds));
             }
         }
+        // 对抗评审 BE-1：里程碑随备份逐字回迁的导入面。三键白名单外键忽略（前向兼容），
+        // 值只认 ts>0 的毫秒原值（day 是 ts 的派生投影，导入端由 msLocalDay 重导出）；
+        // 坏条目宁缺毋滥跳过——还原后回填照常补漏，绝不让派生数据卡死整份档案的还原。
+        Map<String, Object> milestones = new LinkedHashMap<>();
+        if (data.get("milestones") != null) {
+            Map<String, Object> ms = Check.record(data.get("milestones"));
+            for (String key : List.of(MS_THREAD_CLOSE, MS_COURT_WIN, MS_REVIVAL)) {
+                if (ms.get(key) == null) {
+                    continue;
+                }
+                Map<String, Object> entry = Check.record(ms.get(key));
+                if (entry.get("ts") instanceof Number n && n.longValue() > 0) {
+                    milestones.put(key, order("ts", n.longValue()));
+                }
+            }
+        }
         if (fragments.isEmpty() && threads.isEmpty()) {
-            return order("version", 2, "name", name, "courses", courses);
+            if (milestones.isEmpty()) {
+                return order("version", 2, "name", name, "courses", courses);
+            }
+            return order("version", 2, "name", name, "courses", courses, "milestones", milestones);
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("version", 2);
@@ -2457,6 +2520,9 @@ public class Store {
         }
         if (!threads.isEmpty()) {
             out.put("threads", threads);
+        }
+        if (!milestones.isEmpty()) {
+            out.put("milestones", milestones);
         }
         return out;
     }
@@ -2534,6 +2600,9 @@ public class Store {
             st.execute("DELETE FROM citations");
             st.execute("DELETE FROM courses");
             st.execute("DELETE FROM meta");
+            // 里程碑随全量置换一起清空：它是数据派生的"真值"，置换后紧跟 backfillMilestones
+            // 从刚导入的 threads/debates/attempts 重放重建（个人备份还原=自己的历史，理应在场）。
+            st.execute("DELETE FROM milestones");
         }
     }
 
@@ -2639,6 +2708,8 @@ public class Store {
             for (Map<String, Object> course : (List<Map<String, Object>>) validated.get("courses")) {
                 insertV1Course(conn, course, position++, used);
             }
+            // v1 无 threads/debates：只会回填出复活——导入的历史确有其事，静默记真值不弹事件。
+            backfillMilestones(conn);
         });
         return workspace();
     }
@@ -2667,6 +2738,21 @@ public class Store {
             for (Object tRaw : (List<?>) validated.getOrDefault("threads", List.of())) {
                 insertThread(conn, (Map<String, Object>) tRaw, threadPosition++);
             }
+            // 对抗评审 BE-1（must-fix）：备份自带的里程碑原值先落键——真首达时刻以文件为准，
+            // 优先于重放推算（判决导出面每线程只有最近 5 份，重放窗口不足以找回所有首胜）。
+            // ref_id 不进备份形状（投影只有 {day,ts}），还原后留空不碍契约。
+            if (validated.get("milestones") instanceof Map<?, ?> mm) {
+                for (Map.Entry<?, ?> e : mm.entrySet()) {
+                    if (e.getValue() instanceof Map<?, ?> value && value.get("ts") instanceof Number n
+                            && n.longValue() > 0) {
+                        insertMilestone(conn, String.valueOf(e.getKey()), null, n.longValue());
+                    }
+                }
+            }
+            // 备份还原后重放历史（design D5 同源逻辑）：还原的就是本人档案，
+            // 三键理应从导入数据如实重建；INSERT OR IGNORE 天然幂等——上面已落的原值不会被改写，
+            // 重放只为旧备份（无 milestones 字段）与漏键补史。
+            backfillMilestones(conn);
         });
         return workspace();
     }
@@ -2852,6 +2938,12 @@ public class Store {
         if (ws.containsKey("threads")) {
             data.put("threads", ws.get("threads"));
         }
+        // 对抗评审 BE-1（must-fix）：里程碑必须随备份逐字导出。workspace 投影对每线程只带最近
+        // 5 份判决，首胜滑出窗口后"删表重放"再也算不回它——换手机还原即档案虚缺，直接违背
+        // "换手机不虚报"。真值以导出时的投影为准随文件走（投影本就含三键全量，无窗口限制）；
+        // 导入端（validateWorkspaceV2 + replaceWithV2）先落导入原值，回填只补漏。
+        // 旧导入端忽略未知键：向后兼容。
+        data.put("milestones", ws.getOrDefault("milestones", new LinkedHashMap<String, Object>()));
         return order("kind", "zhiyu-backup", "version", 2, "data", data);
     }
 
@@ -3509,6 +3601,319 @@ public class Store {
             }
         });
         return courseWorkspace(courseId);
+    }
+
+    // ------------------------------------------------- milestones（openspec milestone-streak）
+
+    /** 三真值键（跨路契约钉死字面，DB 键与投影键逐字相同）。 */
+    static final String MS_THREAD_CLOSE = "first-thread-close";
+    static final String MS_COURT_WIN = "first-court-win";
+    static final String MS_REVIVAL = "first-revival";
+
+    /** 胜诉枚举：胜与险胜都算把利维坦打空（险胜只是自己也碎过贝）；休庭待考不算。 */
+    private static final Set<String> MS_WIN_OUTCOMES = Set.of("胜", "险胜");
+
+    /** 日形判别（复刻 tide.js isDay）：只查 \d{4}-\d{2}-\d{2} 字面，与 JS 正则一致不做历法校验。 */
+    private static final Pattern MS_DAY = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+
+    /**
+     * 复活回填的行预算（design D5 降级兜底）：个人库 attempts 量级小，重放一次的成本可控；
+     * 超预算时放弃复活回填（胜诉/闭环照常），后续实时判定从启用日起继续记——回填宁缺毋滥，
+     * 宁可不补历史，也不拖慢启动或写入没有把握的日期。
+     */
+    private static final long MS_REVIVAL_BACKFILL_BUDGET = 20_000;
+
+    /** 写里程碑：INSERT OR IGNORE——重复事件、并发、op_ledger 超期二次执行都永不改写首达时刻。 */
+    private static void insertMilestone(Connection conn, String key, String refId, long atMs) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT OR IGNORE INTO milestones(key,ref_id,at_ms) VALUES(?,?,?)")) {
+            ps.setString(1, key);
+            ps.setString(2, refId);
+            ps.setLong(3, atMs);
+            ps.executeUpdate();
+        }
+    }
+
+    /**
+     * 线程"示例污染"：任一成员碎片出自示例课即整条线程不记里程碑——示例课上的闭环/胜诉不是
+     * "你自己的第一次"，宁缺毋滥。无碎片的线程没有课程关联，视为真实。
+     *
+     * <p>对抗评审 BE-4 采纳的语义（钉死，MilestoneStoreTest 固化）：污染判定按线程【当前挂着的
+     * 碎片】动态求值——用户删掉示例碎片/整门示例课后，该线程即视为用户自己的线程，其后的闭环/
+     * 胜诉照常落键。这是有意的取舍：threads 表为既有表，加持久污染位要动迁移与备份形状（design
+     * Non-Goal"不改既有列语义"）；而"示例旅程"之后仍在原线程上打赢的每一仗本就是用户自己的真
+     * 行为，只免疫示例在场期间的事件。方向上仍是宁缺毋滥——示例在场期间绝不记，宁可漏记拆干净
+     * 之前的旧事件，也不虚报正在用示例的账户。
+     */
+    private static boolean threadSampleTainted(Connection conn, String threadId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT 1 FROM thread_fragments tf JOIN fragments f ON f.id=tf.fragment_id "
+                        + "JOIN courses c ON c.id=f.course_id "
+                        + "WHERE tf.thread_id=? AND c.created_from_sample IS NOT NULL LIMIT 1")) {
+            ps.setString(1, threadId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
+    /** 闭环谓词（design D2）：主张非空 ∧ 碎片成员≥1 ∧ 判决书留档≥1。 */
+    private static boolean threadClosed(Connection conn, String threadId) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT (SELECT TRIM(claim) FROM threads WHERE id=?) AS claim,"
+                        + "(SELECT COUNT(*) FROM thread_fragments WHERE thread_id=?) AS frags,"
+                        + "(SELECT COUNT(*) FROM debates WHERE thread_id=?) AS debates")) {
+            ps.setString(1, threadId);
+            ps.setString(2, threadId);
+            ps.setString(3, threadId);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                String claim = rs.getString("claim");
+                return claim != null && !claim.isEmpty()
+                        && rs.getLong("frags") >= 1 && rs.getLong("debates") >= 1;
+            }
+        }
+    }
+
+    /** 首次闭环判定（实时事务共用）：谓词成立且线程未被示例污染才落键；INSERT OR IGNORE 幂等。 */
+    private static void hookThreadClose(Connection conn, String threadId) throws SQLException {
+        if (threadClosed(conn, threadId) && !threadSampleTainted(conn, threadId)) {
+            insertMilestone(conn, MS_THREAD_CLOSE, threadId, nowMs());
+        }
+    }
+
+    /**
+     * tide.js dayNum() 的原样复刻。注意这是 m*31+d 的近似口径（月末到月初的月长差会多算空号），
+     * 不是真实天数——前端潮汐图就是按它画保持率的，里程碑判定必须与前端逐位一致，
+     * 所以此处刻意不用 LocalDate 精确差分（口径一致优先于算术精确）。
+     */
+    static long msDayNum(String key) {
+        return Long.parseLong(key, 0, 4, 10) * 372
+                + Long.parseLong(key, 5, 7, 10) * 31
+                + Long.parseLong(key, 8, 10, 10);
+    }
+
+    /**
+     * 复刻 public/tide.js ebb() 的保持率 R（design D2"与 tide.js 同式，Java 侧等价实现并单测对齐"）：
+     * last 可能是答错时存下的答案原话而非日期 → isDay 式判别，不是日期就退到 day 字段；
+     * S = max(0.5, min(30, 2^min(correct,5)) / 2^min(miss,3))，R = e^(−t/S)（t=dayNum 近似日序差）。
+     * 取不到任何可行日时返回 null——与前端 ebb 的 null 分支一致：没有既往练习就没有潮汐，谈不上复活。
+     * 注意：本函数保留 last 优先是纯为与 tide.js 逐位对齐（单测夹具直接喂 last）；里程碑真值判定的
+     * 两个调用方（hookRevival / backfillMilestones 重放）一律 last 传 null，只认 day 口径——
+     * 日期形答案不得翻案（对抗评审 BE-2）。
+     */
+    static Double msEbbR(String last, String day, long correct, long miss, String today) {
+        String lastDay = last != null && MS_DAY.matcher(last).matches() ? last
+                : day != null && MS_DAY.matcher(day).matches() ? day : null;
+        if (lastDay == null || today == null || !MS_DAY.matcher(today).matches()) {
+            return null;
+        }
+        double t = Math.max(0, msDayNum(today) - msDayNum(lastDay));
+        double s = Math.max(0.5, Math.min(30, Math.pow(2, Math.min(correct, 5))) / Math.pow(2, Math.min(miss, 3)));
+        return Math.exp(-t / s);
+    }
+
+    /**
+     * 首次复活判定（design D2/D3）：本次答对、且答对【之前】保持率 R<0.6（真沉没）才记——
+     * 仅到期（R≥0.6）的按时复习不算复活，杜绝"点一下捞→答对=复活"的注水自造。
+     * trow 必须是未落库的旧进度行（写库后 correct/day 已更新，口径就漂了）；
+     * trow=null 表示首答，无前置状态可言；示例课考点不判。
+     */
+    private static void hookRevival(Connection conn, String courseId, String pointId,
+                                    Map<String, Object> trow, String day) throws SQLException {
+        if (trow == null) {
+            return;
+        }
+        try (PreparedStatement ps = conn.prepareStatement(
+                "SELECT 1 FROM courses WHERE id=? AND created_from_sample IS NOT NULL")) {
+            ps.setString(1, courseId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return;
+                }
+            }
+        }
+        // 对抗评审 BE-2：真值判定只认 day 字段——last 是【答错时存下的答案原话】，法考场景里
+        // "填年份/日期"是常态，日期形答案会把按时复习（R≥0.6）误翻成 R≈0 自造复活。recordReview
+        // 从不把真日期写进 last，故 day 字段才是"上次练习日"的唯一可信来源。tide.js 展示口径
+        // （last 优先的 ebb）不动——那是潮汐图的既有语义，与本真值判定解耦。
+        // 对抗评审 BE-3：客户端 day 只过 Check.day（历法合法），不验 ≤ 今天——未来日会虚增 t
+        // 制造假沉没。真值判定按"至到今天"钳制到服务端本地日。云端容器 TZ 未钉时该钳制可能把
+        // 凌晨事件记为未复活（方向=漏记不虚报，宁缺毋滥；后续真正沉没答对照常补记）。
+        String effDay = day;
+        String srv = msLocalDay(nowMs());
+        if (effDay != null && effDay.compareTo(srv) > 0) {
+            effDay = srv;
+        }
+        Double r = msEbbR(null, (String) trow.get("day"),
+                ((Number) trow.get("correct")).longValue(), ((Number) trow.get("miss")).longValue(), effDay);
+        if (r != null && r < 0.6) {
+            insertMilestone(conn, MS_REVIVAL, pointId, nowMs());
+        }
+    }
+
+    /** ts → 本地日 YYYY-MM-DD。前端 dateKey() 同为本地日零填充，LocalDate.toString 形状逐字一致。 */
+    private static String msLocalDay(long ts) {
+        return Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalDate().toString();
+    }
+
+    /** 投影值形状：{day:"YYYY-MM-DD", ts:毫秒long}。 */
+    private static Map<String, Object> msDict(long ts) {
+        Map<String, Object> value = new LinkedHashMap<>();
+        value.put("day", msLocalDay(ts));
+        value.put("ts", ts);
+        return value;
+    }
+
+    /**
+     * 里程碑投影（跨路契约）：顶层键 milestones；键与 DB 逐字相同、值 {day,ts}；
+     * 未达成的键不出现；全空输出空对象 {}（summary=1 同样携带）。
+     * 键序按叙事序 闭环→胜诉→复活 固定，保证同内容重复投影字节稳定（文本路由 ETag 靠这一点）。
+     */
+    private static Map<String, Object> milestoneProjection(Connection conn) throws SQLException {
+        Map<String, Map<String, Object>> rows = new LinkedHashMap<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery("SELECT key, at_ms FROM milestones")) {
+            while (rs.next()) {
+                rows.put(rs.getString(1), msDict(rs.getLong(2)));
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String key : List.of(MS_THREAD_CLOSE, MS_COURT_WIN, MS_REVIVAL)) {
+            Map<String, Object> value = rows.get(key);
+            if (value != null) {
+                out.put(key, value);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * 存量静默回填（design D5）：仅在 milestones 空表时被调用（Store.init 启用时 / 全量置换还原后）。
+     * 三键全部 INSERT OR IGNORE——之后实时判定继续挂载，天然不重复、不改写首达时刻；只写表不产事件。
+     *
+     * <p>首达时刻的取法（注释即决策记录）：
+     * <ul>
+     * <li>first-court-win——取最早一笔胜/险胜判决的 debates.created（这就是事件真时刻；老导入
+     *     带来的 created=0 记录退取该线程 threads.created 兜底，仍不可靠的（≤0）直接不记）。</li>
+     * <li>first-thread-close——三条件"首次同时成立"的精确时刻无法还原（主张设立时间、碎片入题
+     *     时间都没有留档）。取"最早闭环线程的首份判决时刻"：产品主线里判决是闭环的最后一块拼图，
+     *     该值即成立时刻；仅"先判决后补主张"的少数线程会略早于真闭环日。threads.updated 不可靠
+     *     （之后任何无关编辑都会推后它，会把日期报晚），故不取。</li>
+     * <li>first-revival——逐考点按 day 升序（同日按插入序）重放 attempts，复刻 msEbbR 找首个
+     *     "前沉（R<0.6）答对"，跨考点取最早一笔。判定与实时钩子同式：只认 attempt 的 day 字段
+     *     （last=答案原话不得参与真值判定，对抗评审 BE-2 同理），未来日同样钳制到服务端今（BE-3）。
+     *     首答之前无状态，谈不上复活。
+     *     attempts.created 缺时间戳（导入=0）时取该 attempt 的 day 零点本地毫秒；还原带
+     *     milestones 的备份时本重放只会补漏（导入原值先落键，BE-1 修复），旧备份无该字段时
+     *     复活时刻粒度=日（history 投影不留 created，既有精度取舍，新备份经 BE-1 修复后保毫秒）。</li>
+     * </ul>
+     */
+    private static void backfillMilestones(Connection conn) throws SQLException {
+        try (Statement st = conn.createStatement()) {
+            // 胜诉：最早一笔真判决（示例污染线程剔除，定义与实时钩子同源）
+            try (ResultSet rs = st.executeQuery(
+                    "SELECT d.thread_id AS ref, MIN(CASE WHEN d.created>0 THEN d.created ELSE t.created END) AS first_at "
+                            + "FROM debates d JOIN threads t ON t.id=d.thread_id "
+                            + "WHERE d.outcome IN('胜','险胜') "
+                            + "AND NOT EXISTS (SELECT 1 FROM thread_fragments tf "
+                            + "JOIN fragments f ON f.id=tf.fragment_id JOIN courses c ON c.id=f.course_id "
+                            + "WHERE tf.thread_id=d.thread_id AND c.created_from_sample IS NOT NULL) "
+                            + "GROUP BY d.thread_id ORDER BY first_at ASC LIMIT 1")) {
+                if (rs.next() && rs.getLong("first_at") > 0) {
+                    insertMilestone(conn, MS_COURT_WIN, rs.getString("ref"), rs.getLong("first_at"));
+                }
+            }
+            // 闭环：最早满足谓词线程的首份判决时刻（取舍理由见方法注释）
+            try (ResultSet rs = st.executeQuery(
+                    "SELECT t.id AS ref, MIN(CASE WHEN d.created>0 THEN d.created ELSE t.created END) AS first_at "
+                            + "FROM threads t "
+                            + "JOIN thread_fragments tf ON tf.thread_id=t.id "
+                            + "JOIN debates d ON d.thread_id=t.id "
+                            + "WHERE TRIM(t.claim)<>'' "
+                            + "AND NOT EXISTS (SELECT 1 FROM thread_fragments x "
+                            + "JOIN fragments f ON f.id=x.fragment_id JOIN courses c ON c.id=f.course_id "
+                            + "WHERE x.thread_id=t.id AND c.created_from_sample IS NOT NULL) "
+                            + "GROUP BY t.id ORDER BY first_at ASC LIMIT 1")) {
+                if (rs.next() && rs.getLong("first_at") > 0) {
+                    insertMilestone(conn, MS_THREAD_CLOSE, rs.getString("ref"), rs.getLong("first_at"));
+                }
+            }
+        }
+        // 复活：逐考点重放，跨考点取最早一笔；超预算则整体放弃复活回填（见 MS_REVIVAL_BACKFILL_BUDGET 注释）
+        // 与 hookRevival 同口径：last 不参与（BE-2）、attempt 日钳制到服务端今（BE-3，导入/旧端
+        // 补传可能携带未来日，回填真值同样"至到今天"为止）。
+        String bestPid = null;
+        long bestTs = 0;
+        long budget = MS_REVIVAL_BACKFILL_BUDGET;
+        String srvToday = msLocalDay(nowMs());
+        List<String> pointIds = new ArrayList<>();
+        try (Statement st = conn.createStatement();
+             ResultSet rs = st.executeQuery(
+                     "SELECT p.id FROM points p JOIN courses c ON c.id=p.course_id "
+                             + "WHERE c.created_from_sample IS NULL ORDER BY p.rowid")) {
+            while (rs.next()) {
+                pointIds.add(rs.getString(1));
+            }
+        }
+        outer:
+        for (String pid : pointIds) {
+            boolean seen = false;
+            long correct = 0;
+            long miss = 0;
+            String prevDay = null;
+            try (PreparedStatement ps = conn.prepareStatement(
+                    "SELECT ok, day, created FROM attempts WHERE point_id=? ORDER BY day, id")) {
+                ps.setString(1, pid);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        if (budget-- < 0) {
+                            bestPid = null;
+                            break outer;
+                        }
+                        boolean ok = rs.getLong("ok") != 0;
+                        String day = rs.getString("day");
+                        if (day != null && day.compareTo(srvToday) > 0) {
+                            day = srvToday; // BE-3：未来日（错乱时钟/篡改载荷）钳制到服务端今
+                        }
+                        if (seen && ok) {
+                            Double r = msEbbR(null, prevDay, correct, miss, day); // BE-2：只认 day 口径
+                            if (r != null && r < 0.6) {
+                                long ts = rs.getLong("created") > 0 ? rs.getLong("created") : msDayToTs(day);
+                                if (ts > 0 && ts <= nowMs() && (bestPid == null || ts < bestTs)) {
+                                    bestPid = pid;
+                                    bestTs = ts;
+                                }
+                                break; // 该考点的首个复活已找到，换下一个考点
+                            }
+                        }
+                        correct += ok ? 1 : 0;
+                        miss += ok ? 0 : 1;
+                        prevDay = day;
+                        seen = true;
+                    }
+                }
+            }
+        }
+        if (bestPid != null) {
+            insertMilestone(conn, MS_REVIVAL, bestPid, bestTs);
+        }
+        // 哨兵（对抗评审 BE-7）：本库"启用重放"已完整跑过（无论是否命中键），后续启动不再全量扫。
+        // 中途异常走不到这里 → 下次启动自然重试；replaceWithV1/V2 的显式重放同样落哨兵，语义一致。
+        try (PreparedStatement ps = conn.prepareStatement(
+                "INSERT OR REPLACE INTO meta(key,value) VALUES('milestones_backfill_done',?)")) {
+            ps.setString(1, String.valueOf(nowMs()));
+            ps.executeUpdate();
+        }
+    }
+
+    /** day 字符串 → 本地零点毫秒（导入的 attempts 缺 created 时兜底取时刻）；无效日返回 0 不记。 */
+    private static long msDayToTs(String day) {
+        try {
+            return LocalDate.parse(day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+        } catch (RuntimeException e) {
+            return 0;
+        }
     }
 
 }

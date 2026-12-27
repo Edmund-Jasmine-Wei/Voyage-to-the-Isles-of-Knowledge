@@ -40,7 +40,11 @@ function stateFor(a){
  const n=a.items.length;
  if(a.mode==='mix')return {index:0,answers:new Array(n).fill(null),results:new Array(n).fill(null),summary:false};
  if(a.mode==='mock')return {index:0,answers:new Array(n).fill(null),flagged:new Set(),finished:false,results:null,autoSubmit:false,used:0};
- return {view:'work',index:0,answers:new Array(n).fill(null),results:new Array(n).fill(null)};
+ // firstPass：每张工单的"首答即过"记录，只在第一次核对时落笔、"再试一次"不许改写。
+ // 本室收束时全部工单终局已补（nextOpenAfter 只剩全对才触发 showDone），若按终局算
+ // 连对链恒等于满额、纯属注水——所以补帆坞的连对链按【首答】口径（design D6
+ // open question：纳入，语义为首答连过）。
+ return {view:'work',index:0,answers:new Array(n).fill(null),results:new Array(n).fill(null),firstPass:new Array(n).fill(null)};
 }
 function goHome(a){
  navigate(a.returnTo||(a.c&&a.c.id?'atlas/'+a.c.id:'home'));
@@ -336,6 +340,7 @@ function setupMix(ctx){
     '<h2 class="summary-title" tabindex="-1" id="summaryTitle">这一轮，走完了。</h2>'+
     '<p class="summary-sub">'+esc(a.c.name)+' · '+total+' 题 · 即时核对</p>'+
     '<div class="score-line"><b>'+correct+'</b><span>/ '+total+' 题答对<br>答错 '+wrong+' 题　未答 '+skipped+' 题</span></div>'+
+    streakLineHtml(st.results,'summary-sub')+/* 潮汐练台收束（D6）：未答位为 null，天然算断点 */
     '<ol class="summary-list" aria-label="本轮逐题回顾">'+rows+'</ol>'+
    '</div>'+
    '<div class="sheet-actions">'+
@@ -618,6 +623,7 @@ function setupMock(ctx){
      '<span class="stamp" aria-label="已交卷">已<br>交卷</span>'+
     '</div>'+
     '<div class="result-score"><b>'+score+'</b><span>/ '+items.length+' 题答对<br>已答 '+answered+' 题　未答 '+(items.length-answered)+' 题</span></div>'+
+    streakLineHtml(st.results,'result-sub')+/* 一炷香收束（D6）：未答题 ok=false，算断点不注水 */
     '<ol class="result-list" aria-label="逐题结果">'+rows+'</ol>'+
     '<p class="result-note">本轮作答已提交，并按题写入学习记录。</p>'+
     '<div class="result-actions"><button type="button" class="btn ink" data-pr-home>退出测验</button><button type="button" class="btn red" data-mock-again>再考一次</button></div>'+
@@ -867,6 +873,8 @@ function setupWrong(ctx){
   if(st.view!=='work'||st.results[st.index]||!canCheck())return;
   const index=st.index,item=items[index];
   const res=resultFor(item,st.answers[index],false);
+  // 首答只记一次（见 stateFor 注释）：再试一次翻盘不算进连对链。
+  if(st.firstPass[index]==null)st.firstPass[index]=res.ok===true;
   st.results[index]=res;
   queueMark(a,item,res,()=>syncMiss(index));
   renderWorkOrder('feedback');
@@ -892,6 +900,7 @@ function setupWrong(ctx){
    '<h2 class="done-title" tabindex="-1" id="doneTitle">补好了，再出发。</h2>'+
    '<p class="done-copy">'+esc(a.c.name)+' 的 '+total+' 张错题工单，已经全部补上。下一轮遇上它们，就不再是漏点。</p>'+
    '<div class="done-count"><b>'+total+'</b><span>/ '+total+' 张　全部已补</span></div>'+
+   streakLineHtml(st.firstPass,'done-copy')+/* 补帆坞收束（D6）：按首答口径的连对链，全首答皆失手则整行撤下 */
    '<div class="done-actions">'+
     '<button type="button" class="btn outline" data-pr-home>退出本轮</button>'+
     '<button type="button" class="btn rust" data-act="again">再来一轮</button>'+

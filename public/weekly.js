@@ -82,6 +82,52 @@ function wkSeasonStart(state){
   return earliest ? { day: earliest, source: 'earliest-activity' } : null;
 }
 
+// —— 航程里程碑（milestone-streak D7）——
+/* computeMilestones(state, marks) → 「航程里程碑」段的纯推导。真值全在服务端：
+   状态三键来自工作区投影 state.milestones（键名与库中 milestones 表逐字一致，
+   值 {day,ts}，未达成的键不出现）；胜/险胜/休庭待考怎么判、示例课怎么剔、老账户
+   怎么回填，全部发生在 Store 的事务里——本函数不读 courses/threads/history，
+   零口径逻辑，前端想虚报都没有素材（design.md 风险段采纳的"判定全交给服务端"）。
+   日期以可靠源为准（对抗评审 BE-5 前端侧）：ts 是 epoch 毫秒真值，本机折算不受服务端
+   时区牵动；容器未钉 TZ 时投影 day 可能整体偏早一天，"认更早"旧口径恰好会选中这个
+   错误日。故有合法 ts 时一律以 wkDayKey(ts) 本机日为准，服务端 day 仅在 ts 缺失/无效时兜底。
+   marks 为可选的本地佐证数组（条目 {kind, day|ts}，kind 用同三键名）：同键给出
+   更早的真实日期时并入取更早者（回填对账口径）；不传时行为不变。
+   值缺日期又无有效 ts 的坏条目宁缺毋滥直接撤行；三键全无 → 空数组 → 整段不渲染
+   （新账户、旧后端无字段、游客态都是这个空态）。返回按 day→ts 升序的 [{key,label,day,ts}]。 */
+const WK_MILESTONES = [
+  ['first-thread-close', '第一条走通的线索'],
+  ['first-court-win', '第一次庭上胜诉'],
+  ['first-revival', '考点第一次重新练稳'],
+];
+function computeMilestones(state, marks) {
+  const src = (state && state.milestones) || {};
+  const list = [];
+  for (const m of WK_MILESTONES) {
+    const v = src[m[0]];
+    if (!v || typeof v !== 'object') continue;
+    const fromTs = wkDayKey(v.ts);
+    let day = fromTs || (/^\d{4}-\d{2}-\d{2}$/.test(String(v.day || '')) ? String(v.day) : '');
+    if (!day) continue;
+    let ts = Number(v.ts) > 0 ? Number(v.ts) : Date.parse(day + 'T12:00:00');
+    for (const e of Array.isArray(marks) ? marks : []) {
+      if (!e || e.kind !== m[0]) continue;
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(String(e.day || '')) ? String(e.day) : wkDayKey(e.ts);
+      if (d && d < day) { day = d; ts = Math.min(ts, Number(e.ts) > 0 ? Number(e.ts) : Date.parse(d + 'T12:00:00')); }
+    }
+    list.push({ key: m[0], label: m[1], day, ts });
+  }
+  list.sort((a, b) => a.day !== b.day ? (a.day < b.day ? -1 : 1) : a.ts - b.ts);
+  return list;
+}
+// 「航程里程碑」段（仅详情页）：三键全空整段撤下；日期复用 wkMD，样式沿用既有条目行。
+function weeklyMilestonesHtml(stateRef, marks) {
+  const list = computeMilestones(stateRef, marks);
+  if (!list.length) return '';
+  return `<div class="sect-h"><h3>航程里程碑</h3><s></s><em>只记第一次 · 服务端留档，换设备不虚报</em></div>
+   <ol class="facts">${list.map(m => `<li class="fact"><span class="when"><b>${h(wkMD(m.day))} 达成</b></span><span class="what">${h(m.label)}</span><span class="out aid">第一次</span></li>`).join('')}</ol>`;
+}
+
 /* 注脚模板选择（独立纯函数，computeWeekly 与测试共用）：
    有捞回 → '这周你把「X」从将沉捞到稳线'；无 → '这周新串了 N 条线索'；
    有活动但没线索 → 天数陈述；全零 → 空态句。 */
@@ -521,6 +567,8 @@ function weeklyPageHtml(data, prevData){
   </div>`;
 
   const note = `<p class="dt-note"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">${wkGlyph(p, 'i')}</svg>所有数字来自你自己的学习记录${data.excludedSamples ? '（示例课程不计入）' : ''}。计数口径：过堂 = 答辩判决按时间落入本周；碎片 / 线索按拾取与串成时间；稳住按记忆潮汐模型（R = e<sup>−t/S</sup>）在本周内的状态估算，与「记忆潮汐」页同源 —— 估算，不是测量；不打分，不预测。</p>`;
+  // 航程里程碑：读服务端投影（state 顶层 milestones 字段）；三键全空整段撤下。
+  const msBlock = weeklyMilestonesHtml(typeof state !== 'undefined' ? state : null);
 
   if (isBlank) {
     return `<div class="wk-page">
@@ -545,6 +593,7 @@ function weeklyPageHtml(data, prevData){
  ${legend}
  <div class="sect-h"><h3>说过的事实</h3><s></s><em>每条记录一行 · 只写日期、名称与结果</em></div>
  <ol class="facts">${facts}</ol>
+ ${msBlock}
  <div class="sect-h"><h3>对照上周</h3><s></s><em>${prevData ? wkMD(prevData.from) + ' — ' + wkMD(prevData.to) + ' · 只有数字差，没有评判' : '本周暂无上周对照'}</em></div>
  ${vsBlock}
  ${note}

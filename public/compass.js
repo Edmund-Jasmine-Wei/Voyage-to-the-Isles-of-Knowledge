@@ -106,6 +106,7 @@ function cdEnd() {
    <div class="cd-score" style="--percent:${pct}%"><b>${pct}<small>%</small></b></div>
    <h1 class="cd-outcome" tabindex="-1">本轮答对 ${ok} / ${n} 题</h1>
    <p class="cd-endnote">${n - ok ? `还有 ${n - ok} 道题偏航，可重练或回行海星图查看。` : '全组航线走通，下一次复习会按间隔安排。'}</p>
+   ${streakLineHtml(results, 'cd-endnote')/* 行海·罗盘结算（D6）：sea.js 串联组卷经 studyPath 走的就是这张 cd-endcard */}
    <div class="actions cd-actions">${btn('exit', practice.returnTo ? '返回行海' : '返回课程', 'book', 'white')}${n - ok ? btn('retry', '重练本轮错题', 'flip') : btn('study', '再来一组', 'flip', '', `data-mode="mix"`)}</div>
   </section>`;
 }

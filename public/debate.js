@@ -576,20 +576,50 @@ function dbAction(a, el) {
       }).catch(e => notify(e.message || '记录失败。', 5000));
   }
   if (a === 'db-save') {
+    if (el && el.disabled) return; // 对抗评审 FE-1：在途即拒——入口同步 disable 之后的二次点击不再发 POST
     const t = dbThread();
     const finals = dbFinals();
     const ok = finals.filter(x => x.ok).length;
     const outcome = d.mHp === 0 && d.pHp === 3 ? '胜' : d.mHp === 0 ? '险胜' : '休庭待考';
     // 本次作答原话随 rounds 上行（text ≤180 本地截断；后端组随后补服务端截断，双保险）。
     const rounds = finals.map(x => ({ kind: x.kind, ok: !!x.ok, hits: x.hits, total: x.total, hint: !!x.hint, text: String(x.text || '').slice(0, 180) }));
+    // 判决前快照：胜诉/闭环两个键若已在服务端投影里（含老账户静默回填的历史第一次），
+    // 本次留档就不算"新出现"，绝不再加里程碑句（回填不当 toast 插播，design D7 红线）。
+    const hadWin = !!(state.milestones && state.milestones['first-court-win']);
+    const hadClose = !!(state.milestones && state.milestones['first-thread-close']);
+    // 对抗评审 FE-1：按钮在整个 async 链（POST + 回取 GET）完成前同步锁死并改文案——
+    // 此前留档中仍可点，双击会并发两次 POST，第二条裸判决句还会覆盖第一条合并里程碑句
+    // （notify 单 toast 替换语义、抑制键已消费=本机永远见不到那次加冕）。失败路径恢复按钮。
+    const label0 = el ? el.textContent : '';
+    if (el) { el.disabled = true; el.textContent = '留档中…'; }
     // 法庭留档离线入队（D4 debates POST）：判决书先按本地战况记进线索，联网补传后对账以服务端为准。
     return apiWrite('POST', '/api/threads/' + t.id + '/debates', { rounds, outcome, boosts: d.boosts || 0 }, () => ({
       ...t, debates: [{ created: Date.now(), outcome, rounds, boosts: d.boosts || 0 }, ...(t.debates || [])], updated: Date.now(),
-    })).then(saved => {
+    })).then(async saved => {
       state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
-      notify(`判决书已存进「${t.title}」· ${outcome} · 说清 ${ok}/${finals.length}`);
-      el.textContent = '已留档 ✓'; el.disabled = true;
-    }).catch(e => notify(e.message || '留档失败。', 5000));
+      // milestone-streak D7：胜诉/闭环的现场见证【合并】进这同一句判决通知——一条消息说清
+      // 判决与第一次，不双弹。判定全在服务端事务（outcome∈{胜,险胜} 记胜诉；主张+碎片+判决书
+      // 三样齐记闭环；示例课剔除），前端零口径：回取投影后只看两键是否【新出现】。
+      // 离线入队态 syncMilestones 不回取（服务端尚未记账）→ 不弹，补传真值静默进航迹页。
+      // msFresh（FE-3 同款因果防线）：跨端/他机先达成的历史键借本次留档浮现时不加冕——
+      // "这是你的第一次"只说今天的真第一次，旧事件静默进航迹页、不写抑制键。
+      let msTail = '';
+      if (!hadWin || !hadClose) {
+        await syncMilestones();
+        const win = !hadWin && milestoneClaimable('first-court-win') && msFresh('first-court-win');
+        const close = !hadClose && milestoneClaimable('first-thread-close') && msFresh('first-thread-close');
+        if (win) msSetSuppressed('first-court-win');
+        if (close) msSetSuppressed('first-thread-close');
+        if (win && close) msTail = ' · 这是你的第一次庭上胜诉，也是第一条走通的线索';
+        else if (win) msTail = ' · 这是你的第一次庭上胜诉';
+        else if (close) msTail = ' · 这是你第一条走通的线索';
+      }
+      notify(`判决书已存进「${t.title}」· ${outcome} · 说清 ${ok}/${finals.length}${msTail}`, msTail ? 6000 : 3000);
+      if (el) { el.textContent = '已留档 ✓'; el.disabled = true; }
+    }).catch(e => {
+      if (el) { el.disabled = false; el.textContent = label0; } // 留档失败把按钮还给用户
+      notify(e.message || '留档失败。', 5000);
+    });
   }
 }
 if (typeof document !== 'undefined') {

@@ -17,6 +17,8 @@ COPY public public
 ENV ZHIYU_BIND=0.0.0.0 \
     ZHIYU_DATA_DIR=/data \
     PORT=8080
+# 投影/里程碑等按"本地日"落字段——容器默认 UTC 会把用户本地 00:00-07:59 的事件记成前一天
+ENV TZ=Asia/Shanghai
 VOLUME /data
 EXPOSE 8080
 CMD ["java", "-jar", "zhiyu.jar"]

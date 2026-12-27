@@ -122,7 +122,9 @@ async function api(url,body,raw=false){
 async function refresh(){
  // offlineSnapshot 态不发无望的网络请求（D2）：界面渲染的就是本地快照对象；补传完成后的真值刷新在组 3。
  if(offlineSnapshot)return state;
- state=await apiGet('/api/workspace?summary=1');return state;
+ state=await apiGet('/api/workspace?summary=1');
+ msProbe(state);// 服务端在场/缺失 milestones 字形的权威读数（FE-2 探针复位线）
+ return state;
 }
 // 资料原文按需取：摘要启动不含页面正文，按 (courseId:sourceId) 取一次、内存缓存 Promise。
 // 并发调用共享同一 Promise（全扫不会重复请求）；失败绝不留在缓存里，下次调用自然重试。
@@ -239,6 +241,92 @@ function setAccountKeyFrom(me){
 // 编码段内不可能出现裸 '|'——前缀边界从此严格。仅用于"前缀扫"的镜像键；workspace 精确键、
 // outbox 的 ak 归属字段（精确比对）都保持原值，不改写存量、不牵连登出恢复。
 function encodeAk(ak){return encodeURIComponent(String(ak==null?currentAccountKey():ak))}
+// —— 里程碑见证层（milestone-streak D1/D7）——
+// 真值全在服务端：三个「第一次」由 Store 在既有事务里 INSERT OR IGNORE 判定、去重、回填，
+// 随工作区投影以顶层字段 milestones（键 first-thread-close / first-court-win / first-revival，
+// 值 {day,ts}；未达成的键不出现）下发。本机的 localStorage 抑制键 zhiyu.ms.<accountKey>.<kind>
+// 只回答"这台设备这个账户要不要弹这一次"——它不是真值：清掉存储至多多见一次见证，
+// 绝不虚报（达成与否一律过投影真值门）。accountKey 与离线快照同源（currentAccountKey），
+// 抑制天然按账户隔离；游客/volatile 没有可写服务也没有真投影，一律不弹、不写键。
+// 调用红线：announceMilestone 只允许出现在【事件发生的现场】（mark 答对后的复活检测、
+// debate.js 判决保存回调的合并见证）；boot / initDB / refresh / 回填等加载路径绝不许调——
+// 老账户回填的历史第一次静默进每周航迹页，不许当 toast 插播。
+function msSuppressed(kind){
+ try{return localStorage.getItem('zhiyu.ms.'+currentAccountKey()+'.'+kind)==='1'}catch{return true}
+}
+function msSetSuppressed(kind){
+ try{localStorage.setItem('zhiyu.ms.'+currentAccountKey()+'.'+kind,'1')}catch{}
+}
+// 现场见证资格：真实账户身份 + 服务端真值在场 + 本机该键尚未弹过。
+// 对抗评审 FE-4：offlineSnapshot 同样是第四道闸——快照态的 state.milestones 是旧镜像真值，
+// 凭它弹庆祝会烧掉抑制键、真值到货后本机永不复现见证（漏弹+键污染），宁缺毋滥。
+let msNoField=false;// 旧后端探针（FE-2）：summary 回包不含 milestones 字段时置位，mark 处停发
+// 每题回取的放大风；任何带字段的服务端回包（syncMilestones/refresh/outboxSyncUi/initDB）复位。
+function msProbe(s){if(s&&typeof s==='object')msNoField=!('milestones'in s);}
+// 陈旧事件闸（FE-3，design D7"每设备首次见证"的措辞因果防线）：投影 ts 有效时折本机日
+// （epoch 毫秒不受服务端时区影响），否则退投影 day；早于本机今天的属于历史事件——
+// 静默进每周航迹页，不当"刚才这一答"的见证插播。不写抑制键（与"未见证的旧里程碑不写键"红线一致），
+// 且键并入投影后写前快照即在场，后续不再回取，天然自收敛。
+function msFresh(kind){
+ const v=(state&&state.milestones&&state.milestones[kind])||null;
+ if(!v||typeof v!=='object')return true;
+ const num=Number(v.ts);
+ let d=num>0&&!Number.isNaN(num)?dayKeyOf(num):'';
+ if(!d&&/^\d{4}-\d{2}-\d{2}$/.test(String(v.day||'')))d=String(v.day);
+ if(!d)return true;
+ return d>=dateKey();
+}
+function dayKeyOf(ts){
+ const d=new Date(ts);
+ return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+function milestoneClaimable(kind){
+ if(guestMode||volatile||offlineSnapshot||!currentAccountKey())return false;// 游客/volatile/快照/无账户键：不弹也不写抑制键
+ if(!(state&&state.milestones&&state.milestones[kind]))return false;
+ return !msSuppressed(kind);
+}
+// 一次性见证：弹 toast 并即刻置抑制键（同键同账户同设备不再弹）。返回是否真的弹了。
+function announceMilestone(kind,msg){
+ if(!milestoneClaimable(kind))return false;
+ msSetSuppressed(kind);
+ notify(msg,6000);
+ return true;
+}
+// 事件现场写成功后回取 summary 投影，只并入 state.milestones 这一个字段：
+// 整体换 state 会让练习进行中的课程/考点对象引用失焦，闭环保守；volatile/游客/快照态
+// 或没有账户键时不回取（拿不到服务端新真值也就不弹，宁缺毋滥）；请求失败静默吞掉。
+async function syncMilestones(){
+ if(volatile||guestMode||offlineSnapshot||!currentAccountKey())return;
+ try{
+  const s=await apiGet('/api/workspace?summary=1');
+  msProbe(s);// 旧后端（字段整体缺失）→ 探针置位，mark 处止风；新后端在场即复位
+  if(s&&s.milestones&&typeof s.milestones==='object')state.milestones=s.milestones;
+ }catch{}
+}
+// —— 本轮最长连对（milestone-streak D6）——
+// 纯前端、纯展示：顺序扫本轮 results 的 ok，取最长一段连续答对；未作答（null/undefined/
+// 缺 ok/ok 非 true）一律算断点，绝不注水。不落库、不跨轮累积——与服务端每考点【跨轮】的
+// 复习连对（track.streak）是两个口径，措辞严格分称：这里只说"本轮最长连对"。
+// 入参兼容三种元素：{ok:true/false} 结果对象（summaryView/cdEnd/练台/一炷香）、
+// null 空洞（跳题/未提交位），以及裸布尔（补帆坞的"首答即过"记录）。
+function longestOkRun(results){
+ if(!Array.isArray(results))return 0;
+ let best=0,run=0;
+ for(const r of results){
+  if(r===true||(r&&r.ok===true)){run+=1;if(run>best)best=run}
+  else run=0;
+ }
+ return best;
+}
+// 收束句的唯一出处：五处收束出口（practice summaryView、cdEnd 结算卡、综合练习/
+// 限时测验/错题重练三室结算）一律经此拼句，措辞钉死"本轮最长连对 N 题"，无评价、
+// 无动效、无催办。N=0（本轮没有一题答对/全部未作答）整行撤下——宁缺毋滥，断链不渲染
+// 成一句丧气话；N=1 如实平淡展示（spec：如实展示、不伪装成更高，且 MUST NOT 附带评价）。
+function streakLineHtml(results,cls){
+ const n=longestOkRun(results);
+ if(n<1)return '';
+ return `<p class="${cls}">本轮最长连对 ${n} 题</p>`;
+}
 function offlineAllowed(){
  if(guestMode)return false;
  if(typeof location==='undefined'||!location.protocol||!location.protocol.startsWith('http'))return false;
@@ -514,6 +602,7 @@ async function outboxSyncUi(){
   const rows=await outboxRows();
   if(rows.some(r=>r.status!=='quarantine'))return true; // 中途刷新=只镜像（quarantine 行是"明示待处置"，不挡翻转）
   state=s;offlineSnapshot=false;volatile=false;outboxDropNotice=false;outbox5xxNotice=false;outboxBackoff=0;
+  msProbe(s);// 补传清空后的真值整体覆盖：探针与投影同步换轨（FE-2）
   try{if(typeof render==='function')render(false)}catch{}
   try{if(typeof header==='function')header()}catch{}
   return true;
@@ -829,6 +918,7 @@ async function initDB(){
    }else ws=await api('/api/migrate',initial());
   }
   state=ws;
+  msProbe(ws);// boot 首读服务端投影：字段在场即复位探针（FE-2），旧后端则从源头止风
  }catch(e){
   if(e&&e.login)throw e;// 登录门已接管画面：交给 app.js 的 boot 失败分支收口，不进临时模式、不设 bootError
   // 四态启动机（offline-mode D2）：网络层失败≠没有数据。本账号有工作区快照就以 offlineSnapshot 启动——
@@ -839,6 +929,7 @@ async function initDB(){
    try{if(offlineAllowed())snap=await idbGet('workspace',accountKey)}catch{}
    if(snap&&Array.isArray(snap.courses)){
     state=snap;offlineSnapshot=true;volatile=false;
+    msProbe(snap);// 镜像自旧后端时同样没有字段：探针如实反映，回线补传后由真值刷新复位
     await restoreOfflineStudy();
     return;
    }
@@ -887,9 +978,21 @@ async function mark(c,p,ok,attempt,mode,questionId){
  // day 口径（D7）：payload 恒定携带客户端作答日——在线直发同样按作答日排期，与补传后口径一致。
  const day=dateKey();
  const body={pointId:p.id,questionId:questionId||null,ok,answer:String(attempt??'').slice(0,180),mode,day};
+ // 复活见证取"写前快照 vs 写后投影"比较：回填的历史 first-revival 在写前就已躺在投影里，
+ // 不会因这次答对被当成"新出现"插播 toast（老账户静默回填红线，见上方调用注释）。
+ const hadRevival=!!(state.milestones&&state.milestones['first-revival']);
  try{
   const r=await apiWrite('POST',`/api/courses/${c.id}/review`,body,()=>{computeLocal(day);return null});
   if(r&&r.track){p.track=r.track;c.updated=Date.now();c.history.push({point:p.id,day:r.track.day,ok,mode})}
+  // milestone-streak D7：答对且服务端确实回包（r.track 在场=在线写成功；离线入队的 echo 是
+  // null，重放后的真值刷新路径永不弹）才回取投影；R<0.6 的沉没判定全在 recordReview 事务里，
+  // 前端零 R 计算，只见证 first-revival 是否【新】出现。announceMilestone 再过真值+抑制双门。
+  // 对抗评审 FE-2 双闩：msNoField（旧后端永远给不出字段，杜绝每题一发的回取放大）与
+  // msSuppressed（本机已见证过，覆盖 state 被 outboxSyncUi 整体换回旧快照的窗口）。
+  if(ok&&r&&r.track&&!hadRevival&&!msNoField&&!msSuppressed('first-revival')){
+   await syncMilestones();
+   if(msFresh('first-revival'))announceMilestone('first-revival','有考点重新练稳了，潮汐为你让路。');
+  }
  }catch(e){notify(e&&e.message||'练习记录未能记入离线队列，请重试。',6000)}
 }
 function navigate(to){

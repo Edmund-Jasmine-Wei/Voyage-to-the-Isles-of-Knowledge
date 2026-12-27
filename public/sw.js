@@ -3,7 +3,7 @@
    导航请求断网回退缓存的壳 "/"——深链的路由在壳内用 hash 解析。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
    缓存名随发版滚动（v3→v4），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v6';
+const CACHE = 'zhiyu-static-v7';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。

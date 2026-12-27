@@ -8,6 +8,17 @@ const vm = require('node:vm');
 const file = path.join(__dirname, '../public/practice.js');
 const source = fs.readFileSync(fs.existsSync(file) ? file : path.join(__dirname, 'practice.js'), 'utf8');
 
+// D6 连对链纯函数住在 core.js（无模块的全局脚本）：按名切出源码放进同一个沙箱，
+// 测试与页面跑的是逐字的同一份实现，不收测试桩、不许两头漂。
+const coreSource = fs.readFileSync(path.join(__dirname, '../public/core.js'), 'utf8');
+const fnSlice = name => {
+  const m = coreSource.match(new RegExp('function ' + name + '\\([^)]*\\)\\{[\\s\\S]*?\\n\\}'));
+  if (!m) throw new Error('core.js 缺少独立成段的函数 ' + name);
+  return m[0];
+};
+const streak = vm.runInNewContext(
+  fnSlice('longestOkRun') + '\n' + fnSlice('streakLineHtml') + '\n({longestOkRun, streakLineHtml})');
+
 // All course data is synthetic. Keep time, dialogs and the review API local
 // so the deadline can be tested without sleeping or touching a database.
 function run() {
@@ -33,6 +44,8 @@ function run() {
     btn: (action, label, icon, cls, attrs) => '<button data-do="' + action + '" ' + (attrs || '') + '>' + label + '</button>',
     reference: () => '原文出处',
     progress: () => '',
+    longestOkRun: streak.longestOkRun,
+    streakLineHtml: streak.streakLineHtml,
     $(selector) { return ({'#fill': input, '#countdown': clock, '#yes': yes})[selector]; },
     $$: () => [],
     routes: [], notices: [], reviews: [],
@@ -277,4 +290,73 @@ test('限时模式确认退出不会保存，手动交卷完整保存', async ()
   submit(t, '甲');
   assert.equal(t.practice.end, true);
   assert.equal(t.reviews.length, 1);
+});
+
+test('longestOkRun：全对=题数、断链取最长段、未作答/null 算断、裸布尔与严格 true', () => {
+  const R = (...v) => v.map(x => (x === null ? null : {ok: x}));
+  assert.equal(streak.longestOkRun(R(true, true, true)), 3);                 // 全对 = 题数
+  assert.equal(streak.longestOkRun(R(true, true, false, true, true, true)), 3); // 对对错对对对 → 3
+  assert.equal(streak.longestOkRun(R(true, false, true, false)), 1);         // 对错对错 → 1
+  assert.equal(streak.longestOkRun(R(null, undefined)), 0);                  // 全未作答 → 0
+  assert.equal(streak.longestOkRun(R(true, true, null, true)), 2);           // null 空洞按断点
+  assert.equal(streak.longestOkRun(R(false, false)), 0);                     // 全错 → 0
+  assert.equal(streak.longestOkRun([true, true, false, true]), 2);           // 补帆坞首答裸布尔
+  assert.equal(streak.longestOkRun([{ok: 'yes'}, {ok: 1}]), 0);             // 只认真 true，不虚报
+  assert.equal(streak.longestOkRun([{ok: false, skipped: true}]), 0);        // 跳过=非连对
+  assert.equal(streak.longestOkRun([]), 0);
+  assert.equal(streak.longestOkRun(undefined), 0);
+  assert.equal(streak.longestOkRun('ttt'), 0);
+});
+
+test('收束页出现"本轮最长连对 N 题"：N=2 取最长段，N=1 平淡如实，N=0 整行撤下', async () => {
+  const t = run(), c = course(3);
+  await t.launchStudy(c, 'mix');
+  submit(t, '甲'); t.quizAction('next');
+  submit(t, '甲'); t.quizAction('next');
+  submit(t, '乙'); t.quizAction('next');
+  assert.equal(t.practice.end, true);
+  assert.match(t.main.innerHTML, /<p class="muted">本轮最长连对 2 题<\/p>/);
+  const b = run();
+  await b.launchStudy(course(2), 'mix');
+  submit(b, '甲'); b.quizAction('next');
+  submit(b, '乙'); b.quizAction('next');
+  assert.match(b.main.innerHTML, /本轮最长连对 1 题/);
+  assert.doesNotMatch(b.main.innerHTML, /本轮最长连对 2 题/);
+  // 全未作答（限时超时自动交卷补空）→ N=0：该行物理不出现，宁缺毋滥
+  const z = run();
+  await z.launchStudy(course(2), 'mock');
+  z.quizView();
+  z.advance(121000);
+  assert.equal(z.practice.end, true);
+  assert.doesNotMatch(z.main.innerHTML, /最长连对/);
+});
+
+test('cdEnd 结算卡挂连对行：同一措辞、N=0 撤行', () => {
+  const compassSrc = fs.readFileSync(path.join(__dirname, '../public/compass.js'), 'utf8');
+  const end = results => vm.runInNewContext(compassSrc + '\ncdEnd()', {
+    practice: {c: {name: '基础会计'}, results, returnTo: 'sea/c1/p1'},
+    h: v => String(v ?? ''),
+    btn: (a, l) => '<button data-do="' + a + '">' + l + '</button>',
+    longestOkRun: streak.longestOkRun,
+    streakLineHtml: streak.streakLineHtml,
+  });
+  assert.match(end([{ok: true}, {ok: true}, {ok: false}]), /<p class="cd-endnote">本轮最长连对 2 题<\/p>/);
+  assert.match(end([{ok: true}, {ok: false}, {ok: true}]), /本轮最长连对 1 题/);
+  assert.doesNotMatch(end([{ok: false}, {ok: false}]), /最长连对/);
+});
+
+test('五处收束出口全部经 streakLineHtml；措辞只在 core.js 拼出一次；sw 滚 v7', () => {
+  const read = n => fs.readFileSync(path.join(__dirname, '../public/' + n), 'utf8');
+  assert.match(read('practice.js'), /function summaryView\(\)\{[\s\S]*?streakLineHtml\(results,'muted'\)/);
+  assert.match(read('compass.js'), /function cdEnd\(\)[\s\S]*?streakLineHtml\(results, 'cd-endnote'\)/);
+  const room = read('practice-room.js');
+  assert.match(room, /streakLineHtml\(st\.results,'summary-sub'\)/); // 潮汐练台
+  assert.match(room, /streakLineHtml\(st\.results,'result-sub'\)/);  // 一炷香
+  assert.match(room, /streakLineHtml\(st\.firstPass,'done-copy'\)/); // 补帆坞=首答口径
+  assert.match(room, /if\(st\.firstPass\[index\]==null\)st\.firstPass\[index\]=res\.ok===true;/);
+  for (const f of ['practice.js', 'compass.js', 'practice-room.js', 'sea.js', 'weekly.js', 'debate.js']) {
+    assert.doesNotMatch(read(f), /本轮最长连对/, f + '：收束句只许由 core.js 单点拼出，防五处漂移');
+  }
+  assert.equal((coreSource.match(/本轮最长连对 \$\{n\} 题/g) || []).length, 1);
+  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v7'/);
 });

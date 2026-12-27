@@ -219,6 +219,7 @@ function summaryView(){
   <div class="q-score" style="--percent:${pct}%"><b>${pct}<small>%</small></b></div>
   <h1 class="q-outcome" tabindex="-1">本轮${flash?'记住':'答对'} ${ok} / ${results.length} ${flash?'张':'题'}</h1>
   <p class="muted">${wrong?`还有 ${wrong} ${flash?'张闪卡':'道题'}可以重练。`:'全部通过，下一次复习会按间隔安排。'}</p>
+  ${streakLineHtml(results,'muted')/* D6 连对链：纯展示一行，措辞在 core 单点拼出 */}
   <div class="actions q-actions">${btn('exit',practice.returnTo?'返回行海':'返回课程','book','white')}${wrong?btn('retry',flash?'重练未记住的卡片':'重练本轮错题','flip'):repeat}</div>
  </section>
  <section class="panel q-review"><h2>本轮回顾</h2>

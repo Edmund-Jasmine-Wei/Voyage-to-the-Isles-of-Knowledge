@@ -225,3 +225,15 @@ CREATE TABLE IF NOT EXISTS op_ledger (
   response TEXT NOT NULL DEFAULT '',
   created INTEGER NOT NULL DEFAULT 0
 );
+
+-- 进步里程碑服务端真值表（openspec milestone-streak，design D1）：键固定三种
+-- first-thread-close / first-court-win / first-revival，ref_id 指向达成事件的线程或考点。
+-- 全部写入走 INSERT OR IGNORE——首达时刻 at_ms 一经写下永不改写（“历史发生过”语义，回退不删）。
+-- 备份导出面逐字携带投影 milestones（对抗评审 BE-1：换手机还原不虚缺），导入先落原值再重放补漏；
+-- 旧导入端忽略未知键。存量库由 Store.init 建表即落地、零迁移；启用重放以 meta 哨兵
+-- milestones_backfill_done 保证每库只跑一次（BE-7）。
+CREATE TABLE IF NOT EXISTS milestones (
+  key TEXT PRIMARY KEY,
+  ref_id TEXT,
+  at_ms INTEGER
+);
