@@ -18,4 +18,4 @@
 
 ## 组 4 · 收口
 - [x] 4.1 node 全绿+strict valid；审计 27 项对账表（每项"修/不修+理由"）写入本 tasks 备注
-- [ ] 4.2 部署（点名批准后）与公网目检；归档同步 honest-presentation 主规格 + local-service-contract 条款
+- [x] 4.2 部署（点名批准后）与公网目检；归档同步 honest-presentation 主规格 + local-service-contract 条款（部署实况 12-27 夜：用户点名批准后自干净 worktree@f52bb01 同版上线，jar 37,562,266B 字节全等，回滚点 zhiyu.jar.pre-honest/public.pre-honest.tgz；公网回读 sw v10/registerLang×3/lang 200/已练对+guestLock×9/示例×5，healthz+能力头绿。英文态实测截图：底栏五钮全英 Start review 等，未覆盖区保中文不空白）
