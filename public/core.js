@@ -109,6 +109,24 @@ function initial(){return {version:1,name:'同学',courses:SAMPLES.map((s,i)=>sa
 // Only offline may switch the app into volatile mode; a server error must surface its reason instead of hiding data loss.
 // opId（对抗验收 FE-2 修复）：白名单写【发起时】就带 X-Op-Id——若请求已在服务端提交、只是响应断在线上，
 // 重放带着同一个 opId 命中 op_ledger 回放首次响应，绝不二次计入（评审实测的"tries=2"就这么修掉）。
+// 账户版首程错误映射（i18n-batch2 D1）：仅 en 态调用；ERR_MAP 由 lang/en.core.js 登记，
+// 词表未加载时 typeof 守卫回落原文。精确命中优先，再试带 {n} 占位的模板键（如存储配额）。
+function errLang(msg){
+ if(Object.prototype.hasOwnProperty.call(ERR_MAP,msg))return ERR_MAP[msg];
+ for(const key of Object.keys(ERR_MAP)){
+  if(key.indexOf('{')<0)continue;
+  const names=[];let re='^';
+  for(const part of key.split(/(\{\w+\})/)){
+   const m=/^\{(\w+)\}$/.exec(part);
+   if(m){names.push(m[1]);re+='(.+?)'}
+   else re+=part.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  }
+  re+='$';
+  const hit=new RegExp(re).exec(msg);
+  if(hit){let out=ERR_MAP[key];for(let i=0;i<names.length;i++)out=out.split('{'+names[i]+'}').join(hit[i+1]);return out}
+ }
+ return msg;
+}
 async function request(method,url,body,raw=false,opId){
  if(guestMode&&String(url).startsWith('/api/')){
   const e=Error('游客模式仅可浏览示例课程；请登录后上传、保存或使用 AI。');e.guest=true;throw e;
@@ -134,6 +152,7 @@ async function request(method,url,body,raw=false,opId){
   // mail 只有登录门那条 401 会带（= 邮件找回通道是否开通），登录页据此显隐“发送重置邮件”。
   let reason='',login=false,mail=false;
   try{const j=await r.json();reason=j&&j.error?String(j.error):'';login=!!(j&&j.login===true);mail=!!(j&&j.mail===true)}catch{}
+  if(reason&&lang()==='en'&&typeof ERR_MAP!=='undefined')reason=errLang(reason);
   const err=Error(reason||'服务返回了错误（'+r.status+'）。');
   err.offline=false;err.status=r.status;if(login){err.login=true;err.mail=mail}throw err;
  }

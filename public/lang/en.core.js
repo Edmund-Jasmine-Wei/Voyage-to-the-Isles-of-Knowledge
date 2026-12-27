@@ -234,4 +234,397 @@ registerLang('en',{
   '第 {n} 章':'Chapter {n}',
   '近 {period} 天答题统计':'Answer activity over the last {period} days', // honest：答题/答对原始计数，无百分比评价
   '答题 {x} 次 · 答对 {y} 次':'Answered {x} times · correct {y} times',
+
+  /* —— i18n-batch2 组 1：账户版首程三面（auth.js / views.js / imports.js） ——
+     每一条均来自接线时收集的原句；未收录的仍由 t() 原样回落中文。 */
+  /* auth.js：登录门 / 找回 / 重置 / 备用码五屏 */
+  '把资料变成考点、练习和复习计划':'Turn materials into review points, practice and a study plan.', // [ glossary 资料+考点+复习计划 ]
+  '导入 PDF、讲义和笔记，拆成能回到原文的考点与练习':'Import PDFs, handouts and notes, broken into review points and practice that link back to the source.', // [ glossary 考点 ]
+  'AI 讲解答疑与出题，答案与结论尽量附回原文出处':'AI explanations, Q&A and question generation, with answers and conclusions tied back to the source wherever possible.',
+  '错题、复习计划与课程包都在个人空间，可随时导出备份':'Wrong answers, your study plan and course packs all live in your personal space and can be exported as a backup at any time.', // [ glossary 错题+复习计划+课程 ]
+  '当前处于离线状态：登录、注册与找回密码需联网后使用。':'You are offline: sign in, sign up and password recovery need a network connection.',
+  '登录':'Sign in',
+  '注册':'Sign up',
+  '用户名':'Username',
+  '2–24 个字符':'2–24 characters',
+  '密码':'Password',
+  '至少 8 位':'At least 8 characters',
+  '确认密码':'Confirm password',
+  '再输一遍':'Enter it again',
+  '找回邮箱':'Recovery email',
+  '选填':'Optional',
+  '忘记密码时发重置链接到这里':'Where to send a reset link if you forget your password',
+  '显示密码':'Show password',
+  '先以游客身份体验':'Try it as a guest',
+  '忘记密码？':'Forgot password?',
+  '隐私与数据说明':'Privacy & data notice',
+  '数据存于本服务器，账户之间相互隔离。忘记口令可用备用码重设{extra}。':'Data is stored on this server, isolated between accounts. You can reset a forgotten password with a backup code{extra}.',
+  '，也可让服务器发一封重置邮件':', or have the server send a reset email',
+  '当前离线，登录与注册需联网后使用；已排队的记录仍在本机，联网后自动补传。':'You are offline. Signing in and signing up need a network connection; queued records stay on this device and will sync automatically once you are online.',
+  '用户名需为 2–24 个字符。':'Username must be 2–24 characters.',
+  '请输入密码。':'Please enter your password.',
+  '密码至少 8 位。':'Password must be at least 8 characters.',
+  '两次输入的密码不一致。':'The two passwords do not match.',
+  '注册中…':'Signing up…',
+  '登录中…':'Signing in…',
+  '操作失败，请稍后重试。':'The action failed. Please try again later.',
+  '若该用户名存在，重置邮件已发出，30 分钟内有效。请检查收件箱与垃圾箱。':'If that username exists, a reset email has been sent and is valid for 30 minutes. Check your inbox and spam folder.',
+  '找回账户 · 知屿行舟':'Recover account · ZhiYu Voyage', // [ glossary 知屿行舟 ]
+  '找回账户':'Recover account',
+  '用户名 + 备用码 + 新密码':'Username + backup code + new password',
+  '注册时用的名字':'The name you signed up with',
+  '备用码':'Backup code',
+  '新密码':'New password',
+  '用备用码重设':'Reset with backup code',
+  '备用码不在手边？向该账户{mail}发一封重置链接':'No backup code at hand? Send a reset link to {mail}.',
+  '注册时绑定的邮箱':'the email bound at registration',
+  '要找回的账户名':'The account name to recover',
+  '发送重置邮件到绑定邮箱':'Send reset email to bound address',
+  '备用码一次一个、用掉即整套换发；重设成功后原来的登录状态会全部退出。':'Each backup code works once; using one reissues the whole set. After a successful reset, all existing sign-ins are signed out.',
+  '返回登录':'Back to sign in',
+  '请输入备用码。':'Please enter a backup code.',
+  '重设中…':'Resetting…',
+  '密码已重设，请用新密码登录。':'Password reset. Sign in with your new password.',
+  '重设失败，请核对备用码后重试。':'Reset failed. Check the backup code and try again.',
+  '请填写要找回的用户名（2–24 个字符）。':'Enter the username to recover (2–24 characters).',
+  '发送中…':'Sending…',
+  '已发送，可再发一次':'Sent — you can send again',
+  '发送失败，请稍后重试。':'Sending failed. Please try again later.',
+  '发送重置邮件':'Send reset email',
+  '重设密码 · 知屿行舟':'Reset password · ZhiYu Voyage', // [ glossary 知屿行舟 ]
+  '重设密码':'Reset password',
+  '邮件链接 · 30 分钟内有效':'Email link · valid for 30 minutes',
+  '确认新密码':'Confirm new password',
+  '重设成功后，这台设备与其他设备上的登录状态都会退出，需要重新登录。':'After a successful reset, you will be signed out on this and all other devices and need to sign in again.',
+  '重设失败，请重新申请一封重置邮件。':'Reset failed. Please request a new reset email.',
+  '我的账户':'My account',
+  '知屿行舟 备用码 · {name}':'ZhiYu Voyage backup codes · {name}', // [ glossary 知屿行舟 ]
+  '生成时间：{time}':'Generated: {time}',
+  '每个备用码只能用一次；用掉任意一个，整套五个立刻作废并换发新的一套。':'Each backup code can be used only once; using any one of the five immediately voids the whole set and issues a new one.',
+  '拿着这份文件的人可以直接重设这个账户的密码——请像保管口令一样保管它。':'Anyone holding this file can reset this account\'s password — keep it as carefully as your password.',
+  '只显示这一次':'Shown only this once',
+  '下载文本':'Download text',
+  '我已保存':'I have saved them',
+  '这五个码是忘记口令时唯一零依赖的出路。下载后请放进你自己的保险处（密码管理器、抽屉里的纸条）；服务器只留它们的哈希，丢了谁也查不出来。':'These five codes are the only self-contained way back in if you forget your password. After downloading, store them somewhere safe of your own (a password manager, a slip of paper in a drawer); the server only keeps their hashes, so no one can look them up if lost.',
+  '知屿行舟-备用码.txt':'ZhiYu-Voyage-backup-codes.txt', // [ glossary 知屿行舟 ]
+  '备用码已换新一套，请收好刚才那份。':'A new set of backup codes has been issued — keep the copy just shown.',
+  '备用码已下载，请立刻收好。':'Backup codes downloaded — put them somewhere safe right away.',
+  '备用码是忘记口令时的第二条出路：在登录页点「忘记密码」，用「用户名 + 备用码 + 新密码」当场重设。每个码只能用一次，用掉即整套换发。':'Backup codes are the second way back if you forget your password: on the sign-in page, choose Forgot password and reset on the spot with username + backup code + new password. Each code works once; using one reissues the whole set.',
+  '重新生成备用码':'Regenerate backup codes',
+  '重新生成会让手上这一套立刻失效；新码只显示一次，请当场下载或抄存。':'Regenerating immediately invalidates the set you have; the new codes are shown only once, so download or copy them now.',
+  '重置邮箱：忘记密码时，服务器只往这个地址发重置链接（不能临时填别人的，防劫持）。':'Reset email: if you forget your password, the server sends reset links only to this address (it cannot be set to someone else on the spot, to prevent hijacking).',
+  '当前绑定':'Currently bound',
+  '未绑定':'Not bound',
+  '保存邮箱':'Save email',
+  '解除绑定':'Unbind',
+  '已绑定找回邮箱。':'Recovery email bound.',
+  '已解除邮箱绑定。':'Recovery email unbound.',
+  '保存失败，请稍后重试。':'Save failed. Please try again later.',
+  '服务器没有返回备用码，请稍后重试。':'The server did not return backup codes. Please try again later.',
+  '重新生成失败，请稍后重试。':'Regeneration failed. Please try again later.',
+
+  /* views.js：首页课程卡 / 复习计划 / 错题本 / 观澜 / 完整知屿页 */
+  '登录后使用':'Sign in to use',
+  '服务器上的个人空间':'Personal space on the server',
+  '本机服务':'Local service',
+  '服务器':'Server',
+  '联系站点管理员在服务器上开启模型后使用「AI 生成」':'ask the site administrator to enable models on the server and use Generate with AI',
+  '配置模型后点击「AI 生成」':'configure a model and click Generate with AI',
+  '由站点配置模型后使用「AI 生成」':'use Generate with AI once the site configures a model',
+  '今日已完成':'Done for today',
+  '先练 {wrong} 道错题':'Practice {wrong} wrong answers first', // [ glossary 错题 ]
+  '考点回顾':'Review point recap', // [ glossary 考点 ]
+  '{done} / {n} 个考点':'{done} / {n} review points', // [ glossary 考点 ]
+  '每天 {minutes} 分钟':'{minutes} minutes per day',
+  '调整计划':'Adjust plan',
+  '再练一次':'Practice again',
+  '根据考试日期、目标和每天可用时间安排练习，先复习答错的考点。':'Schedule practice around your exam date, goal and daily time budget, reviewing missed review points first.', // [ glossary 考点 ]
+  '今日任务':'Today\'s tasks',
+  '考试日程':'Exam schedule',
+  '示例':'Sample',
+  '未设置考试日期':'No exam date set',
+  '示例课':'Sample course', // [ glossary 示例课 ]
+  '已练对 {known}/{n} 考点':'{known}/{n} review points correctly practiced', // [ glossary 考点 ]
+  '编辑考试信息':'Edit exam info',
+  '暂无课程':'No courses yet', // [ glossary 课程 ]
+  '每天按时间预算分配考点。答对的考点依次间隔 1、3、7、14 天再练，考前一天可以提前复习。错题可立即重练。':'Review points are scheduled within your daily time budget. Correct review points come back at 1, 3, 7 and 14 day intervals; you can review early the day before an exam. Wrong answers can be re-practiced immediately.', // [ glossary 考点+错题 ]
+  '答错或标记为没记住的题目会收在这里，练对后自动移出。':'Questions you answered wrong or marked as not remembered are collected here and removed once you practice them correctly.',
+  '重练错题':'Redo wrong answers', // [ glossary 错题 ]
+  '上次作答':'Last answer',
+  '未记住':'Not remembered',
+  '参考答案':'Reference answer',
+  '再练这题':'Practice this question again',
+  '与同学交换课程包，学习进度各自保存。':'Exchange course packs with classmates; learning progress is saved separately for each person.', // [ glossary 课程 ]
+  '导入课程包':'Import course pack', // [ glossary 课程 ]
+  '示例课程':'Sample course', // [ glossary 示例课程 ]
+  '上一门':'Previous course',
+  '下一门':'Next course',
+  '分享我的课程':'Share my courses', // [ glossary 课程 ]
+  '先检查题目、答案与引文，再下载 JSON 课程包，自行发送给同学。只分享有权分发的内容，原始文件和练习记录{where}。':'Review the questions, answers and quotes first, then download a JSON course pack to send to classmates yourself. Share only what you have the right to distribute; original files and practice records {where}.', // [ glossary 课程 ]
+  '留在你的个人空间':'stay in your personal space',
+  '留在本机':'stay on this device',
+  '{n} 个考点':'{n} review points', // [ glossary 考点 ]
+  '预览并分享':'Preview & share',
+  '暂时没有可分享的考点。':'No review points to share yet.', // [ glossary 考点 ]
+  '进入知屿':'Enter ZhiYu Isle', // [ glossary 知屿 ]
+  '进入行海':'Enter Sail', // [ glossary 行海 ]
+  '添加到书架':'Add to bookshelf',
+  'AI 生成':'Generate with AI',
+  '选择题':'Single choice',
+  '多选题':'Multiple select',
+  '判断题':'True / false',
+  '填空题':'Fill in the blank',
+  '闪卡':'Flashcard', // [ glossary 闪卡 ]
+  '简答自评':'Short answer (self-assessed)',
+  '下载本课离线内容':'Download offline content for this course',
+  '考点梳理':'Review point overview', // [ glossary 考点 ]
+  '原始资料':'Source materials', // [ glossary 资料 ]
+  '碎片':'Fragments', // [ glossary 碎片 ]
+  '课程答疑':'Course Q&A', // [ glossary 课程 ]
+  '可以直接阅读原文，或{model}。':'You can read the source text directly, or {model}.',
+  '查看原始资料':'View source materials', // [ glossary 资料 ]
+  '{n} 个片段':'{n} pages',
+  '已拾取 {n} 条碎片':'Picked {n} fragments', // [ glossary 碎片 ]
+  '看考点':'View review points', // [ glossary 考点 ]
+  '查看原文':'View source',
+  '在行海中串联':'String together in Sail', // [ glossary 行海 ]
+  '校对':'Proofread',
+  '提问':'Ask',
+  '单选':'Single choice',
+  '多选':'Multiple select',
+  '判断':'True / false',
+  '填空':'Fill in the blank',
+  '名词解释':'Define the term',
+  '简答':'Short answer',
+  '论述':'Essay',
+  '计算':'Calculation',
+  '本地整理':'Built locally',
+  '题目（{n}）':'Questions ({n})',
+  '答案：':'Answer: ',
+  '得分要点：':'Key points: ',
+  '解析：':'Explanation: ',
+  '闪卡（{n}）':'Flashcards ({n})', // [ glossary 闪卡 ]
+  '讲解':'Explanation',
+  '例子':'Examples',
+  '常见误区':'Common misconceptions',
+  '前置知识点':'Prerequisite knowledge',
+  '考点依据':'Review point source', // [ glossary 考点 ]
+  '继续显示更多考点（余 {n} 个）':'Show more review points ({n} remaining)', // [ glossary 考点 ]
+  '重点':'Key point',
+  '未练习':'Not practiced',
+  '题目加载失败，请稍后重试。':'Failed to load questions. Please try again later.',
+
+  /* imports.js：导入对话框 / 课程设置 / 校对考点 */
+  '课程名称':'Course name', // [ glossary 课程 ]
+  '例如，大学物理':'e.g. University Physics',
+  '考试日期':'Exam date',
+  '目标成绩':'Target score',
+  '每天复习':'Daily review',
+  '{n} 分钟':'{n} min',
+  '请填写课程名称。':'Please enter a course name.', // [ glossary 课程 ]
+  '请检查考试日期。':'Please check the exam date.',
+  '课程设置':'Course settings', // [ glossary 课程 ]
+  '课程封面':'Course cover', // [ glossary 课程 ]
+  '封面 {n}':'Cover {n}',
+  '分享课程':'Share course', // [ glossary 课程 ]
+  '保存设置':'Save settings',
+  '创建课程':'Create course', // [ glossary 课程 ]
+  '正在保存…':'Saving…',
+  '导入复习资料':'Import study material', // [ glossary 资料 ]
+  '导入会把资料写进你的个人空间——游客模式下不可用。请先登录后再上传。':'Importing saves materials to your personal space — not available in guest mode. Sign in before uploading.', // [ glossary 资料+游客模式 ]
+  '添加方式':'How to add',
+  '上传文件':'Upload file',
+  '选择文件':'Choose files',
+  '或拖放到这里':'or drop them here',
+  'PDF、DOCX、PPTX、TXT、MD　每份最多 30 MB，支持多选':'PDF, DOCX, PPTX, TXT, MD — up to 30 MB each, multiple files allowed',
+  '复习资料':'Study material', // [ glossary 资料 ]
+  '粘贴课堂笔记、概念定义，或带答案的题目。建议每行一条。':'Paste class notes, concept definitions, or questions with answers. One item per line is recommended.',
+  '例如，边际成本是增加一单位产量所增加的总成本。':'For example, marginal cost is the total cost added by producing one more unit.',
+  '文本资料类型':'Text material type', // [ glossary 资料 ]
+  '{n} / 500,000 字':'{n} / 500,000 characters',
+  '导入到':'Import into',
+  '在本机整理，每批最多 12 份资料、200 个考点。未提取出考点时保留原文，之后可选择 AI 生成。':'Processed on this device — up to 12 materials and 200 review points per batch. If no review points are extracted, the source text is kept so you can generate them with AI later.', // [ glossary 资料+考点 ]
+  '导入进度':'Import progress',
+  '导入并提取考点':'Import and extract review points', // [ glossary 考点 ]
+  '继续添加文件':'Add more files',
+  '待导入 {n} 份':'{n} to import',
+  '确认保存结果':'Confirm save results',
+  '重试未完成':'Retry unfinished',
+  '粘贴的文本':'Pasted text',
+  '已保存 · {n} 个新考点':'Saved · {n} new review points', // [ glossary 考点 ]
+  '已保存原文 · 暂无新考点':'Source text saved · no new review points', // [ glossary 考点 ]
+  '将一同导入':'Will be imported together',
+  '资料类型 · {label}':'Material type · {label}', // [ glossary 资料 ]
+  '移除文件':'Remove file',
+  '清空文本':'Clear text',
+  '不支持该格式':'Unsupported format',
+  '超过 30 MB':'Larger than 30 MB',
+  '文件为空':'File is empty',
+  '已在列表中':'Already in the list',
+  '本批已满，请分批导入':'This batch is full — import in smaller batches',
+  '{name} 未添加，{issue}。':'{name} was not added: {issue}.',
+  '正文':'Body',
+  '这段文字太长，未粘贴。请分成每份不超过 50 万字的资料。':'This text is too long to paste. Split it into materials of no more than 500,000 characters each.', // [ glossary 资料 ]
+  '正在导入…':'Importing…',
+  '找不到目标课程，请刷新后确认课程是否仍在。':'Target course not found. Refresh and check that the course still exists.', // [ glossary 课程 ]
+  '正在读取':'Reading',
+  '读取资料 {i} / {n}':'Reading materials {i} / {n}', // [ glossary 资料 ]
+  '未读到有效文字，请改用可复制的文档或粘贴文字。':'No readable text found. Use a copyable document or paste the text instead.',
+  '课程或本批次中已有相同内容的资料。':'This course or batch already contains a material with the same content.', // [ glossary 课程+资料 ]
+  '本批合计超过 200 万字，请在本批完成后单独重试。':'This batch exceeds 2,000,000 characters in total. Retry it separately after this batch finishes.',
+  '{name} · 笔记 {n}':'{name} · Notes {n}',
+  '已读取':'Read',
+  '游客模式下不可用。请先登录后再上传资料。':'Not available in guest mode. Sign in before uploading materials.', // [ glossary 游客模式+资料 ]
+  '请先粘贴复习资料。':'Paste study material first.', // [ glossary 资料 ]
+  '请先选择要导入的文件。':'Choose the files to import first.',
+  '每批最多 12 份，粘贴的文本也占一份。请移除部分文件。':'At most 12 items per batch; pasted text counts as one. Remove some files first.',
+  '正在核对上次保存结果':'Checking the previous save result',
+  '目标课程已变更，请重新选择。':'The target course has changed. Please choose it again.', // [ glossary 课程 ]
+  '正在整理考点和练习':'Organizing review points and practice', // [ glossary 考点 ]
+  '正在创建课程':'Creating course', // [ glossary 课程 ]
+  '正在保存':'Saving',
+  '保存资料 {i} / {n}':'Saving materials {i} / {n}', // [ glossary 资料 ]
+  '正在核对保存结果':'Checking the save result',
+  '本批已达 200 个考点上限，完整原文已保留。':'This batch reached the 200 review point limit; the full source text was kept.', // [ glossary 考点 ]
+  '已保存 {n} 份。':'Saved {n} items.',
+  '{n} 份未导入，请检查上方提示。':'{n} items were not imported; check the notices above.',
+  '重试只处理未完成的资料。':'A retry only processes unfinished materials.', // [ glossary 资料 ]
+  '新增 {n} 个考点。':'Added {n} new review points.', // [ glossary 考点 ]
+  '{n} 份暂未提取到新考点，已保留原文，可稍后选择 AI 生成。':'{n} items produced no new review points yet; their source text was kept so you can generate with AI later.', // [ glossary 考点 ]
+  '已保存 {n} 份资料。':'Saved {n} materials.', // [ glossary 资料 ]
+  '另有 {n} 份未添加。':'{n} more items were not added.',
+  '保存结果尚未核对，重试时会先检查已保存的资料。':'The save result has not been verified; a retry will first check the saved materials.', // [ glossary 资料 ]
+  '原文摘录':'Source excerpt',
+  '此考点包含独立题型、闪卡或引文，当前仅可核对原文，保留原有题库。':'This review point has its own question types, flashcards or quotes. Only the source text can be checked here; the existing question bank is preserved.', // [ glossary 考点+闪卡 ]
+  '闪卡 {n} · {front}':'Flashcard {n} · {front}', // [ glossary 闪卡 ]
+  '练习 {n} · {stem}':'Question {n} · {stem}',
+  '引文':'Quote',
+  '考点名称':'Review point name', // [ glossary 考点 ]
+  '考点讲解':'Review point explanation', // [ glossary 考点 ]
+  '点击「AI 出题」会将考点标题及最多 1600 字摘录发送至 {provider}，可能产生费用。请核对草稿后再保存。':'Clicking Generate questions with AI sends the review point title and up to 1,600 characters of excerpt to {provider}; charges may apply. Review the draft before saving.', // [ glossary 考点 ]
+  'AI 出题':'Generate questions with AI',
+  '闪卡正面':'Flashcard front', // [ glossary 闪卡 ]
+  '闪卡背面':'Flashcard back', // [ glossary 闪卡 ]
+  '练习题干（用 ____ 表示空位）':'Question stem (use ____ for the blank)',
+  '正确答案':'Correct answer',
+  '选项（每行一个，填空题留空）':'Options (one per line; leave empty for fill-in questions)',
+  '保存修改':'Save changes',
+  '正在生成…':'Generating…',
+  '除选项外，各项都要填写，每项最多 3000 字。':'All fields except options are required, up to 3,000 characters each.',
+  '请填入 2 至 8 个不同选项，每项最多 3000 字，其中一项须与正确答案一致。':'Enter 2 to 8 distinct options, up to 3,000 characters each; one must match the correct answer.',
+
+  /* i18n-batch2 组 2：workspace.js 首页 / 航卡 / 学习动态 / 搜索 / 侧栏余项
+     原句为 key；zh 恒等直通，未命中回落中文。 */
+  '搜索课程、资料、考点、碎片或线索 (Ctrl + K)':'Search courses, materials, review points, fragments or threads (Ctrl + K)', // [ glossary 课程+资料+考点+碎片+线索 ]
+  '搜索课程、资料、碎片或线索':'Search courses, materials, fragments or threads', // [ glossary 课程+资料+碎片+线索 ]
+  '切换浅色':'Switch to light',
+  '切换深色':'Switch to dark',
+  '切换到浅色':'Switch to light',
+  '切换到深色':'Switch to dark',
+  '游客模式':'Guest mode',                   // [ glossary ]
+  '离线模式':'Offline mode',
+  '临时模式':'Temporary mode',
+  '服务异常':'Service error',
+  '本机工作区':'Local workspace',
+  '工作区':'Workspace',
+  ' · {n} 条未同步':' · {n} unsynced',
+  '下载安卓 App':'Download Android app',
+  '输入课程、文件、原文、碎片或线索关键词':'Enter keywords for courses, files, source text, fragments or threads', // [ glossary 课程+碎片+线索 ]
+  '{failed} 份资料装载失败，其原文暂不参与搜索。':'{failed} materials failed to load; their source text is not searched for now.', // [ glossary 资料 ]
+  '最近打开':'Recently opened',
+  '课程':'Courses',                          // [ glossary ]
+  '{s} 份资料 · {p} 个考点':'{s} materials · {p} review points', // [ glossary 资料+考点 ]
+  '待复习':'Due for review',
+  '错题':'Wrong answers',                    // [ glossary ]
+  '输入关键词可搜到原文段落、考点、碎片与线索。':'Type keywords to search source passages, review points, fragments and threads.', // [ glossary 考点+碎片+线索 ]
+  '，第 {label}':', page {label}',
+  '碎片 · {where}':'Fragment · {where}',     // [ glossary 碎片 ]
+  '资料原文':'Source material',              // [ glossary 资料 ]
+  '线索 · {n} 条碎片':'Thread · {n} fragments', // [ glossary 线索+碎片 ]
+  '匹配结果 · {n}':'Matches · {n}',
+  '，显示前 80 项':', showing the first 80',
+  '先看怎么学':'First, how to study',
+  '间隔复习、主动回忆、错题重练，都有研究依据。':'Spaced review, active recall and redoing wrong answers all have research behind them.', // [ glossary 错题 ]
+  '还有 {n} 个考点待复习{wrong}。':'{n} review points left to review{wrong}.', // [ glossary 考点 ]
+  '，先回顾 {n} 道错题':', review {n} wrong answers first', // [ glossary 错题 ]
+  '今天的考点都复习完了，去行海串一串吧。':'All review points are done for today — go connect them in Sail.', // [ glossary 考点+行海 ]
+  '为这门课添加资料，就能开始整理考点。':'Add material to this course to start organizing review points.', // [ glossary 课程+资料+考点 ]
+  '翻阅资料':'Browse materials',             // [ glossary 资料 ]
+  '上一门课':'Previous course',              // [ glossary 课程 ]
+  '下一门课':'Next course',                  // [ glossary 课程 ]
+  '我的课程':'My courses',                   // [ glossary 课程 ]
+  '错题回顾':'Wrong-answer review',          // [ glossary 错题 ]
+  '全部 {n} 道':'All {n} wrong answers',
+  '暂时没有待重练的错题，继续保持。':'No wrong answers to redo right now — keep it up.', // [ glossary 错题 ]
+  '这门课没有错题，其他课程的错题在错题本里。':'This course has no wrong answers; wrong answers from other courses are in the Wrong-answer book.', // [ glossary 课程+错题+错题本 ]
+  '示例课程 · 可自测，不计入你的战绩':'Sample course · self-tests allowed, not counted in your record.', // [ glossary 示例课程 ]
+  '{n} 份资料':'{n} materials',              // [ glossary 资料 ]
+  '{n} 个待复习':'{n} to review',
+  '进入 {name}':'Enter {name}',
+  '我的第一门课':'My first course',
+  '从一份资料开始':'Start with one material', // [ glossary 资料 ]
+  '上传课件或粘贴笔记，整理考点和知识脉络。':'Upload slides or paste notes to organize review points and connections.', // [ glossary 考点 ]
+  '添加课件或课堂笔记，开始整理考点。':'Add slides or class notes to start organizing review points.', // [ glossary 考点 ]
+  '还有 {n} 个考点待复习{suffix}。':'{n} review points left to review{suffix}.', // [ glossary 考点 ]
+  '，先巩固 {n} 道错题':', consolidate {n} wrong answers first', // [ glossary 错题 ]
+  '，按计划继续吧':', keep going as planned',
+  '今天的任务已完成，试试串联这些考点。':'Today\'s tasks are done — try connecting these review points.', // [ glossary 考点 ]
+  '周日':'Sun',
+  '周一':'Mon',
+  '周二':'Tue',
+  '周三':'Wed',
+  '周四':'Thu',
+  '周五':'Fri',
+  '周六':'Sat',
+  '今天':'Today',
+  '今':'Today',
+  '，':', ',
+  '近 {period} 天答题统计：{days}，合计 {total} 次，答对 {correct} 次':'Answer activity over the last {period} days: {days}, {total} answers, {correct} correct',
+  '{day} {n} 次':'{day} {n} answers',
+  '{date}，{n} 次答题':'{date}, {n} answers',
+  '学习动态':'Learning activity',
+  '答题次数':'Answers',
+  '答对次数':'Correct',
+  '已排除示例课程的学习记录':'Sample-course records excluded', // [ glossary 示例课程 ]
+  '按练习作答次数统计':'Counted by practice answers',
+  '{n} 道错题':'{n} wrong answers',          // [ glossary 错题 ]
+  '示例课程 · 不计入你的战绩':'Sample course · not counted toward your record.', // [ glossary 示例课程 ]
+  '示例课程 · 不计入战绩':'Sample course · not counted in your record.', // [ glossary 示例课程 ]
+  '上一本':'Previous book',
+  '下一本':'Next book',
+  '课程资料':'Course materials',             // [ glossary 课程+资料 ]
+  '搜索全部':'Search all',
+  '收起':'Collapse',
+  '展开全部资料':'Show all materials',       // [ glossary 资料 ]
+  '学考点':'Study review points',            // [ glossary 考点 ]
+  '串知识':'Connect knowledge',
 });
+
+/* 后端中文错误映射表（i18n-batch2 D1；只在 en 态 request() 命中时替换）。
+   键照 java/ 的 Problem/Controller 定稿原句逐字收集；带 {used}/{limit} 的键由 core.js 做占位匹配。
+   后端改字面 => 映射失效并回落原文，绝不空白/乱译。 */
+var ERR_MAP={
+  '请先登录。':'Please sign in first.',
+  '用户名或密码不正确。':'Invalid username or password.',
+  '用户名或备用码不正确。':'Invalid username or backup code.',
+  '该用户名已被占用。':'That username is already taken.',
+  '用户名需为 2–24 个字符。':'Username must be 2–24 characters.',
+  '用户名不能包含控制字符。':'Username cannot contain control characters.',
+  '密码至少 8 个字符。':'Password must be at least 8 characters.',
+  '密码过长（最多 256 个字符）。':'Password is too long (maximum 256 characters).',
+  '密码不能包含控制字符。':'Password cannot contain control characters.',
+  '操作太频繁，请稍后再试。':'Too many attempts. Please try again later.',
+  '操作太频繁，请一分钟后再试。':'Too many attempts. Please try again in a minute.',
+  '重置链接无效或已过期，请重新申请。':'This reset link is invalid or has expired. Please request a new one.',
+  '重置链接无效或已过期。':'This reset link is invalid or has expired.',
+  '邮件找回尚未开通，请改用备用码找回。':'Email recovery is not enabled. Use a backup code instead.',
+  '请填写用户名、备用码和新密码。':'Please enter your username, backup code and new password.',
+  '请填写用户名和密码。':'Please enter your username and password.',
+  '该账号已被停用，请联系站点管理员。':'This account is disabled. Contact the site administrator.',
+  '账户不存在。':'Account not found.',
+  '邮箱格式不正确。':'That email address is not valid.',
+  '绑定邮箱失败。':'Could not bind the recovery email.',
+  '当前任务较多，请稍后再试。':'The service is busy right now. Please try again later.',
+  '模型请求过于频繁，请稍后重试。':'The model is receiving too many requests. Please try again later.',
+  '账户存储空间已满，已用 {used} MB / 上限 {limit} MB，请先删除不需要的课程或资料后重试。':'Storage is full: {used} MB used of {limit} MB. Delete courses or materials you no longer need and try again.',
+};

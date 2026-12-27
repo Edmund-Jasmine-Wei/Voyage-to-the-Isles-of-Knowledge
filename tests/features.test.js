@@ -46,7 +46,7 @@ test('科学方法入口标为循证，研究链接可直接跳转', () => {
   const workspace = read('workspace.js');
   assert.match(workspace, /methods:'循证'/);
   assert.match(workspace, /methods:'科学方法'/);
-  assert.match(workspace, /<nav aria-label="常用入口">\$\{navLink\('home'\)\}\$\{navLink\('methods'\)\}<\/nav>/);
+  assert.match(workspace, /<nav aria-label="\$\{h\(t\('常用入口'\)\)\}">\$\{navLink\('home'\)\}\$\{navLink\('methods'\)\}<\/nav>/);
   assert.match(workspace, /\$\{\['course','sea','threads','shelf'\]\.map\(navLink\)\.join\(''\)\}/);
 });
 

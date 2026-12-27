@@ -54,7 +54,7 @@ test('KNOWN_DEBT 例外清单已封死为空（集成路 honest-3）：禁止再
 test('措辞事实化落地：已练对 n/m 与答题/答对计数上线', () => {
   const atlas = read('atlas'), views = read('views'), ws = read('workspace');
   assert.ok((atlas.match(/已练对/g) || []).length >= 2, 'atlas mastery 与 reader topline 改「已练对」');
-  assert.ok(views.includes('已练对 ${t.known} / ${t.n} 个考点'), 'courseView 进度改事实计数');
+  assert.ok(views.includes("t('已练对 {known} / {n} 个考点'"), 'courseView 进度改事实计数（i18n 批次2 后为词条原句）');
   assert.ok(ws.includes('答对次数') && ws.includes('答题次数'), '学习动态卡改答题/答对原始计数');
   assert.ok(ws.includes("['mastered','按已练对']"), '排序项「掌握进度」改名「按已练对」');
 });

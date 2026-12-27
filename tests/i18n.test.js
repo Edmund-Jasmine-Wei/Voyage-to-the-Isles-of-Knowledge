@@ -38,7 +38,7 @@ function coreApp(options = {}) {
   const store = options.prefs || {};
   const context = {
     console, nodes, crypto: require('node:crypto').webcrypto,
-    fetch: async () => { throw new TypeError('fetch failed'); },
+    fetch: options.fetch || (async () => { throw new TypeError('fetch failed'); }),
     document: {
       documentElement: { dataset: {} }, body: node(),
       querySelector, querySelectorAll: () => [], addEventListener() {}, createElement: node,
@@ -376,6 +376,158 @@ test('白名单外置 JSON 的只减不增机器锁（评审 i18n-5）：ceiling
   }
 });
 
+// ============ i18n-batch2 三面覆盖率 + ERR_MAP 门禁 ============
+
+// 极简 JS 词法扫描：抽出单/双引号字符串与模板字面量的静态片段（跳过注释与正则字面量），
+// 只要含汉字即回报 {val,line}。三面接线后所有可见中文都在 t()/helper 字面量或表键里，
+// 代码里不应再有游离的中文可见串——漏接一条就在这里点名 file:line。
+function scanCjkLiterals(src) {
+  const out = [];
+  let i = 0, line = 1, mode = 'code', prev = '';
+  const stack = [];
+  const push = (val, at) => { if (CJK.test(val)) out.push({ val, line: at }); };
+  while (i < src.length) {
+    const ch = src[i], next = src[i + 1];
+    if (mode === 'code') {
+      if (ch === '\n') { line++; i++; continue; }
+      if (ch === '/' && next === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+      if (ch === '/' && next === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) { if (src[i] === '\n') line++; i++; } i += 2; continue; }
+      if (ch === "'" || ch === '"') {
+        const q = ch; let j = i + 1, buf = '', at = line;
+        while (j < src.length) {
+          const c = src[j];
+          if (c === '\\') { buf += c + (src[j + 1] || ''); j += 2; continue; }
+          if (c === q) { j++; break; }
+          if (c === '\n') line++;
+          buf += c; j++;
+        }
+        push(buf, at); prev = q; i = j; continue;
+      }
+      if (ch === '`') { mode = 'tpl'; prev = '`'; i++; continue; }
+      if (ch === '/') {
+        const isRe = /^([(,=:[!&|?{};]|return|typeof|case|delete|void|in|of|new)$/.test(prev) || prev === '';
+        if (isRe) {
+          let j = i + 1, inClass = false;
+          while (j < src.length) {
+            const c = src[j];
+            if (c === '\\') { j += 2; continue; }
+            if (c === '\n') break;
+            if (c === '[') inClass = true;
+            else if (c === ']') inClass = false;
+            else if (c === '/' && !inClass) { j++; break; }
+            j++;
+          }
+          i = j; prev = '/'; continue;
+        }
+      }
+      if (/\s/.test(ch)) { i++; continue; }
+      if (/[A-Za-z_$]/.test(ch)) { let j = i + 1; while (j < src.length && /[A-Za-z0-9_$]/.test(src[j])) j++; prev = src.slice(i, j); i = j; continue; }
+      if (/[0-9]/.test(ch)) { let j = i + 1; while (j < src.length && /[0-9.]/.test(src[j])) j++; prev = '0'; i = j; continue; }
+      if (ch === '{') { if (stack.length) stack[stack.length - 1]++; prev = ch; i++; continue; }
+      if (ch === '}') {
+        if (stack.length) {
+          stack[stack.length - 1]--;
+          if (stack[stack.length - 1] === 0) { stack.pop(); mode = 'tpl'; i++; prev = '}'; continue; }
+        }
+        prev = ch; i++; continue;
+      }
+      prev = ch; i++; continue;
+    }
+    // template literal static segment
+    let buf = '', at = line;
+    while (i < src.length) {
+      const c = src[i];
+      if (c === '\\') { buf += c + (src[i + 1] || ''); i += 2; continue; }
+      if (c === '`') { push(buf, at); mode = 'code'; prev = '`'; i++; break; }
+      if (c === '$' && src[i + 1] === '{') { push(buf, at); stack.push(1); mode = 'code'; prev = '{'; i += 2; break; }
+      if (c === '\n') line++;
+      buf += c; i++;
+    }
+  }
+  return out;
+}
+
+test('i18n-batch2 覆盖门禁：auth.js / views.js / imports.js / workspace.js 用户可见中文字面量全部入表，漏接点名 file:line', () => {
+  const table = loadEnTable();
+  const allow = new Set(UNTRANSLATED_ALLOWLIST);
+  const BATCH2_FILES = ['auth.js', 'views.js', 'imports.js', 'workspace.js'];
+  const unlisted = [], whitelisted = [];
+  let scanned = 0;
+  for (const f of BATCH2_FILES) {
+    for (const { val, line } of scanCjkLiterals(read(f))) {
+      scanned++;
+      if (Object.prototype.hasOwnProperty.call(table, val)) continue;
+      const where = f + ':' + line + ' ' + JSON.stringify(val);
+      if (allow.has(val)) whitelisted.push(where); else unlisted.push(where);
+    }
+  }
+  assert.ok(scanned >= 250, '扫描器必须真的扫到三面文案（防空跑），实际 ' + scanned);
+  assert.deepEqual(unlisted, [], '三面存在未入表的中文可见串（先补 en.core.js 词条；禁止静默漏网）：\n  ' + unlisted.join('\n  '));
+  assert.deepEqual(whitelisted, [], '三面已接线，不得再靠 untranslated.allowlist.json 兜底（请提表并删白名单条目）：\n  ' + whitelisted.join('\n  '));
+});
+
+function loadErrMap() {
+  const ctx = { registerLang: () => {} };
+  vm.createContext(ctx);
+  vm.runInContext(read('lang/en.core.js'), ctx);
+  return vm.runInContext('ERR_MAP', ctx);
+}
+
+test('ERR_MAP 后端中文错误映射：≥10 条高频原句、值纯英文、占位对称', () => {
+  const map = loadErrMap();
+  const entries = Object.entries(map);
+  assert.ok(entries.length >= 10, 'ERR_MAP 首批至少 10 条，实际 ' + entries.length);
+  for (const [k, v] of entries) {
+    assert.equal(typeof k, 'string'); assert.equal(typeof v, 'string');
+    assert.ok(CJK.test(k), 'ERR_MAP 键必须是后端中文原句：' + JSON.stringify(k));
+    assert.ok(v.length > 0 && !CJK.test(v) && !/[<>]/.test(v), 'ERR_MAP 值必须是非空纯英文：' + JSON.stringify(k) + '→' + JSON.stringify(v));
+    const kp = (k.match(/\{(\w+)\}/g) || []).slice().sort().join();
+    const vp = (v.match(/\{(\w+)\}/g) || []).slice().sort().join();
+    assert.equal(vp, kp, 'ERR_MAP 占位符须与中文键对称：' + JSON.stringify(k));
+  }
+});
+
+test('core.js request()：en 态命中 ERR_MAP 替换（含配额占位），未命中/无映射表/zh 态回落原文', async () => {
+  const errResp = (status, error) => async () => ({ ok: false, status, json: async () => ({ error }) });
+  const en = coreApp({ prefs: { 'zhiyu.lang': 'en' }, fetch: errResp(401, '用户名或密码不正确。') });
+  en.run(read('lang/en.core.js'));
+  const e1 = await en.run(`request('POST','/api/auth/login',{name:'a',password:'b'}).then(()=>null,e=>e)`);
+  assert.equal(e1.message, 'Invalid username or password.', '登录失败原句走映射');
+  const quota = coreApp({ prefs: { 'zhiyu.lang': 'en' }, fetch: errResp(403, '账户存储空间已满，已用 12 MB / 上限 100 MB，请先删除不需要的课程或资料后重试。') });
+  quota.run(read('lang/en.core.js'));
+  const e2 = await quota.run(`request('POST','/api/courses',{}).then(()=>null,e=>e)`);
+  assert.equal(e2.message, 'Storage is full: 12 MB used of 100 MB. Delete courses or materials you no longer need and try again.', '带数字的配额模板同样命中');
+  const miss = coreApp({ prefs: { 'zhiyu.lang': 'en' }, fetch: errResp(400, '未登记的后端消息。') });
+  miss.run(read('lang/en.core.js'));
+  const e3 = await miss.run(`request('POST','/api/x',{}).then(()=>null,e=>e)`);
+  assert.equal(e3.message, '未登记的后端消息。', '映射未覆盖：原样透传，绝不空白');
+  const bare = coreApp({ prefs: { 'zhiyu.lang': 'en' }, fetch: errResp(401, '用户名或密码不正确。') });
+  const e4 = await bare.run(`request('POST','/api/auth/login',{name:'a',password:'b'}).then(()=>null,e=>e)`);
+  assert.equal(e4.message, '用户名或密码不正确。', 'ERR_MAP 未加载（词表失败）时 typeof 守卫回落原文，不抛 ReferenceError');
+  const zh = coreApp({ prefs: { 'zhiyu.lang': 'zh' }, fetch: errResp(401, '用户名或密码不正确。') });
+  zh.run(read('lang/en.core.js'));
+  const e5 = await zh.run(`request('POST','/api/auth/login',{name:'a',password:'b'}).then(()=>null,e=>e)`);
+  assert.equal(e5.message, '用户名或密码不正确。', '中文态零行为变化：即使表在，也不查 ERR_MAP');
+});
+
+test('评审 i18n-7 续：四文件已接线文件禁止把 t 用作局部变量/解构参数', () => {
+  const forms = [
+    [/\b(?:const|let|var)\s+t\s*=/, 'const/let/var t ='],
+    [/(^|[^\w$])t\s*=>/, 't => 箭头参数'],
+    [/\(\s*t\s*[,)]/, '(t, 或 (t)'],
+    [/\[\s*[\w$]+\s*,\s*[\w$]+\s*,\s*t\s*\]/, '[a, b, t] 解构'],
+    [/\[\s*[\w$]+\s*,\s*t\s*\]/, '[a, t] 解构'],
+    [/\(\s*[\w$]+\s*,\s*t\s*[,)]/, '(x, t'],
+  ];
+  for (const f of ['auth.js', 'views.js', 'imports.js', 'workspace.js']) {
+    const src = stripComments(read(f));
+    for (const [re, why] of forms) {
+      const m = src.match(new RegExp(re.source, 'gm'));
+      assert.ok(!m, `${f} 出现「${why}」×${m && m.length}——t 已让给全局 i18n t()，局部改名`);
+    }
+  }
+});
+
 // ============ D6 发版联动 ============
 
 test('sw：CACHE v9、PRECACHE 收录 lang/en.core.js、不留 v8 旧号', () => {
@@ -417,7 +569,8 @@ test('评审 i18n-8：语言包加载失败提示有 LANG_BOOTSTRAP 兜底，en 
 test('评审 i18n-7：已接线 t() 的文件禁止把 t 用作局部变量/解构参数（shadow 页地雷同款规则）', () => {
   // core.js:57 的纪律只查 notify 一处太窄——atlas.js 曾把 MODES/TOP 解构参数叫 t，
   // 局部遮蔽全局 t()，en 态标签要么 TypeError 要么永远翻不了。对本批已接线/即将接线的
-  // 渲染面文件（core/atlas/app/darkroom）全量扫常见形态；views/workspace 尚存的
+  // 渲染面文件（core/atlas/app/darkroom/workspace）全量扫常见形态；workspace 的
+  // const t=stats(…) 已随 i18n-batch2 接线改名（st/tp/th）转正，views 尚存的
   // const t=stats(…) 属后续批次接线前必须改名的账（docs/i18n-roadmap.md P1 债务账本）。
   const forms = [
     [/\b(?:const|let|var)\s+t\s*=/, 'const/let/var t ='],
@@ -427,7 +580,7 @@ test('评审 i18n-7：已接线 t() 的文件禁止把 t 用作局部变量/解�
     [/\[\s*[\w$]+\s*,\s*t\s*\]/, '[a, t] 解构'],
     [/\(\s*[\w$]+\s*,\s*t\s*[,)]/, '(x, t'],
   ];
-  for (const f of ['core.js', 'atlas.js', 'app.js', 'darkroom.js']) {
+  for (const f of ['core.js', 'atlas.js', 'app.js', 'darkroom.js', 'workspace.js']) {
     const src = stripComments(read(f));
     for (const [re, why] of forms) {
       const m = src.match(new RegExp(re.source, 'gm'));
