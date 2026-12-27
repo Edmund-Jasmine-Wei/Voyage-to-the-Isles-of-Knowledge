@@ -14,4 +14,4 @@
 ## 组 3 · 交付
 - [x] 3.1 干净树起实例，英文态截图：登录门/注册校验错/首页/导入框 四屏（表单本体必须见英文）；中文态对照一张
 - [x] 3.2 部署（点名批准后，仅 public 面）；公网回读 + 手机切英看登录页（实况 12-28：用户点名批准后六件热覆盖 auth/core/imports/lang-en/views/workspace 字节全等，公网回读 lang Sign in 命中、auth.js t()×86、首页 200、healthz 绿）
-- [ ] 3.3 归档：interface-language 增补条款入主规格；roadmap 批次 2 划勾
+- [x] 3.3 归档：interface-language 增补条款入主规格；roadmap 批次 2 划勾
