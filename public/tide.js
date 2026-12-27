@@ -87,7 +87,9 @@ function tideSurfacing(data, today) {
 }
 function tideView() {
   const today = dateKey();
-  const data = tideSignals(state.courses, today);
+  // honest-polish D1：与侧栏徽标 navCount('tide') 同源同口径——示例课的种子记录不是你的战绩，
+  // 沉没计数/播报/图/计划一律只算真实课（谓词唯一 c.sample==null，禁第二套判断名）。
+  const data = tideSignals(state.courses.filter(c => c.sample == null), today);
   const body = data.tracked === 0
     ? `<div class="td-empty"><p class="td-calm">海面平静——还没有复习记录。</p>
        <p class="dim">潮汐要等你练过才有浪：每条练习记录都会变成一颗骑在遗忘曲线上的考点。先去练一组。</p>

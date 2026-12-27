@@ -70,8 +70,12 @@ async function settings(){
    queueCopy=`<h3>离线同步队列</h3><p class="muted">${q.queued?`有 ${q.queued} 条记录待同步，联网后会自动补传。`:'没有待同步的记录。'}${q.quarantine.length?` 其中 ${q.quarantine.length} 条补传被服务器拒绝，需要你处理：`:''}</p>${outboxQuarantineHtml(q.quarantine)}`;
   }
  }catch{}
+ // 语言切换（i18n-foundation D2）：三态持久于本机 pref zhiyu.lang，change→reload——
+ // 顶层 const 在加载期烧死文案（sections/MODES），整页重载天然免疫；任何状态（游客/账户/离线）可进设置页。
+ const langRow=`<h3>语言 · Language</h3><label class="field">界面语言 / Interface language<select id="lang-pref">${pick([['auto','跟随系统 · Follow system'],['zh','中文'],['en','English']],pref('lang')||'auto')}</select></label><p class="dim">切换语言将刷新页面；未翻译的部分保持中文。</p>`;
  pop('设置与备份',`<div class="stack">
  ${profile}
+ ${langRow}
  <h3>个人数据</h3><p class="muted">${dataCopy}</p>
  ${dataTools}
  <p class="dim">${dataNote}</p>
@@ -95,12 +99,16 @@ async function settings(){
 function bootBanner(){
  const retry='<button type="button" class="btn white small boot-retry" data-do="retry-boot">重试连接</button>';
  const local=localRuntime();
- if(typeof guestMode!=='undefined'&&guestMode)return `<div class="note guest-note">游客模式：正在浏览示例课程，可自测但不会保存。上传、AI 与个人空间请登录后使用。${btn('guest-login','登录 / 注册','','white small')}</div>`;
+ // i18n P0（评审 i18n-9）：涉数据安全的横幅文案走 txt() 出口（内套全局 t()；沙箱无 t 时原样回落，
+ // zh 输出逐字不变）。本机「启动知屿行舟.cmd」指引含真实文件名，属本机中文世界——不入词表，
+ // 未覆盖面记入 docs/i18n-roadmap.md 债务账本（frontend.test 只桩 h/localRuntime，故这里必须 typeof 防护）。
+ const txt=(s,v)=>typeof t==='function'?t(s,v):String(s==null?'':s).replace(/\{(\w+)\}/g,(m0,k)=>v&&Object.prototype.hasOwnProperty.call(v,k)?String(v[k]):m0);
+ if(typeof guestMode!=='undefined'&&guestMode)return `<div class="note guest-note">${txt('游客模式：正在浏览示例课程，可自测但不会保存。上传、AI 与个人空间请登录后使用。')}${btn('guest-login','登录 / 注册','','white small')}</div>`;
  if(assetBootError)return `<div class="note error">页面资源加载失败：${h(assetBootError)}。${local?'请检查本机服务连接后重试。':'请检查网络连接后重试。'}${retry}</div>`;
  // offlineSnapshot（offline-mode D2）：中性提示而非"数据会丢"的红色警告——这里展示的是本人真实缓存数据。
  if(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)return `<div class="note offline-note">离线模式：正在使用已缓存的 ${typeof state!=='undefined'&&Array.isArray(state.courses)?state.courses.length:0} 门课程，练习记录将联网后自动补传。${retry}</div>`;
- if(volatile)return local?'<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行舟.cmd」打开。'+retry+'</div>':'<div class="note error">未连接服务器，当前为临时模式，刷新后数据不会保留。请检查网络后重试。'+retry+'</div>';
- if(bootError)return `<div class="note error">${local?'本机服务异常':'服务器异常'}：${h(bootError)}。为避免覆盖数据，写入操作会失败，${local?'请查看服务窗口日志后重启服务。':'请稍后重试或联系站点管理员。'}${retry}</div>`;
+ if(volatile)return local?'<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行舟.cmd」打开。'+retry+'</div>':'<div class="note error">'+txt('未连接服务器，当前为临时模式，刷新后数据不会保留。请检查网络后重试。')+retry+'</div>';
+ if(bootError)return `<div class="note error">${txt(local?'本机服务异常：{err}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。':'服务器异常：{err}。为避免覆盖数据，写入操作会失败，请稍后重试或联系站点管理员。',{err:h(bootError)})}${retry}</div>`;
  return '';
 }
 async function retryBoot(){
@@ -152,7 +160,7 @@ function render(scroll=true){
  }else if(page==='course'&&route[2]==='from'&&c?.sources.some(s=>s.id===route[3])){
   ui.src=route[3];ui.panel='points';
  }
- document.title=(c?c.name+' · ':'')+(sections[page]||'练习')+' · 知屿行舟';
+ document.title=(c?c.name+' · ':'')+t(sections[page]||'练习')+' · '+t('知屿行舟');
  main.className='wrap '+(page==='home'?'home':hubPage?'hub-shell':'inner');
  main.innerHTML=bootBanner()+
  (learning&&!c?empty('book','先添加一份学习资料','上传文件或从观澜添加示例课。',btn('import','上传资料','upload')):
@@ -276,33 +284,34 @@ document.addEventListener('click',e=>{
  case 'thread-claim-edit':threadDraft={editClaim:true};return renderThreadModal(threadById(d.t));
  case 'thread-claim-cancel':threadDraft={};return renderThreadModal(threadById(d.t));
  case 'thread-claim-save':{
-  const t=threadById(d.t),v=$('#claim-input')?.value.trim()||'';
-  return saveThread(t,{claim:v}).then(saved=>saved&&renderThreadModal(saved));
+  // 局部线程变量改名 thr——t 已让给全局 i18n t()，遮蔽即地雷（core.js 注释同款纪律）。
+  const thr=threadById(d.t),v=$('#claim-input')?.value.trim()||'';
+  return saveThread(thr,{claim:v}).then(saved=>saved&&renderThreadModal(saved));
  }
  case 'thread-role':{
-  const t=threadById(d.t),m=threadMembers(t).find(x=>x.id===d.f);if(!m)return;
+  const thr=threadById(d.t),m=threadMembers(thr).find(x=>x.id===d.f);if(!m)return;
   const role=m.role===d.r?'':d.r;
-  return saveThread(t,{fragmentIds:membersPayload(t,d.f,{role})}).then(saved=>saved&&renderThreadModal(saved));
+  return saveThread(thr,{fragmentIds:membersPayload(thr,d.f,{role})}).then(saved=>saved&&renderThreadModal(saved));
  }
  case 'thread-why-edit':threadDraft={...threadDraft,editWhy:d.f};return renderThreadModal(threadById(d.t));
  case 'thread-why-cancel':threadDraft={};return renderThreadModal(threadById(d.t));
  case 'thread-why-save':{
-  const t=threadById(d.t),v=$('#why-input')?.value.trim()||'';
-  return saveThread(t,{fragmentIds:membersPayload(t,d.f,{why:v})}).then(saved=>saved&&renderThreadModal(saved));
+  const thr=threadById(d.t),v=$('#why-input')?.value.trim()||'';
+  return saveThread(thr,{fragmentIds:membersPayload(thr,d.f,{why:v})}).then(saved=>saved&&renderThreadModal(saved));
  }
  case 'thread-why-cand':{
-  const t=threadById(d.t);
-  return saveThread(t,{fragmentIds:membersPayload(t,d.f,{why:d.w})}).then(saved=>saved&&renderThreadModal(saved));
+  const thr=threadById(d.t);
+  return saveThread(thr,{fragmentIds:membersPayload(thr,d.f,{why:d.w})}).then(saved=>saved&&renderThreadModal(saved));
  }
  case 'thread-open-add':{
-  const t=threadById(d.t),v=$('#open-input')?.value.trim()||'';
+  const thr=threadById(d.t),v=$('#open-input')?.value.trim()||'';
   if(!v){notify('先写一个问题，哪怕只有一半。');return}
-  return saveThread(t,{open:[...(t.open||[]),v]}).then(saved=>saved&&renderThreadModal(saved));
+  return saveThread(thr,{open:[...(thr.open||[]),v]}).then(saved=>saved&&renderThreadModal(saved));
  }
  case 'open-prism':return openPrism(d.t);
  case 'open-debate':{
-  const t=threadById(d.t);
-  if(!dbCanFight(t)){notify('还没有子弹——先把碎片串进线索，你才有弹药上膛。',6000);return openThread(d.t);}
+  const thr=threadById(d.t);
+  if(!dbCanFight(thr)){notify('还没有子弹——先把碎片串进线索，你才有弹药上膛。',6000);return openThread(d.t);}
   return navigate('debate/'+d.t);
  }
  case 'selftest-start':return selftestStart();
@@ -340,8 +349,8 @@ document.addEventListener('click',e=>{
  case 'tide-open':return navigate('tide');
  case 'tide-schedule':return tideSchedule(d.c,d.p);
  case 'thread-open-del':{
-  const t=threadById(d.t),open=(t.open||[]).filter((_,i)=>i!==Number(d.i));
-  return saveThread(t,{open}).then(saved=>saved&&renderThreadModal(saved));
+  const thr=threadById(d.t),open=(thr.open||[]).filter((_,i)=>i!==Number(d.i));
+  return saveThread(thr,{open}).then(saved=>saved&&renderThreadModal(saved));
  }
  case 'append-thread':return appendThread(d.t,d.f);
  case 'panel':{
@@ -381,6 +390,8 @@ function formEvent(e){
  if(el.id==='period'){ui.period=+el.value;pref('period',ui.period);$('#activity').innerHTML=activity();return}
  if(el.id==='sort'){ui.sort=el.value;pref('sort',ui.sort);render(false);return}
  if(el.id==='wrongCourse'){ui.wrongCourse=el.value;render(false)}
+ // 语言三选：写 pref 即整页刷新（登出同款全局态语义）；change 通道与移动端 select 双通道一致。
+ if(el.id==='lang-pref'){pref('lang',el.value);location.reload();return}
  if(['find','chapter','scope','source-filter'].includes(el.id)){ui.src=$('#source-filter').value;if(el.id==='source-filter'){history.replaceState(null,'','#course/'+current().id+(ui.src?'/from/'+ui.src:''));route=location.hash.slice(1).split('/')}ui.scope=$('#scope').value;$('#points').innerHTML=pointList(current(),$('#find').value,$('#chapter').value)}
 }
 // 微信 X5/iOS 等移动内核的 select 不触发 input——双通道：文本框走 input 实时，下拉走 change 收口

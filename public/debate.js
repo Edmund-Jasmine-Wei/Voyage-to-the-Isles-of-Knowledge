@@ -4,7 +4,40 @@
    命中只作核对参考，"说清了/卡住了"由人自评；怪 HP=回合数，玩家 3 枚心血贝。
    视觉血统 = design-preview/…/35-法庭论辩.html：夜航深色令牌、Georgia+宋体展示字、
    金色只给行动/当前/印章；利维坦矢量、弦月、孤帆、满幅夜海均为纯氛围装饰。 */
-let debate = null, debateTimer, dbAnimT = null;
+let debate = null, debateTimer, dbAnimT = null, dbGuide = null;
+// 关键规则触屏可见（honest-polish D4）：三套血条的一次性图例。
+// 抑制键法抄 atlas.js 的 atlasMakeLitGate，代码独立放本文件；纯展示、可关闭、静态文本无动效（reduced-motion 天然无碍）。
+// 收尾 } 顶格，供 tests/honesty.test.js 以 fnSlice 沙箱取用运行同一实现。
+function dbMakeGuideGate(opts){
+ const key='zhiyu.courtguide.'+(opts.accountKey()||'');
+ let live=false,dismissed=false;
+ return {
+  show:function(){
+   if(dismissed)return false;
+   if(live)return true;
+   try{
+    if(!opts.accountKey())return false;
+    if(opts.seen(key))return false;
+    opts.mark(key);
+    live=true;
+    return true;
+   }catch(e){return false}
+  },
+  dismiss:function(){dismissed=true},
+  isLive:function(){return live&&!dismissed},
+  key:key
+ };
+}
+function dbGuideGate(){
+ return dbMakeGuideGate({
+  accountKey:function(){try{return (typeof currentAccountKey==='function'&&currentAccountKey())||''}catch(e){return ''}},
+  seen:function(k){try{if(localStorage.getItem(k)==='1')return true}catch(e){return true}try{if(sessionStorage.getItem(k)==='1')return true}catch(e){}return false},
+  mark:function(k){try{localStorage.setItem(k,'1')}catch(e){try{sessionStorage.setItem(k,'1')}catch(e2){}}}
+ });
+}
+function dbGuideLegend(){
+ return `<div class="db-guide" role="note"><span class="db-guide-txt"><b>三条计数怎么读：</b>利维坦的触手＝还没被你说清的问；你胸前三枚心血贝＝容错，一题卡住碎一枚；弹匣＝你已串进线索的碎片。</span><button type="button" class="db-guide-x" data-do="db-guide-close" aria-label="关闭图例">知道了</button></div>`;
+}
 const DB_STOP = '的是了在有和与对为只具有等其这那于以及并且但则都就很更最之也叫被将';
 const DB_TAUNTS = {
   找证据: '你只是背下来了，没说清为什么。',
@@ -55,6 +88,7 @@ function dbRounds(t) {
 }
 function dbInit(t) {
   const rounds = dbRounds(t);
+  dbGuide = dbGuideGate(); // 每开一局重置图例门（首局放一次，之后设备级抑制键挡住）
   return { tid: t.id, rounds, i: 0, pHp: 3, mHp: rounds.length, hints: 0, log: [],
     ammo: threadMembers(t).length, badge: true,
     deferred: [], di: 0, reviewDefer: false,
@@ -433,6 +467,7 @@ function debateView() {
   return `<div class="db-court${bruised ? ' dmg' : ''}" id="kraken">
    ${dbDefs()}
    <div class="db-dust" aria-hidden="true"><i></i><i></i><i></i></div>
+   ${dbGuide && dbGuide.show() ? dbGuideLegend() : ''}
    ${dbBar(t)}
    ${dbFlow()}
    <div class="db-roundline">
@@ -469,6 +504,7 @@ function renderDebate() {
 function dbAction(a, el) {
   const d = debate;
   if (!d || dbAnimT) return;
+  if (a === 'db-guide-close') { if (dbGuide) dbGuide.dismiss(); renderDebate(); return; }
   const r = dbCur();
   if (a === 'db-quit') { clearInterval(debateTimer); debate = null; navigate('threads'); return; }
   if (a === 'db-hint') { d.shownHint = true; d.hints += 1; renderDebate(); return; }
@@ -679,7 +715,7 @@ function lobbyView() {
      </div>
      <div class="lb-side">
       ${last ? `<span class="lb-stamp ${last.outcome === '休庭待考' ? 'lose' : ''}">${h(last.outcome)}</span>` : '<span class="lb-untried">从未开庭</span>'}
-      ${ammo ? `<button type="button" class="lb-open" data-do="open-debate" data-t="${h(t.id)}">开庭 ▸</button>` : '<span class="lb-dry">无弹药</span>'}
+      ${ammo ? (typeof guestLock === 'function' ? guestLock(`<button type="button" class="lb-open" data-do="open-debate" data-t="${h(t.id)}">开庭 ▸</button>`) : `<button type="button" class="lb-open" data-do="open-debate" data-t="${h(t.id)}">开庭 ▸</button>`) : '<span class="lb-dry">无弹药</span>'}
      </div>
     </div>`;
   }).join('');
@@ -703,7 +739,7 @@ function lobbyView() {
      <p>你的每一次「串成线索」，都是装进弹匣的一颗子弹。<b>线索越厚，利维坦越难把你问倒。</b></p>
      <span class="lb-count">在册战线 ${ts.length} 条 · 有弹药 ${armed} 条</span>
     </div>
-    ${cards || `<div class="lb-none"><p>港口空着——还没有线索。</p><p class="dim">先去资料里拾取碎片，把它们串成一条线，法庭随时为你亮灯。</p><a class="lb-open" href="#threads">去串线索 ▸</a></div>`}
+    ${cards || `<div class="lb-none"><p>${(typeof guestLocked==='function'&&guestLocked())?'登录后，港口才会为你亮起。':'港口空着——还没有线索。'}</p><p class="dim">${(typeof guestLocked==='function'&&guestLocked())?'拾取碎片、串成线索、登堂辩护都要先有自己的空间。注册后即可开庭。':'先去资料里拾取碎片，把它们串成一条线，法庭随时为你亮灯。'}</p>${(typeof guestLocked==='function'&&guestLocked())?'<button type="button" class="lb-open" data-do="guest-login">登录 / 注册 ▸</button>':'<a class="lb-open" href="#threads">去串线索 ▸</a>'}</div>`}
     ${ts.length && !armed ? '<p class="lb-hint">所有弹匣都是空的——点开任意一条卷宗，把碎片串进来才能开庭。</p>' : ''}
    </main>
   </div>`;

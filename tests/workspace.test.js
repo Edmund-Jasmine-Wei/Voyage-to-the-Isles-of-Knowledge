@@ -85,11 +85,13 @@ test('学习动态柱状图把整体与逐日数值交给读屏',()=>{
  const bars=html.match(/<div class="bars" role="img" aria-label="([^"]*)">/);
  assert.ok(bars,'.bars 需要 role="img" 和整体 aria-label');
  assert.match(bars[1],/^近 7 天答题统计：周[一二三四五六日] 0 次/);
- assert.match(bars[1],/今天 1 次，合计 3 次，正确率 67%$/);
+ assert.match(bars[1],/今天 1 次，合计 3 次，答对 2 次$/,'措辞只给原始计数，不折算正确率');
  assert.match(html,/title="\d+ 月 \d+ 日，2 次答题"/,'逐日提示保留');
+ assert.doesNotMatch(html,/正确率/,'学习动态不再出现"正确率"字样');
+ assert.match(html,/<b>3<\/b> 答题次数<\/span><span><b>2<\/b> 答对次数/,'指标卡改列答题/答对原始计数');
 
  run('state.courses=[{...c,id:"own",sample:null,history:[]}]');
- assert.match(run('activity()'),/role="img" aria-label="近 7 天答题统计：[^"]*合计 0 次，正确率 —"/);
+ assert.match(run('activity()'),/role="img" aria-label="近 7 天答题统计：[^"]*合计 0 次，答对 0 次"/);
 
  run('ui.period=14');
  const label=run('activity()').match(/<div class="bars" role="img" aria-label="([^"]*)">/)[1];

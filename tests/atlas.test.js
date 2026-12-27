@@ -2,7 +2,7 @@
 /* atlas-lights（岛灯）契约测试 —— atlas 此前零逻辑测试，本文件先钉死：
    谓词真值表、known/done/灯 三处同源锁、四象限热区回归、aria 形状、第 5 章注记、
    firstDraw 门 + 抑制键动效门控（含 sessionStorage 降级链）、reduced-motion 必含 animation:none、
-   灯与 pressed 伪元素分层、灯环对底图 WCAG 3:1 对比锁、sw CACHE v8、BANNED 措辞扫描。
+   灯与 pressed 伪元素分层、灯环对底图 WCAG 3:1 对比锁、sw CACHE v9（i18n-foundation 滚号）、BANNED 措辞扫描。
    残余已知缺口（对抗评审定案）：draw() 与 DOM 的接线（litFlags 对齐、endFrame 时序、
    class 拼装）以源码扫描锁定而非 jsdom 行为断言——本仓零依赖、页面是 Shadow DOM，
    全量假 DOM 会复刻浏览器语义反成腐源；接线锁改动即报红，双主题目检列人工项。
@@ -103,8 +103,11 @@ test('aria-label 形状：第 N 章 · 已亮 n/m 考点，满员才追加「已
   assert.match(src, /aria-label="\$\{h\(label\)\}"/);
   assert.match(src, /title="\$\{h\(label\)\}"/);
   assert.doesNotMatch(src, /已掌握 \$\{itemsOf/, 'placard 旧「已掌握」tooltip 已换灯语口径');
-  // 旧屏「已掌握」是待迁移债务：mastery 迷你条、reader topline、空态各留一处，本件不多不少
-  assert.equal((src.match(/已掌握/g) || []).length, 3, '旧债务原样三处，新灯语屏零新增');
+  // honest-polish 组 2：旧「已掌握」债已还清——mastery 迷你条、reader topline、空态全部改「已练对」事实口径，
+  // 全站扫描锁见 tests/honesty.test.js。此处钉死 atlas.js 不再出现"已掌握"。
+  assert.equal((src.match(/已掌握/g) || []).length, 0, 'D2 措辞债清零：atlas 不再出现"已掌握"');
+  assert.doesNotMatch(src, /}%\s*<\/b>|0%\s*<\/b>/, 'atlas 撤裸%大字：mastery 不再渲染百分比 <b>（mini bar 走 class）');
+  assert.ok((src.match(/已练对/g) || []).length >= 2, '已练对事实口径上线（mastery 与 topline）');
 });
 
 test('第 5 章起的「亮 n/m」注记与既有文案前缀原样延续（D5）', () => {
@@ -267,9 +270,9 @@ test('对比锁：灯环轮廓对海图/奶油地≥3:1，金环缘环互辨，p
   assert.equal((kf.match(/--lit-edge/g) || []).length, 2, 'lit-breathe 0/100% 与 45% 两停都锁缘环');
 });
 
-test('sw 滚号 v8，PRECACHE 清单不动（无新素材，D8）', () => {
-  assert.match(sw, /const CACHE = 'zhiyu-static-v8'/);
-  assert.doesNotMatch(sw, /zhiyu-static-v7/, '不留旧号');
+test('sw 滚号 v9，PRECACHE 保留 atlas 两件（i18n-foundation D6 在 v8→v9 之上追加语言文件）', () => {
+  assert.match(sw, /const CACHE = 'zhiyu-static-v10'/);
+  assert.doesNotMatch(sw, /zhiyu-static-v8/, '不留旧号');
   assert.ok(sw.includes("'atlas.js'") && sw.includes("'atlas.css'"), 'atlas 两件仍在清单');
   assert.ok(sw.includes("'assets/atlas-map.webp'"), '地图素材不换（本件零美术）');
 });

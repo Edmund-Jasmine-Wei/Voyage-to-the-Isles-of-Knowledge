@@ -279,7 +279,8 @@
     return courses.map((course, index) => {
       const left = remaining(course);
       const date = course.exam ? parseDay(course.exam) : null;
-      const mastery = stats(course).percent;
+      const st = stats(course);
+      const mastery = st.percent;
       const dateText = date ? `${pad2(date.getMonth() + 1)}.${pad2(date.getDate())} · ${weekday(date)}` : "未设考期";
       let count = "—";
       let unit = "未设考期";
@@ -304,11 +305,11 @@
         <h3>${h(course.name || "未命名课程")}</h3>
         <p class="exam-plaque__chapter">${(course.points || []).length} 个考点${goal}</p>
         <p class="exam-plaque__count"><b>${count}</b><span>${unit}</span></p>
-        <div class="exam-meter" role="progressbar" aria-label="${h(course.name || "课程")}已掌握 ${mastery}%" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${mastery}">
+        <div class="exam-meter" role="progressbar" aria-label="${h(course.name || "课程")}已练对 ${st.known}/${st.n} 考点" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${mastery}">
           <span style="--w:${mastery}%"></span>
         </div>
         <div class="exam-meter__meta">
-          <span>已掌握 ${mastery}%</span>
+          <span>已练对 ${st.known}/${st.n}</span>
           <span>每日 ${Number(course.minutes) || 0} 分</span>
         </div>
       </article>`;
@@ -322,12 +323,13 @@
     }
     return top.map((course, index) => {
       const y = 238 + index * 42;
-      const mastery = Math.max(0, Math.min(100, stats(course).percent));
+      const st = stats(course);
+      const mastery = Math.max(0, Math.min(100, st.percent));
       const width = (210 * mastery / 100).toFixed(1);
       const name = clipText(course.name, 11);
       return `<text x="224" y="${y}" fill="#8B271A" font-family="KaiTi, STKaiti, serif" font-size="11">${ordinal(index)}</text>
         <text x="246" y="${y}" fill="#1A211D" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="15">${h(name)}</text>
-        <text x="456" y="${y}" text-anchor="end" fill="#6B6659" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="11">${mastery}%</text>
+        <text x="456" y="${y}" text-anchor="end" fill="#6B6659" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="11">练对 ${st.known}/${st.n}</text>
         <rect x="246" y="${y + 11}" width="210" height="3" fill="#1A211D" opacity=".1"/>
         <rect x="246" y="${y + 11}" width="${width}" height="3" fill="${BAND_ACCENTS[index % BAND_ACCENTS.length]}"/>`;
     }).join("");
@@ -653,7 +655,7 @@
               <p class="kicker">试程</p>
               <h2 id="exam-title">${examHeading}</h2>
             </div>
-            <p class="band-head__note">按开考先后排。每门课的目标、已掌握与每日可读时长，都写在这块日程牌上。</p>
+            <p class="band-head__note">按开考先后排。每门课的目标、已练对与每日可读时长，都写在这块日程牌上。</p>
           </div>
           <div class="exam-plaques" id="examPlaques">${examPlaquesHTML()}</div>
           <p class="band-note">考试是日子的界碑，不是催命的鼓点。把每一页读完，比把每一天数完更要紧。</p>
@@ -663,7 +665,7 @@
       <footer class="site-foot">
         <div class="wrap site-foot__inner">
           <p class="site-foot__mark">墨海书院 · 青灯课历</p>
-          <p class="site-foot__note">复习计划与错题本的真实工作台。考期、掌握度和学习记录，都来自本机工作区。</p>
+          <p class="site-foot__note">复习计划与错题本的真实工作台。考期、已练对和学习记录，都来自你的工作区。</p>
           <nav class="site-foot__nav" aria-label="页脚导航">
             <a href="#plan">青灯课历</a>
             <a href="#wrong">朱卷勘误</a>

@@ -3,6 +3,8 @@
 // Personal backup / restore go through the local service. Shared course packages keep the v0.1 wire format.
 (() => {
   const BACKUP = 'zhiyu-backup', COURSE = 'zhiyu-course', LIMIT = 128 * 1024 * 1024;
+  // 分版话术（honest-polish D2 收尾/审计 ④）：云端不再让用户"重启本机服务"。
+  const svc = () => (typeof svcName === 'function' ? svcName() : ((typeof localRuntime === 'function' && localRuntime()) ? '本机服务' : '服务器'));
   const fields = ['title','section','reason','body','question','answer','blank','key','quote'];
   const check = (test, msg='文件内容不完整或格式有误。') => { if (!test) throw Error(msg) };
   const record = value => {
@@ -35,7 +37,7 @@
   }
 
   async function exportBackup() {
-    if (volatile) return notify('当前为临时模式，未连接本机服务，无法导出。');
+    if (volatile) return notify('当前为临时模式，未连接' + svc() + '，无法导出。');
     try {
       const data = await apiGet('/api/backup');
       download('知屿行舟-个人备份-'+dateKey(), data);
@@ -79,14 +81,14 @@
     const count = courses.reduce((n,c) => n + (Array.isArray(c?.points) ? c.points.length : 0), 0);
     confirmBox('恢复个人备份',
       '<p>备份属于「'+h(String(data.name || '同学'))+'」，包含 '+courses.length+' 门课程、'+count+' 个考点。</p>'+
-      '<p class="note">恢复会替换本机服务中的 '+state.courses.length+' 门课程、个人设置和全部学习记录。请先下载当前备份，确认文件已保存后再继续。</p>'+
+      '<p class="note">恢复会替换'+svc()+'中的 '+state.courses.length+' 门课程、个人设置和全部学习记录。请先下载当前备份，确认文件已保存后再继续。</p>'+
       btn('transfer-snapshot','先下载当前备份','download','soft','id="transfer-snapshot"'),
       () => applyImport(json, '已恢复个人备份。'), '替换并恢复', true);
     $('#transfer-snapshot').onclick = exportBackup;
   }
 
   function chooseRestore() {
-    if (volatile) return notify('当前为临时模式，未连接本机服务。');
+    if (volatile) return notify('当前为临时模式，未连接' + svc() + '。');
     const input = document.createElement('input');
     input.type = 'file'; input.accept = 'application/json,.json'; input.hidden = true;
     input.oncancel = () => input.remove();

@@ -51,7 +51,7 @@ function seaNodes(pts,current){
   const pieces=String(x.title||'未命名考点').split(' · ');
   const name=pieces.shift(),sub=pieces.join(' · ');
   const abbr=seaAbbr(x);
-  const status=x.track?.ok?'已掌握':missed(x)?'待重练':'待复习';
+  const status=x.track?.ok?'已练对':missed(x)?'待重练':'待复习';
   return `<button type="button" class="v-node${top<42?' north':''}${x.track?.ok?'':' unread'}${i===current?' sel':''}"
    style="--x:${left}%;--y:${top}%" data-vi="${i}" aria-pressed="${i===current}" title="${h(x.title)} · ${status}"
    aria-label="第 ${i+1} 个，${h(x.title)}，${status}">
@@ -117,7 +117,7 @@ function seaView(c){
  const position=topics.indexOf(topic);
  const labels=topics.map((t,i)=>[t.ids[0],`${i+1}. ${t.title}（${t.ids.length} 个考点）`]);
  const known=pts.filter(x=>x.track?.ok).length;
- const wrongAll=state.courses.reduce((a,x)=>a+stats(x).wrong,0);
+ const wrongAll=state.courses.filter(x=>x.sample==null).reduce((a,x)=>a+stats(x).wrong,0);
  return `<div id="voyager">
  <header class="v-nav">
   <a class="v-mark" href="#home"><svg viewBox="0 0 42 46" aria-hidden="true"><path d="M20 4 3 30l17-4Z" fill="#dbeafe"/><path d="m23 13 14 17-14-4z" fill="#91b4da"/><path d="M1 32q20 6 40 0l-8 9H10z" fill="#eacc9a"/><path d="M32 1q.6 7.2 8 8-7.4.8-8 8-.8-7.2-8-8 7.2-.8 8-8" fill="#f3d89e"/></svg>知屿行舟</a>
@@ -128,8 +128,8 @@ function seaView(c){
   </div>
   <div class="v-tools">
    <button type="button" data-do="search-all" aria-label="搜索资料" title="搜索资料">${ico('search',19)}</button>
-   <button type="button" data-do="generate" data-c="${h(c.id)}" class="v-upload" aria-label="AI 生成考点" title="AI 生成考点">${ico('ai',18)}<span>AI 生成</span></button>
-   <button type="button" data-do="add" aria-label="添加资料" title="添加资料">${ico('plus',19)}<span>添加资料</span></button>
+   ${guestLock(`<button type="button" data-do="generate" data-c="${h(c.id)}" class="v-upload" aria-label="AI 生成考点" title="AI 生成考点">${ico('ai',18)}<span>AI 生成</span></button>`)}
+   ${guestLock(`<button type="button" data-do="add" aria-label="添加资料" title="添加资料">${ico('plus',19)}<span>添加资料</span></button>`)}
    <button type="button" data-do="course-menu" data-c="${h(c.id)}" aria-label="课程选项" title="课程选项">${ico('more',19)}</button>
    <button type="button" class="v-user" data-do="settings" aria-label="设置与备份" title="设置与备份">${h(Array.from(state.name)[0]||'同')}</button>
    <button type="button" class="v-menu" aria-label="学习导航" aria-expanded="false" aria-controls="v-navlist">${ico('menu',20)}</button>
@@ -142,13 +142,13 @@ function seaView(c){
     <div><div class="v-meta">${ico('book',17)}<label class="v-course"><select id="choose-course" aria-label="切换课程">${pick(orderedCourses().map(x=>[x.id,x.name]),c.id)}</select></label><i>/</i>
      <label class="v-topic-select" title="${h(topic.title)}"><span aria-hidden="true">第 ${position+1} 组 · ${h(topic.title)}</span>${ico('down',14)}<select id="sea-topic" aria-label="切换学习主题">${pick(labels,topic.ids[0])}</select></label></div>
      <h1>${h(topic.title)}</h1></div>
-    <div class="v-progress"><div>已掌握 <strong>${known} / ${pts.length}</strong></div><progress max="${pts.length}" value="${known}" aria-label="本组掌握进度"></progress></div>
+    <div class="v-progress"><div>已练对 <strong>${known} / ${pts.length}</strong></div><progress max="${pts.length}" value="${known}" aria-label="本组已练对进度"></progress></div>
    </div>
    <div class="v-map" role="group" aria-label="知识星图，选择考点查看讲解">
     <svg class="v-wire" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">${seaWires(pts,edges,index)}</svg>
     ${seaNodes(pts,index)}</div>
    <div class="v-colophon">
-    <div class="v-legend"><span>${ico('target',15)}当前考点</span><span><i></i>已掌握</span><span><i class="dim"></i>待复习</span></div>
+    <div class="v-legend"><span>${ico('target',15)}当前考点</span><span><i></i>已练对</span><span><i class="dim"></i>待复习</span></div>
     <button type="button" class="v-modes" aria-pressed="true" title="显示或隐藏星图刻度与经纬线">${ico('compass',17)}<span>隐藏网格</span></button>
    </div>
   </section>

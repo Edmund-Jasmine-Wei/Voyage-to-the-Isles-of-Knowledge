@@ -112,7 +112,8 @@ public class WebApiController {
      * <p>{@code Current.uid()==null} 就是本机默认模式（AuthFilter 从不写上下文），直接放行，
      * 这是“默认模式行为逐字节不变”的落点；quotaMb<=0 视为不限。读、导出、删除、小编辑
      * 一律不调这个方法，用户永远能瘦身（{@link UserEnvs#usedBytes} 用逻辑口径，删完即回落）。
-     * 文案不提路径、大小等内部信息。
+     * 文案不提路径等内部信息；容量数字按 honest-polish 例外报出（已用/上限 MB，向下取整），
+     * 因为"满没满、该删多少"正是用户下一步行动的依据。
      *
      * <p>两条已知且接受的边界（deploy.md 落地时须原样记录）：
      * ① 软上限——“检查-后-受理”存在 TOCTOU，并发突发的大导入可短时超出配额，幅度至多
@@ -127,8 +128,12 @@ public class WebApiController {
         if (uid == null || quotaMb <= 0) {
             return;
         }
-        if (envs.usedBytes(uid) > quotaMb * MIB) {
-            throw new Problem("账户存储空间已满，请先删除不需要的课程或资料后重试。", 403);
+        long used = envs.usedBytes(uid);
+        if (used > quotaMb * MIB) {
+            // honest-polish D5：403 报出数字，用户知道该删什么量级的东西。取整一律向下——
+            // 宁可少报已用，不四舍五入虚报（数字只会让焦虑提前，不会平反）。
+            throw new Problem("账户存储空间已满，已用 " + (used / MIB) + " MB / 上限 " + quotaMb
+                    + " MB，请先删除不需要的课程或资料后重试。", 403);
         }
     }
 

@@ -17,7 +17,25 @@
   learn:{css:['hub.css'],js:['hub.js']},
   review:{css:['hub.css'],js:['hub.js']}
  };
+ // i18n-foundation D3：语言包组表独立于 GROUPS（features/weekly 的号钉只认 GROUPS 行，语言表旁路不并入）。
+ // 本批只挂 core；后续每批为某组加一行 'lang/en.<组>.js'——只随批次增行、改语言文件必随 sw 滚号（D6）。
+ const LANG_GROUPS={core:'lang/en.core.js'};
  const cssCache=new Map(),jsCache=new Map(),shadowCssCache=new Map(),shadowCssText=new Map();
+ // 语言预载：仅 en 态发起请求——中文态这里一步不进（spec「切回中文零成本」=页面态零注入零执行；
+ // 词表在 sw.js PRECACHE 的装机期预取是「断网切英」的既定代价，中文页面从不执行它）。
+ // 词表是可失败的叠加层：任一语言文件加载失败=静默保持中文，绝不 reject 路由、绝不报错横幅连发（只提示一次）。
+ let langNoticeShown=false;
+ async function ensureLang(page){
+  if(typeof lang!=='function'||lang()!=='en')return;
+  // loadJs 按 URL 去重：成功后恒瞬时；失败会被逐出缓存，下次路由切换自然重试（网络恢复即自愈）。
+  try{await loadJs(LANG_GROUPS.core)}
+  catch(err){
+   if(!langNoticeShown){langNoticeShown=true;try{if(typeof notify==='function')notify('英文文案稍后可用，界面暂以中文继续。')}catch{}}
+   return; // core 表没到位，本组表翻了也白搭——静默回中文
+  }
+  const file=LANG_GROUPS[page];
+  if(file&&file!==LANG_GROUPS.core){try{await loadJs(file)}catch{if(!langNoticeShown){langNoticeShown=true;try{if(typeof notify==='function')notify('英文文案稍后可用，界面暂以中文继续。')}catch{}}}}
+ }
  function loadShadowCss(href){
   if(shadowCssText.has(href))return Promise.resolve(shadowCssText.get(href));
   if(shadowCssCache.has(href))return shadowCssCache.get(href);
@@ -85,6 +103,7 @@
   return pending;
  }
  async function ensureRouteAssets(page){
+  await ensureLang(page||'home'); // 语言先行：首帧渲染前词表就位（en 态才有这一步；失败已在内部吞掉）
   const group=GROUPS[page||'home'];
   if(!group)return;
   const shadowPending=Promise.all((group.shadowCss||[]).map(loadShadowCss));
@@ -93,5 +112,5 @@
   for(const src of group.js)await loadJs(src);
  }
  window.ensureRouteAssets=ensureRouteAssets;
- window.RouteAssets={groups:GROUPS,cssText:href=>shadowCssText.get(href)||'',styleShadow};
+ window.RouteAssets={groups:GROUPS,langGroups:LANG_GROUPS,cssText:href=>shadowCssText.get(href)||'',styleShadow};
 })();

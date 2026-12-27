@@ -63,6 +63,7 @@ function inferType(name){return /重点|范围|考纲|提纲/.test(name)?'focus'
 
 function importDialog(asText=false,c){
  pop(c?'添加资料':'导入复习资料',`<form class="stack" id="importForm" novalidate>
+  ${typeof guestLocked==='function'&&guestLocked()?`<div class="note" role="note">导入会把资料写进你的个人空间——游客模式下不可用。请先登录后再上传。<button type="button" class="btn white small" data-do="guest-login">登录 / 注册</button></div>`:''}
   <fieldset id="materialControls" class="material-controls">
    <div class="tabs" role="group" aria-label="添加方式">
     <button type="button" id="filesTab" aria-controls="fileArea">${ico('upload',17)}上传文件</button>
@@ -131,7 +132,9 @@ function importDialog(asText=false,c){
   drop.classList.toggle('has-files',!!files.length);
   drop.querySelector('strong').textContent=files.length?'继续添加文件':'选择文件';
   $('#importCount').textContent=all.length?`待导入 ${queue.length} 份`:'';
-  generate.disabled=busy;
+  const guest=typeof guestLocked==='function'&&guestLocked();
+  generate.disabled=busy||guest;
+  if(guest&&!busy){generate.setAttribute('aria-disabled','true');generate.title='登录后使用';}
   if(!busy){
    generate.innerHTML=ico('layers',17)+(needsRefresh?'确认保存结果':attempted&&queue.some(x=>x.error)?'重试未完成':'导入并提取考点');
    generate.hidden=!!destination&&!queue.length&&!needsRefresh;
@@ -321,6 +324,7 @@ function importDialog(asText=false,c){
  }
  form.onsubmit=async e=>{
   e.preventDefault();if(busy)return;
+  if(typeof guestLocked==='function'&&guestLocked()){error.textContent='游客模式下不可用。请先登录后再上传资料。';return;}
   error.textContent='';
   if(!pending().length&&!needsRefresh){
    error.textContent=asText?'请先粘贴复习资料。':'请先选择要导入的文件。';

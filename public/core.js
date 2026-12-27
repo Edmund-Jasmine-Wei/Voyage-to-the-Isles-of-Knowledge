@@ -4,6 +4,37 @@ const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;
 const h=escapeHTML, uid=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const main=$('#app'), modal=$('#modal');
+// i18n-foundation D1/D2 —— 中文原句即 key 的运行时叠加层。
+// t(s,vars)：仅当界面语言为 en 且词表命中才替换；vars 为命名占位（{n} 等，解决语序模板），
+// 未命中的占位原样保留；查不到词条原样返回中文（未翻=中文，绝不空白/机翻）。
+// 中文态恒等直通——这是红线：现有测试全绿即证。registerLang 由 public/lang/*.js 调用；
+// 词表文件只在 en 态页面注入（route-assets.js ensureLang），中文页面态零注入零执行
+// （SW 预缓存收录词表是「断网切英」的既定代价，spec 钉死词表进离线缓存，约 15KB）。
+// 语言包加载失败提示必须 en 用户也能读懂——词表恰是失败的主角，故内置一条 bootstrap 兜底译文，
+// 随 core 加载即在表内（en.core.js 到位后以表为准覆盖，两处必须逐字一致）。
+const LANG_BOOTSTRAP={'英文文案稍后可用，界面暂以中文继续。':'English copy will be available shortly — continuing in Chinese for now.'};
+const LANGS={en:Object.assign({},LANG_BOOTSTRAP)};
+let LANG_RESOLVED=null;
+function registerLang(code,table){LANGS[code]=Object.assign(LANGS[code]||{},table||{})}
+function lang(){
+ if(LANG_RESOLVED)return LANG_RESOLVED;
+ // 三态 auto/zh/en：zhiyu.lang 偏好优先。pref() 在 workspace.js 里、晚于本文件加载，
+ // 运行期已就绪；测试沙箱（只载 core）没有 pref/localStorage，typeof 防护后一律落 auto。
+ let prefVal='auto';
+ try{if(typeof pref==='function')prefVal=pref('lang')||'auto';else prefVal=(typeof localStorage!=='undefined'&&localStorage.getItem('zhiyu.lang'))||'auto'}catch{}
+ if(prefVal==='zh'||prefVal==='en'){LANG_RESOLVED=prefVal;return LANG_RESOLVED}
+ // auto 保守判定：仅显式非中文系统语言才走 en；navigator 缺失/异常一律 zh（中文用户维持现状）。
+ let nav='';try{nav=(typeof navigator!=='undefined'&&navigator.language)||''}catch{}
+ LANG_RESOLVED=nav&&!/^zh([-_]|$)/i.test(nav)?'en':'zh';
+ return LANG_RESOLVED;
+}
+function t(s,vars){
+ let out=String(s??'');
+ const table=lang()==='en'?LANGS.en:null;
+ if(table&&Object.prototype.hasOwnProperty.call(table,out))out=table[out];
+ if(vars)out=out.replace(/\{(\w+)\}/g,(m0,k)=>Object.prototype.hasOwnProperty.call(vars,k)?String(vars[k]):m0);
+ return out;
+}
 // 本机版与服务器版共用一套前端：只在本机地址或 file:// 下提示 .cmd 启动方式。
 // 非浏览器环境（测试/嵌入）没有完整 location 时按本机处理，避免误报成云端。
 function localRuntime(){
@@ -15,7 +46,8 @@ const dateKey=(n=0)=>{let d=new Date(); d.setDate(d.getDate()+n);return [d.getFu
 const remaining=c=>c.exam?Math.round((Date.parse(c.exam)-Date.parse(dateKey()))/86400000):99999;
 const shortDate=s=>s?Number(s.slice(5,7))+' 月 '+Number(s.slice(-2))+' 日':'未设置';
 const deadline=c=>!c.exam?'未设考期':remaining(c)<0?'考试已结束':remaining(c)===0?'<b class="urgent">今天考试</b>':remaining(c)<=3?`<b class="urgent">临考 · 距考试 ${remaining(c)} 天</b>`:`距考试 ${remaining(c)} 天`;
-const pick=(items,value)=>items.map(([k,v])=>`<option value="${h(k)}" ${String(k)===String(value)?'selected':''}>${h(v)}</option>`).join('');
+// 选项文字经 t()（i18n P0）：下拉/单选标签随词表切换；value 恒为原始中文键不动数据。
+const pick=(items,value)=>items.map(([k,v])=>`<option value="${h(k)}" ${String(k)===String(value)?'selected':''}>${h(t(v))}</option>`).join('');
 const types={notes:'课堂笔记',slides:'教材课件',focus:'老师划重点',exam:'历年试卷'};
 const goals={60:'先保及格',80:'争取 80 分',90:'冲刺 90 分'};
 const modes={mix:'综合练习',blank:'挖空练习',flash:'闪卡背诵',wrong:'错题重练',single:'考点练习',mock:'限时测验',today:'今日复习',type:'按题型练习'};
@@ -26,33 +58,36 @@ const modes={mix:'综合练习',blank:'挖空练习',flash:'闪卡背诵',wrong:
 let state, volatile=false, guestMode=false, bootError='', offlineSnapshot=false, route=[], practice, toastTimer;
 let fragmentDraft=null, fragmentContext=null;
 let ai={ai:false}, ui={list:false,sort:'recent',panel:'points',scope:'all',wrongCourse:'all'};
+// 出口内套 t()：151 条 toast 一次收口（i18n-foundation D1）。局部变量不得再叫 t——会遮蔽全局 t()。
 function notify(msg,ms=3000){
- const t=$('#toast'); (modal.open?modal:document.body).append(t); t.textContent=msg; t.className='visible';
- clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.className='',ms);
+ const el=$('#toast'); (modal.open?modal:document.body).append(el); el.textContent=t(msg); el.className='visible';
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',ms);
 }
+// 钮名/悬浮名/读屏名统一经 t()（i18n P0「标签 aria」面收口；zh 恒等直通）
 function iconBtn(action,icon,label,attrs='',cls='icon'){
- return `<button type="button" class="${cls}" data-do="${action}" ${attrs} title="${h(label)}" aria-label="${h(label)}">${ico(icon)}</button>`
+ const name=t(label);
+ return `<button type="button" class="${cls}" data-do="${action}" ${attrs} title="${h(name)}" aria-label="${h(name)}">${ico(icon)}</button>`
 }
 function btn(action,label,icon='',cls='primary',attrs=''){
- return `<button type="button" class="btn ${cls}" data-do="${action}" ${attrs}>${icon?ico(icon,18):''}${h(label)}</button>`
+ return `<button type="button" class="btn ${cls}" data-do="${action}" ${attrs}>${icon?ico(icon,18):''}${h(t(label))}</button>`
 }
 function closeModal(){
  document.body.append($('#toast'));modal.close();modal.innerHTML='';document.body.classList.remove('locked');
  fragmentDraft=null;fragmentContext=null;
 }
 function pop(title,html,cls=''){
- document.body.append($('#toast'));modal.className=cls;modal.innerHTML=`<div class="modal-head"><h2 id="modal-title">${h(title)}</h2>${iconBtn('close','close','关闭')}</div><div class="modal-body">${html}</div>`;
+ document.body.append($('#toast'));modal.className=cls;modal.innerHTML=`<div class="modal-head"><h2 id="modal-title">${h(t(title))}</h2>${iconBtn('close','close','关闭')}</div><div class="modal-body">${html}</div>`;
  if(!modal.open)modal.showModal();
  document.body.classList.add('locked');modal.scrollTop=0;
  modal.querySelector('[autofocus]')?.focus();
 }
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
 function confirmBox(title,content,action,label='确认',danger=false){
- pop(title,`<div class="prose">${content}</div><div class="actions">${btn('close','取消','','soft')}<button class="btn ${danger?'danger':'primary'}" id="yes">${label}</button></div>`,'compact');
+ pop(title,`<div class="prose">${content}</div><div class="actions">${btn('close','取消','','soft')}<button class="btn ${danger?'danger':'primary'}" id="yes">${t(label)}</button></div>`,'compact');
  $('#yes').onclick=()=>{closeModal();action()};
 }
 function empty(icon,title,desc,cta=''){
- return `<div class="empty"><span class="round">${ico(icon,28)}</span><h3>${h(title)}</h3><p>${h(desc)}</p>${cta}</div>`
+ return `<div class="empty"><span class="round">${ico(icon,28)}</span><h3>${h(t(title))}</h3><p>${h(t(desc))}</p>${cta}</div>`
 }
 function progress(n){return `<div class="meter"><i style="width:${n}%"></i></div>`}
 function sampleCourse(i,seed=false){
@@ -838,7 +873,7 @@ function ensureAuthScript(){
 }
 async function showAuthGate(){
  ensureAuthCss();
- try{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content='#0e1c26';document.title='登录 · 知屿行舟'}catch{}
+ try{const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content='#0e1c26';document.title=t('登录 · 知屿行舟')}catch{}
  try{await ensureAuthScript()}catch{}
  try{
   if(typeof renderAuthGate==='function'){renderAuthGate();return}
@@ -847,7 +882,7 @@ async function showAuthGate(){
  try{
   const d=document.createElement('div');
   d.id='auth-gate';d.className='ag-root';
-  d.innerHTML='<div class="ag-card"><h1 class="ag-title">知屿行舟</h1><p class="ag-sub">登录界面加载失败，请刷新页面重试。</p></div>';
+  d.innerHTML=`<div class="ag-card"><h1 class="ag-title">${h(t('知屿行舟'))}</h1><p class="ag-sub">${h(t('登录界面加载失败，请刷新页面重试。'))}</p></div>`;
   document.body.appendChild(d);
  }catch{}
 }
@@ -1022,12 +1057,12 @@ async function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start
  fragmentDraft=null;fragmentContext={c,s,page};
  pop(s.name,`<div class="between"><span class="chip">${h(types[s.type])}</span><div class="inline source-nav">
  ${iconBtn('prev-page','left','上一页',page?'':'disabled')}${pagePicker}${iconBtn('next-page','right','下一页',page>=s.pages.length-1?'disabled':'')}</div></div>
- <p class="dim fragment-hint">划选一句，或<b>双击任意一句</b>——立刻收进知屿；也可以让助手结合本页上下文解读。</p>
+ <p class="dim fragment-hint">${typeof guestLocked==='function'&&guestLocked()?'示例课原文可以随便读——<b>登录后</b>就能把划选的句子收进知屿。':'划选一句，或<b>双击任意一句</b>——立刻收进知屿；也可以让助手结合本页上下文解读。'}</p>
  <div class="source-tools"><button type="button" class="btn soft" id="source-explain">${ico('ai',17)}${canAI?'解读本页':'导读本页'}</button><span class="dim">${canAI?'会把本页文本发送给当前模型，可能产生费用。':'当前未接入模型：可查看本页关联考点；接入模型后可用 AI 解读。'}</span></div>
  <section class="source-reading" id="source-reading" hidden aria-live="polite"></section>
  <article class="original">${text}</article>${q&&idx<0&&(!p||page===p.page)?`<div class="note">摘录<br>${h(q)}</div>`:''}
- <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn soft small" id="explain-selection">${ico('ai',15)}解读选段</button><button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button></div>
- <button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}拾为碎片</button>`,'wide');
+ <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn soft small" id="explain-selection">${ico('ai',15)}解读选段</button>${typeof guestLock==='function'?guestLock(`<button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button>`):`<button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button>`}</div>
+ ${typeof guestLock==='function'?guestLock(`<button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}拾为碎片</button>`):`<button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}拾为碎片</button>`}`,'wide');
  $('[data-do="prev-page"]').onclick=()=>showSource(c,p,s,page-1);
  $('[data-do="next-page"]').onclick=()=>showSource(c,p,s,page+1);
  const pageSelect=$('#source-page');if(pageSelect)pageSelect.onchange=()=>showSource(c,p,s,Number(pageSelect.value));
@@ -1038,6 +1073,9 @@ async function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start
   explainSource(c,s,page,draft.quote,true);
  };
  $('.original')?.addEventListener('dblclick',()=>{
+  // honest-polish D3 游客前置：双击拾取同样是写入口，游客在劳动前就得知道要登录——
+  // 不给「点了才被 toast 拒绝」留缝（apiWrite throw 兜底原样保留，双层保险）。
+  if(typeof guestLocked==='function'&&guestLocked()){notify('登录后就能把这句收进知屿。');return}
   const draft=selectionInOriginal();
   if(draft){fragmentDraft=draft;captureFragment();}
   else notify('先点一下句子里任意处，再双击即可拾取。');

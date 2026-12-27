@@ -206,7 +206,7 @@ function darkroomMount(){
   const send=testing?(checked?'重新自测':'核对笔记'):'保存笔记';
   const status=testing?(checked?'原文已展开，可以对照笔记检查回答。':'先凭记忆作答，再展开原文。'):'笔记保存在本机浏览器中。';
   q('#pad').innerHTML=`<div class="boxhead"><h2>${ico(testing?'flash':'edit',18)}${testing?'我的回答':'对照笔记'}</h2>
-   <div class="bookhead" role="tablist" aria-label="对照角度">${TABS.map((t,i)=>`<button type="button" role="tab" aria-selected="${i===mode}" data-tab="${i}">${t}</button>`).join('')}</div></div>
+   <div class="bookhead" role="tablist" aria-label="对照角度">${TABS.map((tab,i)=>`<button type="button" role="tab" aria-selected="${i===mode}" data-tab="${i}">${tab}</button>`).join('')}</div></div><!-- 参数不叫 t：全局 t()（i18n）不得被局部遮蔽 -->
    <textarea aria-label="${testing?'自测回答':'对照笔记'}" rows="2" id="${testing?'answer':'notes'}" placeholder="${h(PROMPTS[mode])}">${h(testing?d.answers[mode]||'':memo)}</textarea>
    <div class="testline"><span id="status">${status}</span><button type="button" id="apply">${ico(testing?'flip':'check',15)}${send}</button></div>
    ${testing&&checked?`<div class="testcopy">${written?h(written):'还没有笔记，可对照原文检查答案。'}</div>`:''}

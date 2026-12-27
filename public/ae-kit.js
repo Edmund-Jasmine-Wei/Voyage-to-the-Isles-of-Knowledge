@@ -23,7 +23,8 @@ function pageFor(f){
 function courseLabel(c){
  if(!c)return '';
  const dup=(state.courses||[]).some(x=>x.id!==c.id&&x.name===c.name);
- return c.name+(dup?' · '+String(c.id).slice(0,4):'');
+ // honest-polish D1：示例课在任何选择器/索引处都必须带「示例」标识，不裸名冒充自己的课。
+ return c.name+(c.sample!=null?' 示例':'')+(dup?' · '+String(c.id).slice(0,4):'');
 }
 function fragmentLabel(f,withCourse=true){
  const c=getCourseOf(f),s=sourceFor(f),pg=pageFor(f);
@@ -137,15 +138,15 @@ function attachKt(shadow,accent){
   close(){if(dlg.open)dlg.close();else host.classList.remove(MODAL_LOCK);}
  };
 }
-function statusOf(p){
- const t=p&&p.track||{};
- return t.ok===true?'已掌握':t.ok===false?'待重练':'未学习';
+function statusOf(tr){
+ const st=tr&&tr.track||{};
+ return st.ok===true?'已练对':st.ok===false?'待重练':'未学习';
 }
 function matchesStatus(p,mode){
- const t=p&&p.track||{};
- if(mode==='todo')return t.ok!==true;
- if(mode==='miss')return t.ok===false;
- if(mode==='ok')return t.ok===true;
+ const st=p&&p.track||{}; // 局部变量不得叫 t——会遮蔽全局 t()（i18n core.js:57 同款纪律）
+ if(mode==='todo')return st.ok!==true;
+ if(mode==='miss')return st.ok===false;
+ if(mode==='ok')return st.ok===true;
  if(mode==='focus')return p.priority===3;
  return true;
 }
@@ -153,8 +154,8 @@ function openSearch(kt,c,onPick){
  if(!kt||!c)return;
  kt.open('考点索引',`<div class="kt-field">
   <input type="search" id="kt-search" aria-label="搜索考点" placeholder="搜索考点、章节、正文或资料">
-  <select id="kt-status" aria-label="筛选掌握情况">
-   <option value="all">全部考点</option><option value="todo">待学习</option><option value="miss">待重练</option><option value="focus">重点</option><option value="ok">已掌握</option>
+  <select id="kt-status" aria-label="筛选练对情况">
+   <option value="all">全部考点</option><option value="todo">待学习</option><option value="miss">待重练</option><option value="focus">重点</option><option value="ok">已练对</option>
   </select></div><div id="kt-hits"></div>`,dialog=>{
   const input=dialog.querySelector('#kt-search'),sel=dialog.querySelector('#kt-status'),hits=dialog.querySelector('#kt-hits');
   const render=()=>{

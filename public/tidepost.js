@@ -9,7 +9,12 @@
 
   var PACK_POINT_LIMIT = 6;
   var SAMPLE_SENDER = '知屿示例';
-  var MINE_SENDER_FALLBACK = '本机工作区';
+  // D5 同族分版话术（审计「本机字样」）：云端账户版不再对用户说「本机工作区」，
+  // 口径与 views.js svcName() 一致；本机/临时态原样（无 accountMode 全局时保守走本机）。
+  function mineZone() {
+    try { if (typeof accountMode !== 'undefined' && accountMode) return '服务器上的个人空间'; } catch (e) {}
+    return '本机工作区';
+  }
   var STAMP_PALETTE = [
     ['#0D4A3E', '#FAF6E8'],
     ['#245B80', '#FAF6E8'],
@@ -108,7 +113,7 @@
   function getStateName() {
     var s = getStateObj();
     var name = s && typeof s.name === 'string' ? s.name.trim() : '';
-    return name || MINE_SENDER_FALLBACK;
+    return name || mineZone();
   }
 
   function getRouteParts() {
@@ -239,8 +244,8 @@
     var m = getMastery(course);
     if (!m.n) return '这门课程暂时没有考点。';
     var pct = clamp(m.percent, 0, 100);
-    return '已掌握 <strong>' + esc(m.known) + '</strong> / ' + esc(m.n) + ' 个考点 · 待重练 <strong>' + esc(m.wrong) + '</strong> 个' +
-      '<span class="cover__meter" role="progressbar" aria-label="掌握进度" aria-valuemin="0" aria-valuemax="' + esc(m.n) + '" aria-valuenow="' + esc(m.known) + '" aria-valuetext="已掌握 ' + esc(m.known) + ' / ' + esc(m.n) + ' 个考点"><span style="width:' + pct + '%"></span></span>';
+    return '已练对 <strong>' + esc(m.known) + '</strong> / ' + esc(m.n) + ' 个考点 · 待重练 <strong>' + esc(m.wrong) + '</strong> 个' +
+      '<span class="cover__meter" role="progressbar" aria-label="练对进度" aria-valuemin="0" aria-valuemax="' + esc(m.n) + '" aria-valuenow="' + esc(m.known) + '" aria-valuetext="已练对 ' + esc(m.known) + ' / ' + esc(m.n) + ' 个考点"><span style="width:' + pct + '%"></span></span>';
   }
 
   function decorateEntry(entry) {
@@ -257,7 +262,7 @@
       entry.senderNote = entry.course ? '内置示例课程 · 已在书架' : '内置示例课程';
     } else {
       entry.sender = getStateName();
-      entry.senderNote = '本机工作区 · 我的课程' + (entry.course && entry.course.id ? ' · 编号 ' + shortIdOf(entry.course.id) : '');
+      entry.senderNote = mineZone() + ' · 我的课程' + (entry.course && entry.course.id ? ' · 编号 ' + shortIdOf(entry.course.id) : '');
     }
     entry.chapterLabel = chapterLabelOf(entry.sections, entry.sources.length);
     entry.summary = summaryOf(entry);
@@ -598,7 +603,7 @@
       '<div class="wrap site-footer__inner">' +
       '<div class="site-footer__brand">' +
       '<img src="assets/logo-mark.png" alt="" width="28" height="28">' +
-      '<div><strong>知屿行舟</strong><span>潮信邮局 · 观澜潮信墙<br>数据来自本机工作区与知屿内置示例课程；导入、导出均为课程包文件。</span></div>' +
+      '<div><strong>知屿行舟</strong><span>潮信邮局 · 观澜潮信墙<br>数据来自' + mineZone() + '与知屿内置示例课程；导入、导出均为课程包文件。</span></div>' +
       '</div>' +
       '<p class="site-footer__meta">TIDE POST / DAYLIGHT EDITION<br>日间海图 × 纸质邮局</p>' +
       '<nav class="site-footer__nav" aria-label="页脚导航">' +
@@ -692,7 +697,7 @@
       '<div class="hero__copy">' +
       '<p class="eyebrow">观澜 · 日间邮局</p>' +
       '<h1 id="hero-title">把懂的<em>脉络</em>，<br>寄给下一个人。</h1>' +
-      '<p class="lede hero__lede">观澜是知屿的潮信墙：这里陈列内置示例课程，以及你本机工作区里已经编好考点的课程。拆开一封，读原文、看考点、做一道「随信一问」，再把示例课程收进书架。</p>' +
+      '<p class="lede hero__lede">观澜是知屿的潮信墙：这里陈列内置示例课程，以及你在' + mineZone() + '里已经编好考点的课程。拆开一封，读原文、看考点、做一道「随信一问」，再把示例课程收进书架。</p>' +
       '<div class="hero__actions">' +
       readLink +
       (entries.length ? '<button class="text-link" type="button" data-tp-action="scroll-wall">看全部 ' + entries.length + ' 封潮信</button>' : '') +
@@ -749,7 +754,7 @@
       '<div>' +
       '<p class="eyebrow">潮信墙 · 真实课程包</p>' +
       '<h2 id="wall-title">只拆已经寄到岸边的信。</h2>' +
-      '<p>示例潮信来自知屿内置示例课程，我的课程来自本机工作区。每一封都对应一门真实课程，可在知屿编目室查看考点，也可到完整学习页继续练习；同名课程按课程编号区分，各有独立课程包。</p>' +
+      '<p>示例潮信来自知屿内置示例课程，我的课程来自' + mineZone() + '。每一封都对应一门真实课程，可在知屿编目室查看考点，也可到完整学习页继续练习；同名课程按课程编号区分，各有独立课程包。</p>' +
       '</div>' +
       '<p class="wall__count" id="wallCount" aria-live="polite">' + entries.length + ' 封潮信</p>' +
       '</div>' +
@@ -765,7 +770,7 @@
           '<button class="btn btn--ghost btn--small" type="button" data-tp-action="reset-filters">清空筛选</button>' +
           '</div>'
         : '<div class="empty-state" id="emptyWall">' +
-          '<p>潮信墙还没有可拆的课程：知屿内置示例暂未载入，本机工作区里也还没有带考点的课程。</p>' +
+          '<p>潮信墙还没有可拆的课程：知屿内置示例暂未载入，' + mineZone() + '里也还没有带考点的课程。</p>' +
           '<p><button class="btn btn--seal btn--small" type="button" data-do="import">上传资料</button> <button class="btn btn--ghost btn--small" type="button" data-do="restore">导入课程包</button></p>' +
           '</div>') +
       '</div>' +
@@ -1082,7 +1087,7 @@
         '<p class="reply-fill__hint">不区分全半角、空格与首尾常见标点。' + (entry.course ? '作答会写入这门课的练习记录。' : '示例课程收进书架后，练习结果才会被保存。') + '</p>' +
         '</form>';
     } else {
-      html += '<p class="reply-fill__hint">这道考点暂无可判定的选择题或填空题，这里用闪卡自测，不计入掌握度。</p>' +
+      html += '<p class="reply-fill__hint">这道考点暂无可判定的选择题或填空题，这里用闪卡自测，不计入练习记录。</p>' +
         '<div class="reply-actions"><button type="button" class="btn btn--ghost btn--small" id="revealBtn" data-tp-action="reveal" aria-controls="replyFlashAnswer" aria-expanded="false">翻看答案</button></div>' +
         '<div class="reply-flash__answer" id="replyFlashAnswer" tabindex="-1" hidden><strong>答案</strong>' + esc(question.answer) + '</div>';
     }
@@ -1117,7 +1122,7 @@
     }
     return '<a class="btn btn--cream" href="#course/' + esc(course.id) + '">打开完整学习页 · 继续学习</a>' +
       (canExport ? '<button type="button" class="btn btn--line" data-do="share" data-c="' + esc(course.id) + '">导出课程包</button>' : '') +
-      '<p class="cover__shelf-note is-ok" id="shelfNote">这是你的本机课程，已保存在工作区；打开完整学习页可继续练习，导出后可自行发给同学。</p>';
+      '<p class="cover__shelf-note is-ok" id="shelfNote">这是你自己的课程，已保存在' + mineZone() + '；打开完整学习页可继续练习，导出后可自行发给同学。</p>';
   }
 
   function nextEntryFor(entries, entry) {
@@ -1156,7 +1161,7 @@
     }
     var progressHome = entry.course
       ? progressInner(entry.course)
-      : '尚未收进书架，暂无掌握与错题记录。';
+      : '尚未收进书架，暂无练对与错题记录。';
     return '<section class="detail-page">' +
       '<div class="wrap">' +
       '<nav class="breadcrumbs" aria-label="面包屑">' +
@@ -1237,7 +1242,7 @@
       '<section class="detail-page"><div class="wrap detail-empty">' +
       '<p class="eyebrow">潮信邮局</p>' +
       '<h1>潮信墙暂时没有展开</h1>' +
-      '<p class="lede">读取本机课程数据时出错：' + esc(message || '未知错误') + '</p>' +
+      '<p class="lede">读取' + mineZone() + '课程数据时出错：' + esc(message || '未知错误') + '</p>' +
       '<p><a class="btn btn--seal" href="#shelf">重新加载观澜</a></p>' +
       '</div></section>' +
       '</div>';

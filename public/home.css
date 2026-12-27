@@ -15,7 +15,10 @@
 .ah-btns .start:hover svg{transform:translateX(3px)}
 .ah-browse{display:inline-flex;align-items:center;gap:7px;font-weight:600;color:#173f52}
 .ah-browse:hover{color:#107586}
-.ah-control{position:absolute;bottom:22px;left:clamp(24px,4vw,64px);display:flex;align-items:center;gap:13px;color:#fff;user-select:none;text-shadow:0 1px 3px #15475f;font:italic 16px/1 Georgia,serif}
+/* honest-polish 1.1：页码原是白字裸压 hero 照片（浅天区白字≈1:2 不可读，审计实拍）。
+   加半透深墨胶囊底 #0e2a3acc（α=.8）——白字对照片任意亮端（现算按纯白/纯黑两个极端
+   合成，覆盖双主题与 700px 以下浅色渐变带）分别≈6.9:1 / ≈15:1，两端均 ≥4.5（polish-style 对比锁）。 */
+.ah-control{position:absolute;bottom:22px;left:clamp(24px,4vw,64px);display:flex;align-items:center;gap:13px;color:#fff;user-select:none;text-shadow:0 1px 3px #15475f;font:italic 16px/1 Georgia,serif;background:#0e2a3acc;border-radius:999px;padding:4px 14px}
 .ah-control .icon{width:32px;height:32px;border-radius:50%;border:1px solid #ffffffa1;background:#12436140;color:#fff;backdrop-filter:blur(4px)}
 .ah-control .icon:hover:not(:disabled){background:#fff;color:var(--ink)}
 .ah-control b{font-weight:400}

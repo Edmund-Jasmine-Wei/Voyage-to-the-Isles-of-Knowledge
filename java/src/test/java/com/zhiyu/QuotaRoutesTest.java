@@ -147,10 +147,19 @@ class QuotaRoutesTest {
                 "sourceOnly", true, "cards", List.of()), token);
         assertEquals(403, resp.status(), resp.text());
         assertTrue(resp.text().contains("存储空间已满"), resp.text());
-        // 中文说明、不泄露内部路径/体积
+        // honest-polish D5 翻转旧钉：403 必须带容量数字（"已满但不报数"让用户无从行动），
+        // 路径仍然严禁泄露。配额=1MB（见 props），消息必须回显"上限 1 MB"。
+        assertTrue(resp.text().contains("上限 1 MB"), resp.text());
+        var matcher = java.util.regex.Pattern.compile("已用 (\\d+) MB").matcher(resp.text());
+        assertTrue(matcher.find(), "配额 403 必须报出已用数字：" + resp.text());
+        long shownBytes = Long.parseLong(matcher.group(1)) * 1024 * 1024;
+        String uid = accounts.uidForToken(token);
+        // 诚实口径：向下取整，报出的已用不得超过实际（留 64KB 余量吸收两次量体间的 WAL 抖动）
+        assertTrue(shownBytes <= envs.usedBytes(uid) + 64 * 1024,
+                "已用数字不得虚报（宁可少报，不四舍五入夸大）");
+        assertTrue(Long.parseLong(matcher.group(1)) >= 1, "超限即已用至少 1MB");
         assertFalse(resp.text().contains(".db3"), resp.text());
         assertFalse(resp.text().contains(dataDir.toString()), resp.text());
-        assertFalse(resp.text().matches("(?s).*\\d+\\s*(MB|KB).*"), resp.text());
         // 库内容不变：还是那门课、那份资料
         Resp ws = get("/api/workspace", token);
         assertEquals(200, ws.status());
@@ -166,6 +175,8 @@ class QuotaRoutesTest {
                 "data", map("name", "乙", "courses", List.of())), token);
         assertEquals(403, resp.status(), resp.text());
         assertTrue(resp.text().contains("存储空间已满"), resp.text());
+        assertTrue(resp.text().contains("已用 "), resp.text());
+        assertTrue(resp.text().contains("上限 1 MB"), resp.text());
         // importBackup 成功会整体替换工作区：课程还在即证明未受理
         Resp ws = get("/api/workspace", token);
         assertEquals(200, ws.status());

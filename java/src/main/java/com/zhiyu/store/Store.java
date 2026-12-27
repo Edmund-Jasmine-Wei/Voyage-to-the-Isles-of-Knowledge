@@ -101,7 +101,7 @@ public class Store {
                 throw e instanceof Problem p ? p : new Problem(e.getMessage(), 500);
             }
         } catch (SQLException e) {
-            throw new Problem("本机服务处理失败，请稍后重试。", 500);
+            throw new Problem("服务处理失败，请稍后重试。", 500);
         } finally {
             lock.unlock();
         }
@@ -111,7 +111,7 @@ public class Store {
         try (Connection conn = connect()) {
             return query.run(conn);
         } catch (SQLException e) {
-            throw new Problem("本机服务处理失败，请稍后重试。", 500);
+            throw new Problem("服务处理失败，请稍后重试。", 500);
         }
     }
 
@@ -134,7 +134,7 @@ public class Store {
                 throw e instanceof Problem p ? p : new Problem(e.getMessage(), 500);
             }
         } catch (SQLException e) {
-            throw new Problem("本机服务处理失败，请稍后重试。", 500);
+            throw new Problem("服务处理失败，请稍后重试。", 500);
         }
     }
 
@@ -3180,7 +3180,7 @@ public class Store {
             }
             conn.commit();
         } catch (SQLException e) {
-            throw new Problem("本机服务处理失败，请稍后重试。", 500);
+            throw new Problem("服务处理失败，请稍后重试。", 500);
         } finally {
             lock.unlock();
         }
@@ -3206,7 +3206,7 @@ public class Store {
             }
             conn.commit();
         } catch (SQLException e) {
-            throw new Problem("本机服务处理失败，请稍后重试。", 500);
+            throw new Problem("服务处理失败，请稍后重试。", 500);
         } finally {
             lock.unlock();
         }

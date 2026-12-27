@@ -7,6 +7,12 @@
   }[ch]));
   const pad2 = (value) => String(value).padStart(2, "0");
 
+  // D5 同族分版话术（评审 honest-6 同款）：账户版页脚不说「本机工作区」，本机原样。
+  const zoneName = () => {
+    try { if (typeof accountMode !== "undefined" && accountMode) return "服务器上的个人空间"; } catch (e) {}
+    return "本机工作区";
+  };
+
   function parseDay(value) {
     const parts = String(value || "").slice(0, 10).split("-").map(Number);
     if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return null;
@@ -45,7 +51,9 @@
 
   function missedRows() {
     const rows = [];
-    for (const course of state.courses) {
+    // honest-polish D1：#wrong 页本体与侧栏徽标 navCount('wrong') 同源——
+    // 示例课的种子错题不是你的错题（统一谓词 c.sample==null，对齐周卡口径）。
+    for (const course of state.courses.filter((course) => course.sample == null)) {
       for (const point of course.points.filter(missed)) {
         rows.push({ c: course, p: point, index: rows.length });
       }
@@ -123,7 +131,7 @@
     return `<footer class="zj-footer">
       <div class="wrap zj-footer__inner">
         <p class="zj-footer__mark">朱卷勘误</p>
-        <p class="zj-footer__note">题目、原文与作答记录，都来自本机工作区。练对一处，才从这一卷里移走一处。</p>
+        <p class="zj-footer__note">题目、原文与作答记录，都来自${zoneName()}。练对一处，才从这一卷里移走一处。</p>
         <nav class="zj-footer__nav" aria-label="页脚导航">
           <a href="#plan">青灯课历</a>
           <a href="#wrong">错题本</a>

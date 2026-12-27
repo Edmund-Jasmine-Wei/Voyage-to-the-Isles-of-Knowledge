@@ -13,6 +13,12 @@
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) { return ESC_MAP[ch]; });
   }
 
+  // D5 同族分版话术（与 tidepost.js mineZone 同口径）：账户版不说「本机工作区」。
+  function mineZone() {
+    try { if (typeof accountMode !== 'undefined' && accountMode) return '服务器上的个人空间'; } catch (e) {}
+    return '本机工作区';
+  }
+
   function asArray(value) {
     return Array.isArray(value) ? value : [];
   }
@@ -200,7 +206,7 @@
   }
 
   function footerHtml(c) {
-    var note = '资料与考点来自本机工作区；示例课程由知屿内置，导入与导出均为课程包文件。';
+    var note = '资料与考点来自' + mineZone() + '；示例课程由知屿内置，导入与导出均为课程包文件。';
     return '<footer class="site-footer">' +
       '<div class="wrap site-footer__inner">' +
       '<div class="site-footer__brand">' +
@@ -286,7 +292,7 @@
       '<strong>点一下，把资料投进来</strong>' +
       '<span>PDF / DOCX / PPTX / TXT / MD · 可一次放多份</span>' +
       '</button>' +
-      '<p class="upload-panel__hint">会打开现有的导入窗口；资料保存在本机工作区。</p>' +
+      '<p class="upload-panel__hint">会打开现有的导入窗口；资料保存在' + mineZone() + '。</p>' +
       '<div class="inbox-rules"><strong>入站规则</strong>资料上传后归属到所选课程；同一门课可以有多份资料。</div>' +
       '<p class="zp-more"><a class="text-link" href="#home">打开学习总览 →</a></p>' +
       '</div>' +

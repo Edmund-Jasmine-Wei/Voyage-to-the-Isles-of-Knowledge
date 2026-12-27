@@ -31,7 +31,8 @@ public class ApiErrorAdvice {
 
     @ExceptionHandler(Exception.class)
     public void unexpected(HttpServletRequest request, HttpServletResponse response, Exception error) throws IOException {
-        // Never echo internals or request payloads; python returns the same fixed sentence.
-        GuardFilter.writeJson(request, response, 500, "本机服务处理失败，请稍后重试。");
+        // Never echo internals or request payloads; the sentence stays version-neutral
+        // (honest-polish D5): cloud users must not be pointed at a "本机服务".
+        GuardFilter.writeJson(request, response, 500, "服务处理失败，请稍后重试。");
     }
 }

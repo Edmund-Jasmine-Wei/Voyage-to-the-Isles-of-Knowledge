@@ -22,7 +22,8 @@
 .ag-tab.on{color:#eed7a7;border-bottom-color:#d9a05b}
 .ag-field{display:block;text-align:left;margin-bottom:14px}
 .ag-field span{display:block;margin-bottom:6px;color:#8fa8bf;font-size:13px;letter-spacing:.12em}
-.ag-field input{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:10px;font:inherit;font-size:15px;
+/* honest-polish 1.2：16px 是 iOS Safari 焦点防自动缩放的门槛（15px 触发整页 zoom，审计实拍）。 */
+.ag-field input{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:10px;font:inherit;font-size:16px;
  border:1px solid rgba(143,168,191,.32);background:rgba(7,19,32,.62);color:#e9f2f2}
 .ag-field input::placeholder{color:#5f7891}
 .ag-field input:focus{outline:none;border-color:#d9a05b;box-shadow:0 0 0 3px rgba(217,160,91,.16)}
@@ -41,8 +42,10 @@
 /* —— 找回中心（password-recovery 组 3）—— 与登录卡同一夜色，鎏金只做提示线。 */
 .ag-guest{margin:14px 0 0}
 .ag-links{margin:14px 0 0;text-align:center}
+/* honest-polish 1.2：卡底行内链接补齐 ≥36px 触点（原 padding:2px 高约 21px，触屏难按）。 */
 .ag-link{border:0;background:none;color:#9fb6cb;font:inherit;font-size:13px;letter-spacing:.06em;
- cursor:pointer;padding:2px 4px;border-radius:6px;text-decoration:underline dotted;text-underline-offset:3px}
+ cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 10px;
+ border-radius:6px;text-decoration:underline dotted;text-underline-offset:3px}
 .ag-link:hover{color:#eed7a7}
 .ag-banner{margin:0 0 18px;padding:10px 12px;border-radius:10px;text-align:left;font-size:13px;line-height:1.6;
  color:#f0dcb4;background:rgba(217,160,91,.12);border:1px solid rgba(217,160,91,.32)}
@@ -50,7 +53,8 @@
  color:#cfe6d8;background:rgba(94,158,124,.14);border:1px solid rgba(120,190,150,.3)}
 .ag-mail{margin-top:20px;padding-top:16px;border-top:1px solid rgba(143,168,191,.2);text-align:left}
 .ag-mail-head{margin:0 0 12px;color:#8fa8bf;font-size:13px;line-height:1.7}
-.ag-ghost{width:100%;padding:11px;border-radius:11px;cursor:pointer;font:inherit;font-size:14px;letter-spacing:.1em;
+/* min-height:36px：游客体验钮与找回系列钮的触屏触地下限（honest-polish 1.2）。 */
+.ag-ghost{width:100%;min-height:36px;padding:11px;border-radius:11px;cursor:pointer;font:inherit;font-size:14px;letter-spacing:.1em;
  border:1px solid rgba(217,160,91,.42);background:transparent;color:#e2c48d}
 .ag-ghost:hover:not(:disabled){background:rgba(217,160,91,.12)}
 .ag-ghost:disabled{opacity:.6;cursor:default}
@@ -63,7 +67,13 @@
 .ag-codes li{font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;
  font-size:16px;letter-spacing:.08em;color:#f2ddb0;word-break:break-all}
 .ag-codes li:last-child{grid-column:1/-1;justify-self:center}
-@media (max-width:430px){.ag-codes{grid-template-columns:1fr}.ag-codes li:last-child{grid-column:auto}}
+@media (max-width:430px){.ag-codes{grid-template-columns:1fr}.ag-codes li:last-child{grid-column:auto}
+ /* honest-polish 1.2：430px 以下收窄卡内边距、压标题字距，窄屏（360-390px）不再挤行（只动 css）。 */
+ .ag-root{padding:14px}
+ .ag-card{padding:28px 20px 24px}
+ .ag-title{font-size:24px;letter-spacing:.24em;text-indent:.24em}
+ .ag-submit{letter-spacing:.3em;text-indent:.3em}
+}
 
 .ag-sep{border:0;border-top:1px solid var(--line);margin:6px 0}
 .ag-opt{font-size:11px;color:var(--muted);font-weight:400;margin-left:6px}

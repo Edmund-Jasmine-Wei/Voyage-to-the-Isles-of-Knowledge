@@ -1,4 +1,15 @@
 'use strict';
+// —— honest-polish 组 2 公共件（措辞/示例/游客/分版话术）——
+// 游客前置（D3）：写入口在 guestMode 下置 disabled + 「登录后使用」角标，纯展示层。
+// 不碰 core.js 的 apiWrite throw 兜底——双层保险：即便老入口绕过展示层，写请求仍会失败并给 toast。
+function guestLocked(){return typeof guestMode!=='undefined'&&guestMode}
+function guestLock(buttonHtml){
+ if(!guestLocked())return buttonHtml;
+ return `<span class="ah-guestlock" style="position:relative;display:inline-flex">${buttonHtml.replace(/<button\b/,'<button disabled aria-disabled="true"')}<span class="guest-lock-badge" role="note" style="position:absolute;top:-.45em;right:-.6em;z-index:1;font:600 11px/1.4 system-ui,sans-serif;color:#fff;background:#8b271a;border-radius:999px;padding:1px 6px;white-space:nowrap;pointer-events:none">登录后使用</span></span>`;
+}
+// 版本中性话术（D2 收尾/审计 ④）：云端账户不再说"本机服务"，本地不误导成云端。
+function svcName(){return (typeof accountMode!=='undefined'&&accountMode)?'服务器上的个人空间':((typeof localRuntime==='function'&&localRuntime())?'本机服务':'服务器')}
+function modelHint(){return (typeof accountMode!=='undefined'&&accountMode)?'联系站点管理员在服务器上开启模型后使用「AI 生成」':((typeof localRuntime==='function'&&localRuntime())?'配置模型后点击「AI 生成」':'由站点配置模型后使用「AI 生成」')}
 function activeCourses(){return state.courses.filter(c=>c.points.length&&remaining(c)>=0).sort((a,b)=>remaining(a)-remaining(b))}
 function taskList(full=false){
  const cs=activeCourses();
@@ -19,17 +30,18 @@ function plan(){
  return pageTitle('复习计划','根据考试日期、目标和每天可用时间安排练习，先复习答错的考点。',`<span class="inline">${btn('tide-open','记忆潮汐','compass','white small')}${btn('new','新建课程','plus')}</span>`)+
  `<div class="dashboard"><section class="panel"><div class="between"><h2>今日任务</h2><span class="dim">${shortDate(dateKey())}</span></div>${taskList(true)}</section><section id="activity" class="panel activity">${activity()}</section></div>
  <section class="panel"><h2>考试日程</h2>
- ${[...state.courses].sort((a,b)=>remaining(a)-remaining(b)).map(c=>`<div class="task tone${c.cover}"><span class="round">${ico('date')}</span><div class="flex"><b>${h(c.name)}</b><p class="dim">${c.exam?shortDate(c.exam)+'　'+deadline(c):'未设置考试日期'}</p></div><span>${stats(c).percent}% 掌握</span>${iconBtn('course-menu','edit','编辑考试信息',`data-c="${c.id}"`)}</div>`).join('')||'<p class="muted">暂无课程</p>'}</section>
+ ${[...state.courses].sort((a,b)=>remaining(a)-remaining(b)).map(c=>`<div class="task tone${c.cover}"><span class="round">${ico('date')}</span><div class="flex"><b>${h(c.name)}${c.sample!=null?'<span class="sample">示例</span>':''}</b><p class="dim">${c.exam?shortDate(c.exam)+'　'+deadline(c):'未设置考试日期'}</p></div>${c.sample!=null?'<span class="chip gray">示例课</span>':`<span>已练对 ${stats(c).known}/${stats(c).n} 考点</span>`}${iconBtn('course-menu','edit','编辑考试信息',`data-c="${c.id}"`)}</div>`).join('')||'<p class="muted">暂无课程</p>'}</section>
  <p class="muted">每天按时间预算分配考点。答对的考点依次间隔 1、3、7、14 天再练，考前一天可以提前复习。错题可立即重练。</p>`
 }
 function wrongPage(){
- const cs=state.courses.filter(c=>ui.wrongCourse==='all'||c.id===ui.wrongCourse);
+ // honest-polish D1：与 navCount('wrong') 徽标同源——示例课错题不计入"你的错题"，列表与筛选下拉都剔除（c.sample==null）。
+ const cs=state.courses.filter(c=>c.sample==null&&(ui.wrongCourse==='all'||c.id===ui.wrongCourse));
  return pageTitle('错题本','答错或标记为没记住的题目会收在这里，练对后自动移出。',
- `<select aria-label="筛选错题课程" id="wrongCourse">${pick([['all','全部课程'],...state.courses.map(c=>[c.id,c.name])],ui.wrongCourse)}</select>`)+
+ `<select aria-label="筛选错题课程" id="wrongCourse">${pick([['all','全部课程'],...state.courses.filter(c=>c.sample==null).map(c=>[c.id,c.name])],ui.wrongCourse)}</select>`)+
  (cs.filter(c=>stats(c).wrong).map(c=>`<section class="panel"><div class="between"><h2>${h(c.name)}<span class="count">${stats(c).wrong}</span></h2>
  ${btn('study','重练错题','flip','primary small',`data-c="${c.id}" data-mode="wrong"`)}</div>
  ${c.points.filter(missed).map(p=>`<details><summary><strong>${h(p.track.mode==='flash'?p.question:p.blank)}</strong>${ico('down',17)}</summary><div class="detail-body"><p class="error">上次作答　${h(p.track.last||'未记住')}</p><p>参考答案　${h(p.track.mode==='flash'?p.answer:p.key)}</p><p>${h(p.body)}</p>${reference(c,p)}
- <div class="actions">${btn('study','再练这题','flip','soft small',`data-c="${c.id}" data-mode="single" data-p="${p.id}"`)}</div></div></details>`).join('')}</section>`).join('')||empty('circle','目前没有待练的错题','去课程中做一组练习，检验自己的掌握情况。',btn('home','查看课程','book')));
+ <div class="actions">${btn('study','再练这题','flip','soft small',`data-c="${c.id}" data-mode="single" data-p="${p.id}"`)}</div></div></details>`).join('')}</section>`).join('')||empty('circle','目前没有待练的错题','去课程中做一组练习，检验自己练得怎么样。',btn('home','查看课程','book')));
 }
 function shelf(){
  const s=SAMPLES[ui.sample],exists=state.courses.find(c=>c.sample===ui.sample);
@@ -63,7 +75,7 @@ function turnGallery(index){
 }
 function studyTitle(c,sea=false){
  return `<div class="study-title"><h1>${sea?'行海':'知屿'}</h1><label> <select id="choose-course" aria-label="切换课程">${pick(orderedCourses().map(x=>[x.id,x.name]),c.id)}</select>${ico('down',16)}</label>
- <div class="inline study-actions">${btn('generate','AI 生成','ai','white small',`data-c="${h(c.id)}"`)}${btn('add','添加资料','plus','white small')}<a class="btn white small atlas-entry" href="#atlas/${h(c.id)}" title="打开群屿图志" aria-label="打开群屿图志">${ico('island',16)}<span>群屿图志</span></a>${iconBtn('course-menu','more','课程选项')}</div>
+ <div class="inline study-actions">${guestLock(btn('generate','AI 生成','ai','white small',`data-c="${h(c.id)}"`))}${guestLock(btn('add','添加资料','plus','white small'))}<a class="btn white small atlas-entry" href="#atlas/${h(c.id)}" title="打开群屿图志" aria-label="打开群屿图志">${ico('island',16)}<span>群屿图志</span></a>${iconBtn('course-menu','more','课程选项')}</div>
  <div class="study-tools"></div></div>
  <div id="gen-panel">${genJob&&genJob.courseId===c.id&&genJob.status!=='none'?`<section class="panel gen-panel">${genPanelContent(c,genJob)}</section>`:''}</div>`;
 }
@@ -77,18 +89,18 @@ function courseView(c){
  return studyTitle(c)+`<section class="panel course-title">
  <div class="between"><div class="inline">${bookArt(c)}<div><h2>${h(c.name)}${c.sample!=null?'<span class="sample">示例课程</span>':''}</h2>
  <div class="dim">${deadline(c)}　${h(goals[c.goal])}　每天 ${c.minutes} 分钟</div></div></div>
- <div class="course-progress"><div class="progress-label between"><span>已掌握 ${t.known} / ${t.n} 个考点</span><b>${t.percent}%</b></div>${progress(t.percent)}</div></div>
+ <div class="course-progress"><div class="progress-label between"><span>已练对 ${t.known} / ${t.n} 个考点</span></div>${progress(t.percent)}</div></div>
  ${t.n?`<div class="modes">${[['mix','edit'],['flash','flash'],['mock','clock'],['wrong','wrong']].map(([k,icon])=>btn('study',modes[k]+(k==='wrong'?` (${t.wrong})`:''),icon,k==='mix'?'primary':'white',`data-mode="${k}" ${k==='wrong'&&!t.wrong?'disabled':''}`)).join('')}${btn('more-modes','更多练习','down','white')}${typeof canCacheOffline==='function'&&canCacheOffline()?btn('download-offline','下载本课离线内容','download','white'):''}</div>`:''}</section>
  <section class="panel knowledge"><div class="between"><div class="tabs">${[['points','考点梳理',t.n],['sources','原始资料',c.sources.length],['fragments','碎片',fcount]].map(([key,v,n])=>`<button class="${ui.panel===key?'active':''}" data-do="panel" data-key="${key}">${v} (${n})</button>`).join('')}</div>${iconBtn('ai','ai','课程答疑')}</div>
  ${ui.panel==='fragments'?fragmentList(c):ui.panel==='sources'?sourceList(c):t.n?`<div class="filters">
  <label class="search">${ico('search',17)}<input type="search" id="find" placeholder="搜索考点或内容" aria-label="搜索考点或内容" enterkeyhint="search"></label>
  <select aria-label="按资料筛选" id="source-filter">${pick([['','全部资料'],...c.sources.map(x=>[x.id,x.name])],ui.src)}</select>
  <select aria-label="按章节筛选" id="chapter">${pick([['','全部章节'],...[...new Set(c.points.map(p=>p.section))].map(x=>[x,x])])}</select>
- <select id="scope" aria-label="按状态筛选">${pick([['all','全部考点'],['focus','优先复习'],['new','尚未练习'],['wrong','待重练'],['ok','已掌握']],ui.scope)}</select></div>
+ <select id="scope" aria-label="按状态筛选">${pick([['all','全部考点'],['focus','优先复习'],['new','尚未练习'],['wrong','待重练'],['ok','已练对']],ui.scope)}</select></div>
  <div id="points">${pointList(c)}</div>`:noPoints(c)}</section>`;
 }
 function noPoints(c){
- return c.sources.length?empty('file','资料已保存，暂无考点','可以直接阅读原文，或配置模型后点击「AI 生成」。',btn('panel','查看原始资料','file','soft','data-key="sources"')):empty('book','为这门课添加资料','从课件、笔记或试卷中整理考点。',btn('add','添加资料','upload'));
+ return c.sources.length?empty('file','资料已保存，暂无考点',`可以直接阅读原文，或${modelHint()}。`,btn('panel','查看原始资料','file','soft','data-key="sources"')):empty('book','为这门课添加资料','从课件、笔记或试卷中整理考点。',guestLock(btn('add','添加资料','upload')));
 }
 function sourceList(c){
  const fragmentCount=s=>(state.fragments||[]).filter(f=>f.courseId===c.id&&f.sourceId===s.id).length;
@@ -140,7 +152,7 @@ function pointList(c,q='',chapter=''){
  return shown.map(p=>`<details id="point-${p.id}"><summary>
  <div class="flex"><strong>${h(p.title)}</strong><div class="dim">${h(p.section)}　${h(p.reason)}</div></div>
  ${p.origin==='ai'?'<span class="chip">AI 生成</span>':allLocal?'':'<span class="chip gray">本地整理</span>'}
- ${p.priority===3?'<span class="chip warm">重点</span>':''}<span class="chip ${missed(p)?'red':p.track?.ok?'':'gray'}">${missed(p)?'待重练':p.track?.ok?'已掌握':'未练习'}</span>${ico('down',17)}</summary>
+ ${p.priority===3?'<span class="chip warm">重点</span>':''}<span class="chip ${missed(p)?'red':p.track?.ok?'':'gray'}">${missed(p)?'待重练':p.track?.ok?'已练对':'未练习'}</span>${ico('down',17)}</summary>
  <div class="detail-body">${pointDetail(c,p)}${pointActions(c,p)}</div></details>`).join('')+more||empty('search','没有符合条件的考点','请更换筛选条件或搜索词。')
 }
 // 摘要形态不带题目/闪卡：考点详情折叠首次展开时按需回灌，随后只重渲染详情体。

@@ -121,14 +121,15 @@ function atlasMount(){
 
  function top(){
   if(!q('#nav'))return;
-  q('#nav').innerHTML=TOP.map(([a,icon,t])=>`<button type="button" data-a="${a}" class="${a==='thread'?'to-thread':''}" aria-label="${t}" title="${t}">${ico(icon,17)}<span>${t}</span></button>`).join('');
+  // 解构参数不得叫 t——遮蔽全局 t()（core.js:57 同款地雷，i18n 门禁已扫 atlas.js）；顺手接线标签。
+  q('#nav').innerHTML=TOP.map(([a,icon,lbl])=>`<button type="button" data-a="${a}" class="${a==='thread'?'to-thread':''}" aria-label="${h(t(lbl))}" title="${h(t(lbl))}">${ico(icon,17)}<span>${h(t(lbl))}</span></button>`).join('');
   q('#picker').innerHTML=`${h(AE.courseLabel(course))}${ico('down',15)}<select aria-label="切换课程">${orderedCourses().map(x=>`<option value="${h(x.id)}" ${x.id===course.id?'selected':''}>${h(AE.courseLabel(x))}</option>`).join('')}</select>`;
   const sel=q('#picker select');
   if(sel)sel.addEventListener('change',e=>{const id=e.target.value;if(getCourse(id))location.hash='atlas/'+encodeURIComponent(id);});
  }
 
  function emptySubject(){
-  q('#mastery').innerHTML=`<div><small>已掌握 0 / 0 个考点</small></div><b>0%</b>`;
+  q('#mastery').innerHTML=`<div><small>考点 0 个——先把资料整理成考点</small></div>`;
   q('#pins').innerHTML='';
   q('#places').textContent='暂无章节';
   q('#reader').innerHTML=`<div class="topline"><span>${h(course.name)}</span><span class="attrib">${ico('file',15)} ${h(course.sources&&course.sources.length||0)} 份资料</span></div>
@@ -143,7 +144,11 @@ function atlasMount(){
   const cur=all[p];
   const chapters=sections(),chapter=pName(cur),list=itemsOf(chapter),at=Math.max(0,chapters.indexOf(chapter));
   const n=all.filter(known).length,step=Math.max(1,Math.ceil(all.length/64));
-  q('#mastery').innerHTML=`<div><small>已掌握 ${n} / ${all.length} 个考点</small><i aria-hidden="true">${all.filter((_,i)=>i%step===0).map(x=>`<s class="${known(x)?'filled':''}"></s>`).join('')}</i></div><b>${Math.round(n*100/all.length)}%</b>`;
+  // honest-polish D1：示例课的种子 track 不是你的战绩——与首页 courseRow/bookInfo 同款降级：
+  // 头条换成示例声明、隐藏种子计数（#picker 课程名也经 AE.courseLabel 带「示例」）。
+  q('#mastery').innerHTML=course.sample!=null
+   ? `<div><small>示例课程 · 不计入你的战绩</small></div>`
+   : `<div><small>已练对 ${n} / ${all.length} 个考点</small><i aria-hidden="true">${all.filter((_,i)=>i%step===0).map(x=>`<s class="${known(x)?'filled':''}"></s>`).join('')}</i></div>`;
   const positions=[[25,39],[75,42],[27,86],[75,85]];
   const litFlags=[];
   q('#pins').innerHTML=chapters.slice(0,4).map((s,i)=>{
@@ -158,11 +163,11 @@ function atlasMount(){
   q('#places').textContent=atlasPlacesText(at,chapters.length,i=>{const l=itemsOf(chapters[i]);return [l.filter(j=>known(all[j])).length,l.length];});
   const source=sourceOf(course,cur);
   const sourceLabel=source?`${h(source.name)}　${h(source.pages&&source.pages[cur.page]&&source.pages[cur.page].label||'原文')}`:'';
-  q('#reader').innerHTML=`<div class="topline"><span>第 ${num(at+1)} 章</span><span class="attrib">${ico('circle',15)} 已掌握 ${list.filter(i=>known(all[i])).length} / ${list.length}</span></div>
+  q('#reader').innerHTML=`<div class="topline"><span>第 ${num(at+1)} 章${course.sample!=null?' <span class="sample">示例</span>':''}</span><span class="attrib">${ico('circle',15)} 已练对 ${list.filter(i=>known(all[i])).length} / ${list.length}</span></div>
    <h2>${h(chapter)}</h2>${list.map((i,j)=>{const pt=all[i];return `<article class="item"><button type="button" class="row ${p===i?'active':''}" data-p="${i}" aria-pressed="${p===i}"><small>${num(j+1)}</small>${h(pt.title||'未命名考点')}${known(pt)?`<span class="status">${ico('check',14)}</span>`:''}${ico(p===i?'down':'right',15)}</button>
     ${p===i?`<div class="insight"><p class="definition">${h(pt.body||'')}</p></div>${source?`<button type="button" class="original" data-a="read">${ico('file',15)} ${sourceLabel} ${ico('right',12)}</button>`:''}
-    <div class="clasp"><button type="button" class="action" data-a="quiz">练一题 ${ico('arrow',16)}</button><button type="button" data-a="save" class="keep ${AE.hasPoint(course,pt)?'kept':''}">${ico(AE.hasPoint(course,pt)?'check':'quote',14)} ${AE.hasPoint(course,pt)?'已拾取':'拾为碎片'}</button></div>`:''}</article>`;}).join('')}
-   <div class="modes">${MODES.map(([a,icon,t])=>`<button type="button" data-mode="${a}">${ico(icon,15)}${t}</button>`).join('')}</div>`;
+    <div class="clasp"><button type="button" class="action" data-a="quiz">练一题 ${ico('arrow',16)}</button>${AE.hasPoint(course,pt)?`<button type="button" data-a="save" class="keep kept">${ico('check',14)} 已拾取</button>`:guestLock(`<button type="button" data-a="save" class="keep">${ico('quote',14)} 拾为碎片</button>`)}</div>`:''}</article>`;}).join('')}
+   <div class="modes">${MODES.map(([a,icon,lbl])=>`<button type="button" data-mode="${a}">${ico(icon,15)}${h(t(lbl))}</button>`).join('')}</div>`;
   q('#strip').innerHTML=`<button type="button" data-chapter="${(at+chapters.length-1)%chapters.length}">${ico('left',15)} 上一章</button><span>${h(course.name)}　/　${chapters.length} 章　·　${course.sources?course.sources.length:0} 份资料</span><button type="button" data-chapter="${(at+1)%chapters.length}">下一章 ${ico('right',15)}</button>`;
  }
 
