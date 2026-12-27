@@ -27,6 +27,8 @@
 
 > 实施实况（12-27）：双对抗评审 13 发现（must-fix 1：备份还原丢首胜→exportBackup 携 milestones+校验白名单；should-fix：日期形答案误报/未来日自造/双击漏弹/旧后端每题回取放大——全修+钉桩测试）；mvn 194→node 161→validate 协调者亲跑复验。Dockerfile 钉 TZ=Asia/Shanghai（BE-5 移交项）。
 
+> 部署实况（12-27 傍晚，用户点名批准）：干净树 @6d14292 打 jar 37,562,147B 上云（回滚点 zhiyu.jar.pre-milestone / public.pre-ms.tgz）；服务器系统时区本就是 Asia/Shanghai，day 口径无虞。公网验：milestones 投影 {} 且 summary≡全量、ts 合法——经逐租户库盘点系真值（owner 唯一判决"休庭待考"不该有胜诉回填，宁缺毋滥在现网第一跳就守住了）；其余账户里程碑表随各自下次访问自动落地（惰性架构既定）。前端同版：sw v7/longestOkRun/航程里程碑段公网实见，healthz 绿。
+
 - [x] 4.1 positive-feedback-plan.md 修正两处事实（verdict→outcome 枚举；reclaimed 恒 null 表述）；第三波两行状态更新
-- [ ] 4.2 部署：后端先上（公网验投影 milestones 字段+回填生效）→ 前端同版 → 手机看收束页连对数字与 weekly 里程碑段
+- [x] 4.2 部署：后端先上（公网验投影 milestones 字段+回填生效）→ 前端同版 → 手机看收束页连对数字与 weekly 里程碑段
 - [ ] 4.3 归档同步 progress-milestones 新主规格 + active-recall 增补
