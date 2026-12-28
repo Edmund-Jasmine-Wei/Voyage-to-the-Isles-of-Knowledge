@@ -44,8 +44,10 @@ function localRuntime(){
 function syncThemeColor(){const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=document.documentElement.dataset.theme==='dark'?'#0e1c26':'#fbfaf5'}
 const dateKey=(n=0)=>{let d=new Date(); d.setDate(d.getDate()+n);return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
 const remaining=c=>c.exam?Math.round((Date.parse(c.exam)-Date.parse(dateKey()))/86400000):99999;
-const shortDate=s=>s?Number(s.slice(5,7))+' 月 '+Number(s.slice(-2))+' 日':'未设置';
-const deadline=c=>!c.exam?'未设考期':remaining(c)<0?'考试已结束':remaining(c)===0?'<b class="urgent">今天考试</b>':remaining(c)<=3?`<b class="urgent">临考 · 距考试 ${remaining(c)} 天</b>`:`距考试 ${remaining(c)} 天`;
+// 日期串 i18n（债务账 #9）：zh 维持「M 月 D 日」原样；en 用短月名与提表模板，不再拼中文。
+const monthShortEn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const shortDate=s=>{if(!s)return t('未设置');const m=Number(s.slice(5,7)),d=Number(s.slice(-2));if(lang()==='en')return m>=1&&m<=12&&d>=1&&d<=31?monthShortEn[m-1]+' '+d:String(s);return m+' 月 '+d+' 日'};
+const deadline=c=>{if(!c.exam)return t('未设考期');const n=remaining(c);if(n<0)return t('考试已结束');if(n===0)return '<b class="urgent">'+t('今天考试')+'</b>';if(n<=3)return '<b class="urgent">'+t('临考 · 距考试 {n} 天',{n})+'</b>';return t('距考试 {n} 天',{n})};
 // 选项文字经 t()（i18n P0）：下拉/单选标签随词表切换；value 恒为原始中文键不动数据。
 const pick=(items,value)=>items.map(([k,v])=>`<option value="${h(k)}" ${String(k)===String(value)?'selected':''}>${h(t(v))}</option>`).join('');
 const types={notes:'课堂笔记',slides:'教材课件',focus:'老师划重点',exam:'历年试卷'};

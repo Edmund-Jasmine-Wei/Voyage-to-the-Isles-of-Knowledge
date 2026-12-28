@@ -343,6 +343,13 @@ registerLang('en',{
   '考试日程':'Exam schedule',
   '示例':'Sample',
   '未设置考试日期':'No exam date set',
+  // 日期串 i18n（债务账 #9）：core.shortDate / deadline 提表；短月名与工作日缩写同一体系
+  '未设置':'Not set',
+  '未设考期':'No exam date',
+  '考试已结束':'Exam has passed',
+  '今天考试':'Exam today',
+  '临考 · 距考试 {n} 天':'Exam soon · {n} days to go',
+  '距考试 {n} 天':'{n} days until exam',
   '示例课':'Sample course', // [ glossary 示例课 ]
   '已练对 {known}/{n} 考点':'{known}/{n} review points correctly practiced', // [ glossary 考点 ]
   '编辑考试信息':'Edit exam info',
