@@ -16,6 +16,12 @@ let writeChain=Promise.resolve();
 
 const q=(root,sel)=>root.querySelector(sel);
 const qa=(root,sel)=>Array.from(root.querySelectorAll(sel));
+// 手机练习室：切题/看反馈后把目标滚回视口（配合 CSS scroll-margin-top 避开吸顶栏与吸底操作条）。
+function narrowScreen(){try{return typeof matchMedia==='function'&&matchMedia('(max-width:940px)').matches}catch{return false}}
+function revealOnNarrow(el,block){
+ if(!el||!narrowScreen())return;
+ try{el.scrollIntoView({block:block||'nearest',behavior:'auto'})}catch{}
+}
 
 function esc(v){
  return String(v==null?'':v).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -311,9 +317,9 @@ function setupMix(ctx){
    '<p class="sheet-hint" id="sheetHint">'+hint+'</p>';
 
   if(focus==='feedback'){
-   const fb=q(sheet,'#feedback');if(fb)fb.focus();
+   const fb=q(sheet,'#feedback');if(fb){fb.focus();revealOnNarrow(fb,'center');}
   }else if(focus==='stem'){
-   const stem=q(sheet,'#qStem');if(stem)stem.focus({preventScroll:true});
+   const stem=q(sheet,'#qStem');if(stem){stem.focus({preventScroll:true});revealOnNarrow(stem,'nearest');}
   }
   updateGauge();
  }
@@ -348,7 +354,7 @@ function setupMix(ctx){
     '<button type="button" class="btn primary" data-mix="again">再练一轮</button>'+
    '</div>';
   if(focus){
-   const title=q(sheet,'#summaryTitle');if(title)title.focus({preventScroll:true});
+   const title=q(sheet,'#summaryTitle');if(title){title.focus({preventScroll:true});revealOnNarrow(title,'nearest');}
   }
   updateGauge();
  }
@@ -510,7 +516,7 @@ function setupMock(ctx){
   paintGrid();
   if(focus){
    const stem=q(paperMain,'#paperStemArea');
-   if(stem)stem.focus({preventScroll:true});
+   if(stem){stem.focus({preventScroll:true});revealOnNarrow(stem,'nearest');}
   }
  }
  function tick(){
@@ -828,9 +834,9 @@ function setupWrong(ctx){
    '<div class="wo-actions">'+actions+'</div>';
 
   if(focus){
-   if(focus==='feedback'){const fb=q(workorder,'#woFeedback');if(fb)fb.focus({preventScroll:true});}
-   else if(focus==='input'){const inp=q(workorder,'#fillInput');if(inp)inp.focus({preventScroll:true});}
-   else{const title=q(workorder,'#woTitle');if(title)title.focus({preventScroll:true});}
+   if(focus==='feedback'){const fb=q(workorder,'#woFeedback');if(fb){fb.focus({preventScroll:true});revealOnNarrow(fb,'center');}}
+   else if(focus==='input'){const inp=q(workorder,'#fillInput');if(inp){inp.focus({preventScroll:true});revealOnNarrow(inp,'nearest');}}
+   else{const title=q(workorder,'#woTitle');if(title){title.focus({preventScroll:true});revealOnNarrow(title,'nearest');}}
   }
   paintTickets();
   paintPatches();
@@ -915,7 +921,7 @@ function setupWrong(ctx){
   doneView.hidden=false;
   doneView.innerHTML=doneHtml();
   paintTickets();
-  if(focus){const title=q(doneView,'#doneTitle');if(title)title.focus({preventScroll:true});}
+  if(focus){const title=q(doneView,'#doneTitle');if(title){title.focus({preventScroll:true});revealOnNarrow(title,'nearest');}}
  }
  function syncTicketsOnMark(){
   paintTickets();

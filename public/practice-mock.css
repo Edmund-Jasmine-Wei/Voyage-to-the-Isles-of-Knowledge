@@ -286,15 +286,18 @@ button:focus-visible,a:focus-visible,h2:focus-visible,li:focus-visible{outline:2
   .exam-paper::before{left:27px;top:23px;bottom:23px}
 }
 @media (max-width:650px){
-  .topbar{height:60px;gap:10px;padding:0 14px}
-  .brand{gap:7px}
+  /* 手机练习室一轮打磨：顶部/底部安全区、触控区 ≥44px、答题纸底部操作条吸底 */
+  /* overflow-x:clip 不形成滚动容器，否则「下一题/标记」的 sticky 吸底会失效（旧浏览器回落 hidden） */
+  .pr-stage{overflow-x:hidden;overflow-x:clip}
+  .topbar{height:calc(60px + env(safe-area-inset-top,0px));padding:env(safe-area-inset-top,0px) 14px 0;gap:10px}
+  .brand{gap:7px;min-height:44px}
   .brand svg{width:26px;height:25px}
   .brand b{font-size:16px}
   .headmode{gap:0}
   .headmode h1{font-size:20px;letter-spacing:.06em}
   .headmeta{display:none}
-  .handin{min-height:34px;padding:7px 13px;font-size:11px}
-  .exam-layout{padding:14px 12px 35px;gap:14px}
+  .handin{min-height:44px;padding:10px 15px;font-size:12px}
+  .exam-layout{padding:14px 12px calc(28px + env(safe-area-inset-bottom,0px));gap:14px}
   .rail{display:block}
   .rail-head{display:grid;grid-template-columns:1fr;gap:0}
   .clock-line{justify-content:flex-start;gap:15px}
@@ -305,22 +308,26 @@ button:focus-visible,a:focus-visible,h2:focus-visible,li:focus-visible{outline:2
   .sheet-head{margin-bottom:10px}
   .sheet-head h2{font-size:16px}
   .grid{gap:6px}
-  .qcell{height:38px;font-size:13px}
+  .qcell{height:44px;font-size:13px}
   .exam-paper{padding:23px 18px 16px}
   .exam-paper::before{display:none}
   .paper-kicker{padding-bottom:12px}
   .paper-kicker .subject{font-size:13px}
   .paper-kicker .of{font-size:12px}
   .q-meta{margin-top:20px;font-size:11px}
-  .q-stem{font-size:23px;line-height:1.6;margin-top:10px}
+  .q-stem{font-size:23px;line-height:1.6;margin-top:10px;scroll-margin-top:calc(76px + env(safe-area-inset-top,0px))}
   .opts{margin-top:21px}
-  .opt{grid-template-columns:30px minmax(0,1fr);gap:11px;padding:12px 0;font-size:15px}
+  .opt{grid-template-columns:30px minmax(0,1fr);gap:11px;min-height:48px;padding:12px 0;font-size:15px}
   .opt .key{width:25px;height:25px;font-size:12px}
-  .paper-actions{margin-top:20px;gap:10px}
-  .flag{min-height:36px;font-size:11px}
-  .pnav button{min-height:36px;padding:7px 11px;font-size:11px}
+  .paper-actions{
+    position:sticky;bottom:0;z-index:4;
+    margin:18px -18px -16px;padding:8px 18px calc(8px + env(safe-area-inset-bottom,0px));
+    background:var(--paper);border-top:1px solid rgba(91,69,42,.16);gap:10px;
+  }
+  .flag{min-height:44px;font-size:12px}
+  .pnav button{min-height:44px;min-width:60px;padding:8px 12px;font-size:12px}
   .exam-note{font-size:10px;line-height:1.7}
-  .exam-result{padding:18px 12px 40px}
+  .exam-result{padding:18px 12px calc(32px + env(safe-area-inset-bottom,0px))}
   .result-card{padding:26px 18px 22px}
   .result-title{font-size:30px}
   .result-score b{font-size:63px}

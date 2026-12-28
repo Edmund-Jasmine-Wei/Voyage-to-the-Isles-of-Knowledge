@@ -55,6 +55,10 @@
 }
 .fx-entry-fixed:hover { transform: translateY(-50%) translateX(-2px); }
 .fx-entry-fixed .fx-ico { writing-mode: horizontal-tb; }
+@media (max-width: 940px) {
+  /* 手机练习室：右侧悬浮「专注模式」竖条会压住题目/答题签/交卷区，室内隐藏，离开练习室即恢复。 */
+  body:has(#pr-room) .fx-entry-fixed { display: none; }
+}
 
 :root {
   --fx-paper: #f3eee2;
