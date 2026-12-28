@@ -138,6 +138,104 @@ class AiRoutesTest {
         assertEquals("Bearer fictional-key", auth.get());
     }
 
+    private HttpServer startTypedMock(String contentType, String replyBody,
+                                      AtomicReference<String> capturedBody) throws Exception {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            capturedBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] reply = replyBody.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().set("Content-Type", contentType);
+            exchange.sendResponseHeaders(200, reply.length);
+            exchange.getResponseBody().write(reply);
+            exchange.close();
+        });
+        server.start();
+        return server;
+    }
+
+    private Resp stream(String body) throws Exception {
+        return post("/api/ai/stream", body.getBytes(StandardCharsets.UTF_8), "application/json");
+    }
+
+    @Test
+    void streamForwardsSseDeltasAndAsksUpstreamForStream() throws Exception {
+        String sse = "data: {\"choices\":[{\"delta\":{\"content\":\"你\"}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{\"content\":\"好\"}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\n"
+                + "data: [DONE]\n\n";
+        AtomicReference<String> captured = new AtomicReference<>();
+        mock = startTypedMock("text/event-stream; charset=utf-8", sse, captured);
+        int mockPort = mock.getAddress().getPort();
+        holder.set(new ZhiyuConfig(Map.of(
+                "ZHIYU_BASE_URL", "http://127.0.0.1:" + mockPort + "/v1",
+                "ZHIYU_MODEL", "m")));
+
+        Resp reply = stream("{\"system\":\"rules\",\"prompt\":\"hi\"}");
+        assertEquals(200, reply.status(), reply.body());
+        assertTrue(reply.body().contains("data: {\"delta\": \"你\"}"), reply.body());
+        assertTrue(reply.body().contains("data: {\"delta\": \"好\"}"), reply.body());
+        assertTrue(reply.body().contains("data: {\"done\": true}"), reply.body());
+        assertTrue(reply.body().indexOf("\"你\"") < reply.body().indexOf("\"好\""), "增量顺序保持");
+        assertFalse(reply.body().contains("\"error\""), reply.body());
+        assertTrue(captured.get().contains("\"stream\": true"), captured.get());
+    }
+
+    @Test
+    void streamAcceptsPlainJsonUpstreamAsOneDelta() throws Exception {
+        AtomicReference<String> captured = new AtomicReference<>();
+        mock = startTypedMock("application/json",
+                "{\"choices\":[{\"message\":{\"content\":\"整段回答\"},\"finish_reason\":\"stop\"}]}", captured);
+        int mockPort = mock.getAddress().getPort();
+        holder.set(new ZhiyuConfig(Map.of(
+                "ZHIYU_BASE_URL", "http://127.0.0.1:" + mockPort,
+                "ZHIYU_MODEL", "m")));
+
+        Resp reply = stream("{\"system\":\"s\",\"prompt\":\"q\"}");
+        assertEquals(200, reply.status(), reply.body());
+        assertTrue(reply.body().contains("data: {\"delta\": \"整段回答\"}"), reply.body());
+        assertTrue(reply.body().contains("data: {\"done\": true}"), reply.body());
+    }
+
+    @Test
+    void streamFlagsTruncatedUpstreamAsErrorNotDone() throws Exception {
+        String sse = "data: {\"choices\":[{\"delta\":{\"content\":\"半截\"}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}\n\n"
+                + "data: [DONE]\n\n";
+        AtomicReference<String> captured = new AtomicReference<>();
+        mock = startTypedMock("text/event-stream", sse, captured);
+        int mockPort = mock.getAddress().getPort();
+        holder.set(new ZhiyuConfig(Map.of(
+                "ZHIYU_BASE_URL", "http://127.0.0.1:" + mockPort,
+                "ZHIYU_MODEL", "m")));
+
+        Resp reply = stream("{\"system\":\"s\",\"prompt\":\"q\"}");
+        assertEquals(200, reply.status(), reply.body());
+        assertTrue(reply.body().contains("data: {\"delta\": \"半截\"}"), reply.body());
+        assertTrue(reply.body().contains("模型回复被截断"), reply.body());
+        assertFalse(reply.body().contains("\"done\""), "截断不得冒充完成");
+    }
+
+    @Test
+    void streamPreflightFailuresStayPlainJson() throws Exception {
+        assertEquals(400, stream("{").status());
+        assertEquals(400, stream("{}").status());
+        Resp offline = stream("{\"system\":\"\",\"prompt\":\"hello\"}");
+        assertEquals(503, offline.status());
+        assertTrue(offline.body().contains("AI 服务未配置"), offline.body());
+
+        AtomicReference<String> auth = new AtomicReference<>();
+        mock = startMock(401, "{\"error\":\"bad\"}", auth);
+        int mockPort = mock.getAddress().getPort();
+        holder.set(new ZhiyuConfig(Map.of(
+                "ZHIYU_BASE_URL", "http://127.0.0.1:" + mockPort,
+                "ZHIYU_MODEL", "m",
+                "ZHIYU_API_KEY", "fictional-key")));
+        Resp rejected = stream("{\"system\":\"s\",\"prompt\":\"q\"}");
+        assertEquals(502, rejected.status(), rejected.body());
+        assertTrue(rejected.body().contains("模型服务未接受密钥"), rejected.body());
+        assertFalse(rejected.body().contains("data:"), rejected.body());
+    }
+
     private Resp getJson(String path) throws Exception {
         HttpURLConnection conn = (HttpURLConnection) URI.create("http://127.0.0.1:" + port + path)
                 .toURL().openConnection();

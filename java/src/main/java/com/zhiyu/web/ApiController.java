@@ -57,6 +57,65 @@ public class ApiController {
         }
     }
 
+    /**
+     * 学习助手流式回答：与 /api/ai 同一校验与限额，但应答为 SSE（每事件一行 data: {...}）。
+     * 开始流式前的失败（未配置 503、请求体不合法 400、上游非 200）仍按普通 JSON 错误返回；
+     * 流开始后只发 delta/done 或 delta/error，绝不把半截回答当完成。
+     */
+    @PostMapping("/api/ai/stream")
+    public void aiStream(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (!AI_SLOTS.tryAcquire()) {
+            throw new Problem("当前任务较多，请稍后再试。", 429);
+        }
+        try {
+            ai.stream(Req.jsonValue(request, MIB), new SseListener(response));
+        } finally {
+            AI_SLOTS.release();
+        }
+    }
+
+    /** SSE 写出器：open() 先落头并 flush，之后每个事件立即 flush 才能逐段到达浏览器。 */
+    private static final class SseListener implements AiProxy.StreamListener {
+        private final HttpServletResponse response;
+        private java.io.OutputStream out;
+
+        SseListener(HttpServletResponse response) {
+            this.response = response;
+        }
+
+        @Override
+        public void open() throws IOException {
+            response.setStatus(200);
+            response.setContentType("text/event-stream; charset=utf-8");
+            response.setCharacterEncoding("UTF-8");
+            response.setHeader("Cache-Control", "no-store");
+            // 反向代理默认会攒满缓冲再回：显式关闭，增量文字才能及时可见。
+            response.setHeader("X-Accel-Buffering", "no");
+            out = response.getOutputStream();
+            out.flush();
+        }
+
+        private void send(Map<String, Object> event) throws IOException {
+            out.write(("data: " + Json.dumps(event) + "\n\n").getBytes(StandardCharsets.UTF_8));
+            out.flush();
+        }
+
+        @Override
+        public void delta(String text) throws IOException {
+            send(Map.of("delta", text));
+        }
+
+        @Override
+        public void done() throws IOException {
+            send(Map.of("done", true));
+        }
+
+        @Override
+        public void error(String message) throws IOException {
+            send(Map.of("error", message));
+        }
+    }
+
     static void write(HttpServletResponse response, HttpServletRequest request, Object body) throws IOException {
         byte[] payload = Json.dumps(body).getBytes(StandardCharsets.UTF_8);
         response.setStatus(200);
