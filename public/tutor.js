@@ -479,6 +479,14 @@
     }
     return {tool:'create_quiz', args:{...args, count}, items, empty:!items.length};
   }
+  function cardSeed(x) {
+    let front = '', back = '';
+    const fc = Array.isArray(x.flashcards) && x.flashcards[0];
+    if (fc && fc.front) { front = String(fc.front); back = String(fc.back || ''); }
+    else if (x.question && x.answer) { front = String(x.question); back = String(x.answer); }
+    else { front = String(x.title || ''); back = String(x.explanation || x.body || x.quote || ''); }
+    return front && back ? {front, back} : null;
+  }
   async function toolFlashcards(c, args) {
     const count = Math.min(6, Math.max(1, Number(args.count) || 3));
     let pool = (c.points || []).slice();
@@ -497,13 +505,9 @@
     pool = rotateList(pool, Math.max(0, Number(args.offset) || 0));
     const cards = [];
     for (const x of pool) {
-      let front = '', back = '';
-      const fc = Array.isArray(x.flashcards) && x.flashcards[0];
-      if (fc && fc.front) { front = String(fc.front); back = String(fc.back || ''); }
-      else if (x.question && x.answer) { front = String(x.question); back = String(x.answer); }
-      else { front = String(x.title || ''); back = String(x.explanation || x.body || x.quote || ''); }
-      if (!front || !back) continue;
-      cards.push({kp:kpOf(x), title:x.title, front, back, source:sourceLabel(c, x), id:x.id});
+      const seed = cardSeed(x);
+      if (!seed) continue;
+      cards.push({kp:kpOf(x), title:x.title, front:seed.front, back:seed.back, source:sourceLabel(c, x), id:x.id});
       if (cards.length >= count) break;
     }
     return {tool:'generate_flashcards', args:{...args, count}, cards, empty:!cards.length};
@@ -798,10 +802,31 @@
     const out = msgEl && msgEl._out;
     if (!out || !out.results) return null;
     const r = out.results[Number(el.dataset.r)];
-    const list = r && r.result && (r.name === 'create_quiz' ? r.result.items : r.name === 'generate_flashcards' ? r.result.cards : r.name === 'get_wrong_book' ? r.result.rows : null);
+    const res = r && r.result;
+    const list = res && (r.name === 'create_quiz' ? res.items : r.name === 'generate_flashcards' ? res.cards
+      : r.name === 'get_wrong_book' || r.name === 'search_kp' ? res.rows : r.name === 'search_source' ? res.hits : null);
     const row = Array.isArray(list) ? list[Number(el.dataset.i)] : null;
-    const x = row && !raw && row._quiz ? row._quiz : row;
+    const slotEl = el.closest ? el.closest('[data-as-slot]') : null;
+    const slot = slotEl && slotEl.dataset ? slotEl.dataset.asSlot : '';
+    let x = row;
+    if (row && !raw) {
+      if (slot === 'fc') x = row._fc || null;
+      else if (slot === 'quiz') x = row._quiz || null;
+      else if (row._quiz) x = row._quiz;
+    }
     return x ? {msgEl, out, r, x, row} : null;
+  }
+  // 检索行/原文命中的就地操作命中后，回写该行掌握度与状态，列表不落后于后端。
+  function inlineSyncRow(hit, pt) {
+    if (!hit || !hit.row || !pt || !hit.r) return;
+    const name = hit.r.name;
+    if (name !== 'get_wrong_book' && name !== 'search_kp') return;
+    if (name === 'get_wrong_book') hit.row.miss = Math.max(0, Number(pt.track && pt.track.miss) || 0);
+    hit.row.mastery = masteryOf(pt);
+    if (name === 'search_kp') {
+      hit.row.ok = isKnown(pt);
+      hit.row.wrong = countsOf(pt).wrong;
+    }
   }
   async function inlineQuizSubmit(el, value) {
     const hit = inlineTarget(el);
@@ -817,10 +842,7 @@
       ? await inlineRecord(c, pt, judged.ok, judged.attempt, 'single')
       : inlinePreviewNote('未找到对应考点 · 不写入记录', x.kp || 'kp-none', 0);
     x._ans = {ok:judged.ok, attempt:judged.attempt, sync};
-    if (hit.r && hit.r.name === 'get_wrong_book' && hit.row && pt) {
-      hit.row.miss = Math.max(0, Number(pt.track && pt.track.miss) || 0);
-      hit.row.mastery = masteryOf(pt);
-    }
+    inlineSyncRow(hit, pt);
     inlinePaint(hit.msgEl);
   }
   function inlineAnswerPick(btn) {
@@ -904,7 +926,48 @@
       ? await inlineRecord(c, pt, ok, attempt, 'flash')
       : inlinePreviewNote('未找到对应考点 · 不写入记录', x.kp || 'kp-none', 0);
     x._rate = {ok, attempt, sync};
+    inlineSyncRow(hit, pt);
     inlinePaint(hit.msgEl);
+  }
+  // —— 检索行/原文命中就地联动：考点行直接出诊断题、做闪卡；原文命中直接做闪卡或追问一句。
+  function inlineCardFromPoint(c, x) {
+    const pt = inlinePoint(c, x && x.id);
+    const seed = pt ? cardSeed(pt) : null;
+    if (!seed) return null;
+    return {kp:(x && x.kp) || kpOf(pt), title:(x && x.title) || pt.title, front:seed.front, back:seed.back, source:sourceLabel(c, pt), id:pt.id};
+  }
+  function inlineCardFromHit(c, hit) {
+    const fromPoint = hit && hit.id ? inlineCardFromPoint(c, hit) : null;
+    if (fromPoint) return fromPoint;
+    const text = String((hit && hit.text) || '').trim();
+    if (!text) return null;
+    const title = (hit && hit.title) || '原文摘录';
+    const front = hit.term ? `原文中「${hit.term}」出现在哪里？` : `原文摘录 · ${shortTitle(title)}`;
+    return {kp:(hit && hit.kp) || '原文', title, front, back:text, source:(hit && hit.source) || '资料摘录', id:(hit && hit.id) || null};
+  }
+  function inlineKpOpen(btn, kind) {
+    const hit = inlineTarget(btn, true);
+    if (!hit || !hit.r || !hit.row) return;
+    const r = hit.r, row = hit.row, c = dctx && dctx.course;
+    if (kind === 'quiz') {
+      if (r.name !== 'search_kp' && r.name !== 'get_wrong_book') return;
+      if (!row._quiz) row._quiz = inlineRetryBuild(row);
+    } else if (kind === 'fc') {
+      if (r.name === 'search_kp') { if (!row._fc) row._fc = inlineCardFromPoint(c, row); }
+      else if (r.name === 'search_source') { if (!row._fc) row._fc = inlineCardFromHit(c, row); }
+      else return;
+    } else return;
+    row._extra = row._extra === kind ? '' : kind;
+    inlinePaint(hit.msgEl);
+  }
+  function inlineAskHit(btn) {
+    const hit = inlineTarget(btn, true);
+    if (!hit || !hit.r || hit.r.name !== 'search_source' || !hit.row) return;
+    const ctx = dctx;
+    if (!ctx || ctx.busy) return;
+    const quote = String(hit.row.text || '').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (!quote) return;
+    dSubmit(`解释一下「${shortTitle(hit.row.title || '')}」的这段原文：${quote}`, 'explain');
   }
 
   function renderToolCard(r, ri) {
@@ -915,8 +978,22 @@
     const res = r.result;
     if (r.name === 'search_kp') {
       if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>知屿 · 考点检索</b><span class="as-tag">未命中</span></div><p class="as-empty">没有匹配的考点，换个课程里的关键词试试。</p></div>`;
-      const rows = res.rows.map((x, i) => `<a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(x.title)}</b><small>${h(x.kp)} · ${h(x.section)} · ${x.ok ? '已练对' : x.wrong ? '待重练' : '未练对'}</small></span><em>${x.mastery}%</em></a>`).join('');
-      return `<div class="as-card"><div class="as-card-h"><b>知屿 · 考点检索</b><span class="as-tag">命中 ${res.rows.length} 个</span></div><div class="as-list">${rows}</div><div class="as-card-f"><span>${h(r.result.courseName || '')}</span><a href="#atlas/${h(cid)}">去知屿 →</a></div></div>`;
+      const rows = res.rows.map((x, i) => {
+        let extra = '';
+        if (x._extra === 'quiz') {
+          extra = x._quiz
+            ? `<div class="as-kp-extra" data-as-slot="quiz">${renderQuizItem(x._quiz, i, ri)}</div>`
+            : '<p class="as-empty as-kp-empty">这个考点暂时没有可用于出题的题目，可去知屿查看。</p>';
+        } else if (x._extra === 'fc') {
+          extra = x._fc
+            ? `<div class="as-kp-extra" data-as-slot="fc">${renderFlashCard(x._fc, i, ri)}</div>`
+            : '<p class="as-empty as-kp-empty">这个考点暂时没有可用的闪卡内容，可去知屿查看。</p>';
+        }
+        const quizBtn = `<button type="button" class="as-mini" data-as-kpquiz data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'quiz' ? 'true' : 'false'}">${x._extra === 'quiz' ? '收起题目' : '出诊断题'}</button>`;
+        const fcBtn = `<button type="button" class="as-mini" data-as-kpfc data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'fc' ? 'true' : 'false'}">${x._extra === 'fc' ? '收起闪卡' : '做成闪卡'}</button>`;
+        return `<div class="as-kprow"><a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(x.title)}</b><small>${h(x.kp)} · ${h(x.section)} · ${x.ok ? '已练对' : x.wrong ? '待重练' : '未练对'}</small></span><em>${x.mastery}%</em></a><div class="as-kprow-acts">${quizBtn}${fcBtn}</div>${extra}</div>`;
+      }).join('');
+      return `<div class="as-card"><div class="as-card-h"><b>知屿 · 考点检索</b><span class="as-tag">命中 ${res.rows.length} 个</span></div><div class="as-list">${rows}</div><div class="as-card-f"><span>${h(r.result.courseName || '')} · 可就地出题/做闪卡</span><a href="#atlas/${h(cid)}">去知屿 →</a></div></div>`;
     }
     if (r.name === 'get_wrong_book') {
       if (!res.rows.length) return `<div class="as-card"><div class="as-card-h"><b>错题本 · 待重练</b><span class="as-tag">0 道</span></div><p class="as-empty">没有错题记录，保持住。</p></div>`;
@@ -963,8 +1040,16 @@
     }
     if (r.name === 'search_source') {
       if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>原文 · 出处</b><span class="as-tag">未命中</span></div><p class="as-empty">没有匹配的原文，换个关键词试试。</p></div>`;
-      const hits = res.hits.map(x => `<div class="as-hit"><p class="as-quote">“${h(x.text)}”</p><small>${h(x.source)} · ${h(shortTitle(x.title))}${x.kp && x.kp !== '原文' ? ' · ' + h(x.kp) : ''}</small>${x.id ? `<a href="#atlas/${h(cid)}/${h(x.id)}">在知屿查看 →</a>` : ''}</div>`).join('');
-      return `<div class="as-card"><div class="as-card-h"><b>原文 · 出处</b><span class="as-tag">命中 ${res.hits.length} 条</span></div>${hits}<div class="as-card-f"><span>摘录与页码来自课程资料</span><a href="#atlas/${h(cid)}">去知屿 →</a></div></div>`;
+      const hits = res.hits.map((x, i) => {
+        const extra = x._extra === 'fc'
+          ? (x._fc ? `<div class="as-kp-extra" data-as-slot="fc">${renderFlashCard(x._fc, i, ri)}</div>` : '<p class="as-empty as-kp-empty">这条原文暂时做不出闪卡，可在知屿查看上下文。</p>')
+          : '';
+        const fcBtn = `<button type="button" class="as-mini" data-as-kpfc data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'fc' ? 'true' : 'false'}">${x._extra === 'fc' ? '收起闪卡' : '做成闪卡'}</button>`;
+        const askBtn = `<button type="button" class="as-mini" data-as-ask data-r="${ri}" data-i="${i}" aria-label="问助手这段原文是什么意思">问一句</button>`;
+        const link = x.id ? `<a href="#atlas/${h(cid)}/${h(x.id)}">在知屿查看 →</a>` : '';
+        return `<div class="as-hit"><p class="as-quote">“${h(x.text)}”</p><small>${h(x.source)} · ${h(shortTitle(x.title))}${x.kp && x.kp !== '原文' ? ' · ' + h(x.kp) : ''}</small><div class="as-hit-acts"><span class="as-kprow-acts">${fcBtn}${askBtn}</span>${link}</div>${extra}</div>`;
+      }).join('');
+      return `<div class="as-card"><div class="as-card-h"><b>原文 · 出处</b><span class="as-tag">命中 ${res.hits.length} 条</span></div>${hits}<div class="as-card-f"><span>摘录与页码来自课程资料 · 可就地做闪卡或追问</span><a href="#atlas/${h(cid)}">去知屿 →</a></div></div>`;
     }
     return '';
   }
@@ -1084,6 +1169,12 @@
       if (moreBtn) return inlineMore(moreBtn);
       const retryBtn = e.target.closest('[data-as-retry]');
       if (retryBtn) return inlineRetry(retryBtn);
+      const kpQuizBtn = e.target.closest('[data-as-kpquiz]');
+      if (kpQuizBtn) return inlineKpOpen(kpQuizBtn, 'quiz');
+      const kpFcBtn = e.target.closest('[data-as-kpfc]');
+      if (kpFcBtn) return inlineKpOpen(kpFcBtn, 'fc');
+      const askBtn = e.target.closest('[data-as-ask]');
+      if (askBtn) return inlineAskHit(askBtn);
       const flipBtn = e.target.closest('[data-as-flip]');
       if (flipBtn) return inlineFlip(flipBtn);
       const rateBtn = e.target.closest('[data-as-rate]');

@@ -20,7 +20,7 @@ function sliceIndented(src, name) {
 
 const HELPERS = [
   'inlineNormalize', 'inlineJudge', 'inlineSyncNote', 'inlinePreviewNote', 'inlineHoldNote', 'inlinePoint',
-  'inlinePreview', 'inlineRecord', 'renderInlineExplain', 'renderQuizItem', 'renderFlashCard',
+  'inlinePreview', 'inlineRecord', 'inlineSyncRow', 'renderInlineExplain', 'renderQuizItem', 'renderFlashCard',
   'inlineWrongPending', 'inlineRetryBuild', 'renderToolCard', 'renderAssistantMessage', 'inlineTarget',
   'inlinePaint', 'inlineQuizSubmit',
 ];
@@ -175,7 +175,7 @@ test('接线：讲题/再来一道/就地重练接到抽屉委托，样式与文
     '讲这道题', '收起讲解', '再来一道', '就地重练', '来自错题本真实记录 · 可就地重练', '已错 ${x.miss} 次',
     '这个考点暂无更多讲解，请对照原文出处核查。', '这个考点暂时没有可用于重练的题目，可去知屿查看。',
     'quizItemFromPoint(pt)', 'sourceLabel(c, pt)', "if (names.includes('create_quiz')) dSubmit('再来一道', '');", "else dSubmit('出几道题', 'quiz');",
-    "hit.r.name === 'get_wrong_book'", 'hit.row.miss = Math.max(0, Number(pt.track && pt.track.miss) || 0)', 'hit.row.mastery = masteryOf(pt)',
+    "if (name !== 'get_wrong_book' && name !== 'search_kp') return;", 'hit.row.miss = Math.max(0, Number(pt.track && pt.track.miss) || 0)', 'hit.row.mastery = masteryOf(pt)',
   ]) {
     assert.ok(tutor.includes(token), 'tutor.js 缺少 ' + token);
   }
