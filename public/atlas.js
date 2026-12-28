@@ -94,6 +94,8 @@ function atlasMount(){
  const num=n=>String(n).padStart(2,'0');
  let p=initialPoint();
  let saving=false;
+ // 详情里的「关联题目 / 关联闪卡」计数需要题库：摘要形态按需回灌一次（失败不重试、不打扰）。
+ const studyTried=new Set();
  // D3 一次性见证门：reduced-motion / 游客无账户键 / 本机已见 → 不放动效（灯照常静态亮）。
  // seen 读失败按"已见过"处理：无键环境宁可不弹，不虚报首见。
  // 有意不对称于 milestoneClaimable（core.js 拦 guestMode/volatile/offlineSnapshot）：
@@ -162,11 +164,50 @@ function atlasMount(){
   litGate.endFrame(litFlags);
   q('#places').textContent=atlasPlacesText(at,chapters.length,i=>{const l=itemsOf(chapters[i]);return [l.filter(j=>known(all[j])).length,l.length];});
   const source=sourceOf(course,cur);
-  const sourceLabel=source?`${h(source.name)}　${h(source.pages&&source.pages[cur.page]&&source.pages[cur.page].label||'原文')}`:'';
+  const masteryOf=pt=>typeof pointMastery==='function'?pointMastery(pt):0;
+  const kpIdOf=pt=>typeof pointKpId==='function'?pointKpId(pt):'kp-none';
+  const countsOf=pt=>typeof pointCounts==='function'?pointCounts(pt):{questions:0,cards:0,wrong:0};
+  // 当前考点若只有摘要形态，按需回灌题库以显示真实关联题目/闪卡数；只试一次，失败保持派生计数。
+  if(cur&&typeof ensurePointStudy==='function'&&typeof pointHasStudy==='function'&&!pointHasStudy(cur)&&!studyTried.has(cur.id)){
+   studyTried.add(cur.id);
+   ensurePointStudy(course.id,cur.id).then(()=>{
+    if(!host.isConnected)return;
+    const now=all[p];
+    if(now&&now.id===cur.id&&pointHasStudy(now))draw();
+   }).catch(()=>{});
+  }
+  const sourceLabel=source?`${source.name}　${source.pages&&source.pages[cur.page]&&source.pages[cur.page].label||'原文'}`:'';
   q('#reader').innerHTML=`<div class="topline"><span>第 ${num(at+1)} 章${course.sample!=null?' <span class="sample">示例</span>':''}</span><span class="attrib">${ico('circle',15)} 已练对 ${list.filter(i=>known(all[i])).length} / ${list.length}</span></div>
-   <h2>${h(chapter)}</h2>${list.map((i,j)=>{const pt=all[i];return `<article class="item"><button type="button" class="row ${p===i?'active':''}" data-p="${i}" aria-pressed="${p===i}"><small>${num(j+1)}</small>${h(pt.title||'未命名考点')}${known(pt)?`<span class="status">${ico('check',14)}</span>`:''}${ico(p===i?'down':'right',15)}</button>
-    ${p===i?`<div class="insight"><p class="definition">${h(pt.body||'')}</p></div>${source?`<button type="button" class="original" data-a="read">${ico('file',15)} ${sourceLabel} ${ico('right',12)}</button>`:''}
-    <div class="clasp"><button type="button" class="action" data-a="quiz">练一题 ${ico('arrow',16)}</button>${AE.hasPoint(course,pt)?`<button type="button" data-a="save" class="keep kept">${ico('check',14)} 已拾取</button>`:guestLock(`<button type="button" data-a="save" class="keep">${ico('quote',14)} 拾为碎片</button>`)}</div>`:''}</article>`;}).join('')}
+   <h2>${h(chapter)}</h2><div class="kp-rows">${list.map((i,j)=>{
+    const pt=all[i],mst=masteryOf(pt),cnt=countsOf(pt),on=p===i;
+    const pieces=String(pt.title||'未命名考点').split(' · ');
+    const main=pieces.shift(),sub=pieces.join(' · ');
+    const barCls=typeof pointMasteryClass==='function'?pointMasteryClass(mst):(mst>=70?'':mst>=45?'mid':'low');
+    const ptSrc=sourceOf(course,pt);
+    const ptSourceLabel=ptSrc?`${ptSrc.name}　${ptSrc.pages&&ptSrc.pages[pt.page]&&ptSrc.pages[pt.page].label||'原文'}`:'';
+    return `<article class="item kp-row${on?' open':''}"><button type="button" class="row kp-btn ${on?'active':''}" data-p="${i}" aria-pressed="${on}" aria-expanded="${on}" title="${h(pt.title||'未命名考点')} · 掌握度 ${mst}%">
+      <small class="k-idx">${num(j+1)}</small>
+      <span class="k-name">${h(main)}${sub?`<small> · ${h(sub)}</small>`:''}</span>
+      <span class="k-bar" aria-hidden="true"><i class="${barCls}" style="width:${mst}%"></i></span>
+      <span class="k-pct">${mst}%</span>
+      ${ico(on?'down':'right',15)}</button>
+     ${on?`<div class="insight kp-body">
+      <p class="definition">${h(pt.body||'')}</p>
+      <div class="kp-meta">
+       ${ptSrc?`<button type="button" class="original kp-src" data-a="read">${ico('file',15)}<span>${h(ptSourceLabel)}</span></button>`:''}
+       <span class="kp-id" title="共享知识点 ID">${h(kpIdOf(pt))}</span>
+       <span class="kp-state${known(pt)?' on':''}">${known(pt)?'已练对':'未练对'}</span>
+      </div>
+      <div class="ko-metrics" aria-label="共享知识点指标">
+       <div class="ko-m"><span>掌握度</span><b>${mst}<em>%</em></b></div>
+       <div class="ko-m"><span>关联题目</span><b>${cnt.questions}<em>道</em></b></div>
+       <div class="ko-m"><span>关联闪卡</span><b>${cnt.cards}<em>张</em></b></div>
+       <div class="ko-m"><span>错题</span><b>${cnt.wrong}<em>道</em></b></div>
+      </div>
+      <div class="clasp"><button type="button" class="action" data-a="quiz">练一题 ${ico('arrow',16)}</button>
+       ${AE.hasPoint(course,pt)?`<button type="button" data-a="save" class="keep kept">${ico('check',14)} 已拾取</button>`:guestLock(`<button type="button" data-a="save" class="keep">${ico('quote',14)} 拾为碎片</button>`)}
+       <a class="kp-sea" href="#sea/${h(course.id)}/${h(pt.id)}">在行海查看 →</a></div>
+     </div>`:''}</article>`;}).join('')}</div>
    <div class="modes">${MODES.map(([a,icon,lbl])=>`<button type="button" data-mode="${a}">${ico(icon,15)}${h(t(lbl))}</button>`).join('')}</div>`;
   q('#strip').innerHTML=`<button type="button" data-chapter="${(at+chapters.length-1)%chapters.length}">${ico('left',15)} 上一章</button><span>${h(course.name)}　/　${chapters.length} 章　·　${course.sources?course.sources.length:0} 份资料</span><button type="button" data-chapter="${(at+1)%chapters.length}">下一章 ${ico('right',15)}</button>`;
  }

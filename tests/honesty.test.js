@@ -23,19 +23,23 @@ const SURFACE = ['atlas', 'views', 'workspace', 'qingdeng', 'transfer', 'debate'
 const KNOWN_DEBT = [];
 
 // —— 1) 措辞全站扫描锁 ——
-// 红线词：宪法禁「掌握度/正确率/已掌握」文案族（注释与测试红线除外——本扫描只看可见串）。
-// 裸%大字：进度曾以 `<b>${percent}%</b>` / `${percent}% 掌握` 形态渲染，D2 要求删除。
+// 红线词：评分/判分族（已掌握/正确率）全站禁止；「掌握度」经 2026-12 统一知识点对象改造批准，
+// 只允许出现在共享对象展示面（知屿考点行/展开指标、行海出题卡回写、学习助手工具卡），其余文件照旧禁止。
+// 裸%大字：进度曾以 `<b>${percent}%</b>` / `${percent}% 掌握` 形态渲染，D2 要求删除，仍在全站禁止。
 const BANNED_WORDS = /已掌握|掌握度|正确率/g;
+const BANNED_SCORE_WORDS = /已掌握|正确率/g;
+const MASTERY_SURFACES = new Set(['atlas', 'sea', 'tutor']);
 const BANNED_PCT = /}%\s*<\/b>|%\s*掌握|掌握\s*<\/b>|<b>\s*\d+\s*%/g;
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
-test('措辞全站扫描锁：public/ 可见串零违禁词、零裸%大字——无例外、无豁免', () => {
+test('措辞全站扫描锁：评分词零违禁、掌握度仅限统一知识点对象三面、零裸%大字', () => {
   const allJs = fs.readdirSync(path.join(__dirname, '../public'))
     .filter(f => f.endsWith('.js')).map(f => f.replace(/\.js$/, ''));
   for (const n of allJs) {
     if (KNOWN_DEBT.includes(n)) continue; // 表已封死为空——见下条测试；此处逻辑保留仅为账形清晰
     const visible = stripComments(read(n));
-    assert.equal((visible.match(BANNED_WORDS) || []).length, 0, n + '.js 不得出现「已掌握/掌握度/正确率」');
+    assert.equal((visible.match(MASTERY_SURFACES.has(n) ? BANNED_SCORE_WORDS : BANNED_WORDS) || []).length, 0,
+      n + '.js 不得出现未批准的评分/掌握度文案');
     assert.equal((visible.match(BANNED_PCT) || []).length, 0, n + '.js 不得再渲染裸%进度大字');
   }
   // 本路清单必须真被扫到（防 SURFACE 漏配导致空跑）

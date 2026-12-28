@@ -173,6 +173,12 @@ const initVoyager=(()=>{
    if(src)return expand(src,src.getAttribute('aria-expanded')!=='true');
    const mini=e.target.closest('.v-mini');
    if(mini)return expand(mini,mini.getAttribute('aria-expanded')!=='true');
+   const aqOpt=e.target.closest('[data-aq-opt]');
+   if(aqOpt){if(typeof seaQuizAnswer==='function')return seaQuizAnswer('choice',aqOpt.dataset.aqOpt);return}
+   if(e.target.closest('[data-aq-next]')){if(typeof seaQuizAdvance==='function')return seaQuizAdvance();return}
+   if(e.target.closest('[data-aq-restart]')){if(typeof seaQuizRestart==='function')return seaQuizRestart();return}
+   if(e.target.closest('[data-aq-branch-toggle]')){if(typeof seaQuizBranch==='function')return seaQuizBranch();return}
+   if(e.target.closest('[data-aq-branch-close]')){if(typeof seaQuizBranch==='function')return seaQuizBranch(false);return}
    const check=e.target.closest('[data-vcheck]');
    if(check)return expand(check,check.getAttribute('aria-expanded')!=='true');
    const modes=e.target.closest('.v-modes');
@@ -188,6 +194,12 @@ const initVoyager=(()=>{
     list.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open));return;
    }
    if(!e.target.closest('.v-navlist'))document.getElementById('v-navlist')?.classList.remove('open');
+  });
+  root.addEventListener('submit',e=>{
+   const form=e.target.closest('[data-aq-form]');
+   if(form){e.preventDefault();if(typeof seaQuizAnswer==='function'){const input=form.querySelector('[data-aq-input]');seaQuizAnswer('fill',input?input.value:'')}return}
+   const branch=e.target.closest('[data-aq-branch-form]');
+   if(branch){e.preventDefault();if(typeof seaBranchAsk==='function'){const input=branch.querySelector('[data-aq-branch-input]');seaBranchAsk(input?input.value:'')}}
   });
   root.addEventListener('keydown',e=>{
    if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;

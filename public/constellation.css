@@ -230,3 +230,59 @@ body:has(#voyager) #app{margin-left:0;padding:0;max-width:none}
  .v-nav nav>span{padding-right:7px}
 }
 @media(prefers-reduced-motion:reduce){#voyager *,#voyager button,#voyager a{transition:none;animation:none}}
+
+/* ── 行海 · 自适应出题卡（共用知识点对象；AI 不可用时本地题库兜底） ── */
+#voyager .ai-q{background:linear-gradient(180deg,#182a44,#132238);border:1px solid #2e4566;border-radius:10px;padding:14px 16px 13px;margin-bottom:14px;box-shadow:0 8px 24px #050c184d}
+.aq-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.aq-head .sp{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:650;letter-spacing:.04em;color:#e9cf9f}
+.aq-head .sp i{width:6px;height:6px;border-radius:50%;background:#7fd1b9;box-shadow:0 0 0 3px #7fd1b92e}
+.aq-tag{font-size:11px;font-weight:600;color:#a9bdd8;border:1px solid #34496a;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.aq-tag.ok{color:#9be4c4;border-color:#2f6f5a;background:#173d33}
+.aq-tag.bad{color:#f0b6a4;border-color:#7a4539;background:#3a211c}
+#voyager .aq-q{font-size:14.5px;line-height:1.75;color:#f0f5fb;margin:0 0 10px}
+.aq-kind{display:inline-block;font-size:10.5px;font-weight:700;color:#0f2437;background:#e7c991;border-radius:4px;padding:1px 6px;margin-right:7px;vertical-align:1px}
+.aq-q small{display:block;margin-top:6px;font-size:11.5px;color:#8fa5c2;line-height:1.65}
+.aq-form{display:flex;gap:8px;flex-wrap:wrap}
+.aq-form input{flex:1;min-width:0;height:36px;border-radius:8px;border:1px solid #3b5478;background:#0e1b2e;color:#edf3fb;padding:0 11px;font-size:14px}
+.aq-form input::placeholder{color:#6f85a3}
+.aq-form input:focus{outline:2px solid #e7c991aa;outline-offset:1px;border-color:#e7c991}
+#voyager .aq-form button{flex:none;height:36px;padding:0 14px;border-radius:8px;background:#e7c991;color:#172137;font-weight:650;font-size:13px}
+#voyager .aq-form button:hover{background:#f3dcb1;color:#151f31}
+.aq-opt{display:grid;gap:7px}
+#voyager .aq-opt button{display:block;width:100%;text-align:left;padding:9px 12px;border:1px solid #354c6e;border-radius:8px;background:#0f1d31;color:#e3ecf8;font-size:13.5px;line-height:1.55}
+#voyager .aq-opt button:hover{border-color:#e7c991;background:#182b45;color:#fff}
+.aq-loading{font-size:13px;color:#a9bdd8;padding:4px 0}
+.aq-fb{border-radius:9px;padding:11px 12px;margin-top:4px;border:1px solid transparent;font-size:13px;line-height:1.7}
+.aq-fb.ok{background:#143a31;border-color:#2f6f5a}
+.aq-fb.bad{background:#3a211c;border-color:#7a4539}
+.aq-fb .fb-t{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.aq-fb .fb-t b{color:#f4f8fd;font-size:13.5px;font-weight:650}
+.aq-fb p{color:#c7d8ec;margin:2px 0 0}
+.aq-quote{margin-top:8px;padding:8px 10px;border-left:2px solid #e7c99199;background:#0b1728a8;border-radius:0 6px 6px 0;color:#d5e2f2;font-size:12.5px;line-height:1.7}
+.aq-quote mark{background:#e7c99142;color:#ffe7bd;border-radius:3px;padding:0 2px}
+.aq-quote span{display:block;margin-top:4px;font-size:11px;color:#8fa5c2}
+.aq-sync{margin-top:8px;font-size:11.5px;line-height:1.6;color:#9be4c4;background:#122a2d;border:1px solid #244648;border-radius:7px;padding:6px 9px}
+.aq-next{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #2a3f5e;flex-wrap:wrap}
+.aq-next span{font-size:12.5px;color:#c7d8ec;line-height:1.6}
+#voyager .aq-next button{flex:none;font-size:12.5px;font-weight:650;color:var(--ivory);border:1px solid #e7c99166;border-radius:8px;padding:6px 12px;background:#e7c99114;white-space:nowrap}
+#voyager .aq-next button:hover{background:#e7c99124;color:#fff}
+#voyager .aq-branch-btn{display:inline-flex;align-items:center;gap:5px;margin-top:10px;font-size:12px;color:#9fb6d4;border-top:1px dashed #2e4566;padding-top:9px;width:100%;text-align:left}
+#voyager .aq-branch-btn:hover{color:var(--ivory)}
+.aq-branch{margin-top:9px;background:#0d1a2c;border:1px solid #2e4566;border-radius:9px;padding:10px 12px}
+.aq-branch .b-h{font-size:11.5px;font-weight:650;color:#e9cf9f;letter-spacing:.03em;margin-bottom:7px}
+.aq-branch-form{display:flex;gap:7px}
+.aq-branch-form input{flex:1;min-width:0;height:33px;border-radius:7px;border:1px solid #3b5478;background:#0a1525;color:#edf3fb;padding:0 9px;font-size:12.5px}
+.aq-branch-form input::placeholder{color:#6f85a3}
+#voyager .aq-branch-form button{flex:none;height:33px;padding:0 11px;border-radius:7px;border:1px solid #e7c99166;color:var(--ivory);font-size:12.5px}
+.aq-branch .b-q{font-size:12.5px;color:#f0f5fb;margin-top:8px}
+.aq-branch .b-a{font-size:12.5px;color:#c7d8ec;line-height:1.7;margin-top:4px}
+.aq-branch .b-quote{color:#a9bdd8;border-left:2px solid #e7c99166;padding-left:8px}
+.aq-branch .b-err{color:#f0b6a4}
+.aq-branch .b-f{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;flex-wrap:wrap}
+.aq-branch .b-f small{font-size:11px;color:#7f95b2;line-height:1.5}
+#voyager .aq-branch .b-f button{font-size:11.5px;color:var(--ivory)}
+@media(max-width:640px){
+ #voyager .ai-q{padding:12px 12px 11px}
+ .aq-quote{font-size:12px}
+ .aq-next{align-items:flex-start;flex-direction:column}
+}

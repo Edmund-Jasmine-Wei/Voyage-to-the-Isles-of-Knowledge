@@ -185,3 +185,47 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
   display:inline-flex;align-items:center;justify-content:center;min-height:44px;
  }
 }
+
+/* ── 统一知识点对象（knowledge object）：考点行掌握度 + 展开区共享指标 ── */
+.kp-rows{display:block}
+.kp-row .kp-btn{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:10px 2px;text-align:left;font-size:14px;font-weight:600;line-height:1.45;color:var(--ink);border-top:1px solid var(--line)}
+.kp-row:first-child .kp-btn{border-top:0}
+.kp-row .kp-btn:hover .k-name{color:var(--red)}
+.kp-row .kp-btn>svg:last-child{margin-left:0;color:#a89a80;width:14px;height:14px}
+.kp-row.open .kp-btn>svg:last-child{color:var(--red)}
+.kp-btn .k-idx{flex:none;width:22px;font:italic 700 13px/1 Georgia,serif;color:#a08650;width:22px}
+.kp-btn .k-name{flex:1;min-width:0;font-size:14.5px;font-weight:650;color:var(--ink);line-height:1.5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kp-btn .k-name small{display:inline;width:auto;font:400 13px/1.5 "Segoe UI","Microsoft YaHei UI",sans-serif;color:var(--muted);margin:0}
+.kp-btn .k-bar{flex:none;width:56px;height:4px;border-radius:4px;background:#e6e0cf;overflow:hidden}
+.kp-btn .k-bar i{display:block;height:100%;border-radius:4px;background:var(--sea)}
+.kp-btn .k-bar i.mid{background:#c08a3e}
+.kp-btn .k-bar i.low{background:var(--red)}
+.kp-btn .k-pct{flex:none;width:38px;text-align:right;font:700 13px/1 Georgia,serif;color:var(--ink);font-variant-numeric:tabular-nums}
+.kp-row .kp-body{display:block;padding:2px 2px 16px 32px;animation:kp-rise .22s ease}
+@keyframes kp-rise{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.kp-body .definition{margin:0 0 9px}
+.kp-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.folio .kp-src{display:inline-flex;align-items:center;gap:5px;margin:0;font-size:12px;color:var(--muted);border-bottom:1px dashed #c9bda4;padding:0 0 1px;border-radius:0}
+.folio .kp-src:hover{color:var(--red);border-color:var(--red)}
+.kp-src svg{width:14px;height:14px}
+.kp-id{font:600 11px/1.5 ui-monospace,Consolas,monospace;color:#7a5a1f;background:#f6ecd6;border:1px solid #ead9b8;border-radius:4px;padding:1px 6px}
+.kp-state{font-size:11.5px;font-weight:600;border-radius:5px;padding:2px 7px;color:var(--muted);background:#f2efe5}
+.kp-state.on{color:#1f6b52;background:#e2f0e7}
+.ko-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:11px}
+.ko-m{background:#faf7ef;border:1px solid #e9e2d2;border-radius:9px;padding:7px 9px 6px;min-width:0}
+.ko-m span{display:block;font-size:11px;color:#8a7a5c;line-height:1.45;white-space:nowrap}
+.ko-m b{display:block;font:700 16px/1.35 Georgia,"Songti SC",serif;color:#1c2f3a;font-variant-numeric:tabular-nums}
+.ko-m b em{font-style:normal;font:500 10.5px/1 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#8a7a5c;margin-left:1px}
+.kp-body .clasp{margin-top:12px;padding-bottom:0;gap:8px}
+.folio .kp-sea{margin-left:auto;font-size:12.5px;font-weight:650;color:var(--sea);white-space:nowrap;min-height:36px;display:inline-flex;align-items:center;gap:4px}
+.folio .kp-sea:hover{color:var(--red)}
+@media(max-width:900px){
+ .ko-metrics{grid-template-columns:repeat(4,1fr)}
+}
+@media(max-width:560px){
+ .ko-metrics{grid-template-columns:repeat(2,1fr)}
+ .kp-btn .k-bar{width:42px}
+ .kp-row .kp-body{padding-left:6px}
+ .folio .kp-sea{margin-left:0}
+}
+@media(prefers-reduced-motion:reduce){.kp-row .kp-body{animation:none!important}}

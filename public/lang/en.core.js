@@ -609,6 +609,8 @@ registerLang('en',{
   '变式题':'Variant',
   '这道题暂时没有可用的变式题。':'No variant available for this question right now.',
   'AI 变式题，可能出错，请对照原文核查。':'AI-generated variant — can be wrong; check the original text.',
+  '先写下你的答案，再核对。':'Write your answer first, then check it.',
+  '先写下你想追问的问题。':'Write your follow-up question first.',
 });
 
 /* 后端中文错误映射表（i18n-batch2 D1；只在 en 态 request() 命中时替换）。

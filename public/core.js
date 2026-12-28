@@ -1003,6 +1003,30 @@ function ranking(c){
  const score=p=>missed(p)?100:!p.track?65+p.priority*5:p.track.next<=dateKey()?50+p.priority*4:0;
  return [...c.points].sort((a,b)=>score(b)-score(a));
 }
+// —— 统一知识点对象（knowledge object）共享字段 ——
+// 同一份考点对象被知屿、行海、温故、错题本与复习计划引用：kp_id 稳定可展示，掌握度由答题记录派生，
+// 关联题目/闪卡/错题计数随题库与 track 同步变化。全部为纯派生值，不新增后端字段。
+function pointKpId(p){
+ const raw=String((p&&p.id)||'').replace(/[^a-zA-Z0-9]/g,'');
+ return 'kp-'+(raw?raw.slice(0,8):'none');
+}
+function pointMastery(p){
+ const tr=p&&p.track;
+ const tries=Math.max(0,Number(tr&&tr.tries)||0);
+ if(!tries)return 0;
+ const correct=Math.min(tries,Math.max(0,Number(tr.correct)||0));
+ const ok=!!(tr&&tr.ok===true);
+ const streak=ok?Math.min(3,Math.max(0,Number(tr.streak)||0)):0;
+ const raw=(correct+streak*0.5+0.8)/(tries+2.8);
+ return Math.max(5,Math.min(100,Math.round(raw*100)));
+}
+function pointMasteryClass(m){return m>=70?'':m>=45?'mid':'low'}
+function pointCounts(p){
+ const qs=Array.isArray(p&&p.questions)?p.questions.length:((p&&p.blank&&p.key)?1:0);
+ const cards=Array.isArray(p&&p.flashcards)?p.flashcards.length:((p&&p.question&&p.answer)?1:0);
+ const wrong=Math.max(0,Number(p&&p.track&&p.track.miss)||0);
+ return {questions:qs,cards:cards,wrong:wrong};
+}
 function todayPlan(c){
  const day=dateKey(),days=remaining(c),done=new Set(c.history.filter(x=>x.day===day).map(x=>x.point));
  const pinnedIds=new Set(c.points.filter(p=>p.track&&p.track.next===day).map(p=>p.id));
