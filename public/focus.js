@@ -8,6 +8,9 @@
 (() => {
   'use strict';
 
+  // focus.css 以 media="print" 非阻塞下发（CSP 禁止内联 onload）；脚本执行时立刻切回 all，页面尚未完成首屏渲染。
+  const focusSheet = document.getElementById('focus-css');
+  if (focusSheet) focusSheet.media = 'all';
   const FX_BUILD = 'focus-2026-12-27-06';
   document.documentElement.dataset.fxBuild = FX_BUILD;
   const FX_PREF = 'focus';

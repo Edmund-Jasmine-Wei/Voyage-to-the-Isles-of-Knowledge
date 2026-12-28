@@ -18,6 +18,7 @@
   debate:{css:['debate.css'],js:['debate.js','boost.js']},
   lobby:{css:['debate.css'],js:['debate.js','boost.js']},
   game:{css:['debate.css'],js:['debate.js','boost.js']},
+  tide:{css:['tide.css'],js:[]},
  weekly:{css:[],js:[]},
   learn:{css:['hub.css'],js:['hub.js']},
   review:{css:['hub.css'],js:['hub.js']}

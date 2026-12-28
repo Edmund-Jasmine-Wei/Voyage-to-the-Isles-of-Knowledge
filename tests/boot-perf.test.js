@@ -26,9 +26,15 @@ test('index.html：启动脚本全部 defer，页面专属重资源不在首屏�
   }
   assert.ok(scripts.includes('tutor.js'), 'tutor.js 仍随首屏（其他页面的 AI 变式/补全/答疑复用其导出函数）');
   for (const s of scripts) assert.ok(exists(s), 'index.html 引用了不存在的脚本 ' + s);
-  for (const css of ['debate.css', 'sea.css', 'constellation.css']) {
+  for (const css of ['debate.css', 'sea.css', 'constellation.css', 'tide.css']) {
     assert.ok(!html.includes('href="' + css + '"'), css + ' 应改为按需加载，不应阻塞首屏渲染');
   }
+  // 大型样式 focus.css（~78KB）不再阻塞首屏：media=print，由 focus.js 切回 all（仍在主题桥之前，层叠顺序不变）；
+  // 不用内联 onload —— 生产 CSP default-src 'self' 会拦截内联事件处理器。
+  assert.match(html, /<link rel="stylesheet" href="focus\.css" media="print" id="focus-css">\s*<link rel="stylesheet" id="theme-bridge-css" href="theme-bridge\.css">/);
+  assert.doesNotMatch(html, /<link[^>]*href="focus\.css"[^>]*\son[a-z]+=/i);
+  assert.ok(pub('focus.js').includes("const focusSheet = document.getElementById('focus-css');"), 'focus.js 需把非阻塞样式切回 all');
+  assert.ok(pub('focus.js').includes("if (focusSheet) focusSheet.media = 'all';"));
   // 顺序不变量：核心 → 工作区 → 路由资源 → 应用 → 专注模式（focus 包装 render/header）
   const at = s => scripts.indexOf(s);
   for (const s of ['core.js', 'workspace.js', 'weekly.js', 'fragments.js', 'route-assets.js', 'app.js', 'focus.js']) {
@@ -46,6 +52,7 @@ test('route-assets：行海/法庭/大厅按需分组，法庭组 boost 在 deba
       page + ' 组应含 debate.css、debate.js、boost.js');
   }
   assert.ok(!/tutor:\{css:\[\],js:/.test(ra), 'tutor.js 不单独做懒加载组');
+  assert.match(ra, /tide:\{css:\['tide\.css'\],js:\[\]\}/, '记忆潮汐样式只在 tide 路由加载');
   const cssList = [...ra.matchAll(/'([\w.-]+\.css)'/g)].map(m => m[1]);
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
@@ -73,5 +80,21 @@ test('懒加载接线：未加载模块的状态变量有 typeof 防护，路由
   }
   for (const [file, token] of [['practice.js', 'globalThis.variantQuestion'], ['imports.js', 'await enrichPoint(c,p)'], ['sea.js', 'globalThis.aiAsk']]) {
     assert.ok(pub(file).includes(token), file + ' 依赖 tutor.js 导出 ' + token);
+  }
+});
+
+test('首屏图片体积上限：英雄图/焦点图/品牌图/星图已压缩，防回涨', () => {
+  const size = f => fs.statSync(path.join(__dirname, '../public/assets/', f)).size;
+  const limits = { 'coast.webp': 90 * 1024, 'voyage.webp': 48 * 1024, 'logo-mark.png': 16 * 1024, 'atlas-map.webp': 320 * 1024 };
+  for (const [f, max] of Object.entries(limits)) {
+    const bytes = size(f);
+    assert.ok(bytes > 1024 && bytes <= max, f + ' 体积 ' + bytes + ' 超过上限 ' + max + '（请保持压缩后的版本）');
+  }
+  // 首页英雄区与焦点卡的背景图仍由 CSS 引用，且都在 SW 预缓存清单里
+  assert.ok(pub('home.css').includes("assets/coast.webp"));
+  assert.ok(pub('focus.css').includes("assets/voyage.webp"));
+  const sw = pub('sw.js');
+  for (const f of ['assets/coast.webp', 'assets/voyage.webp', 'assets/atlas-map.webp', 'assets/logo-mark.png']) {
+    assert.ok(sw.includes("'" + f + "'"), 'sw.js 预缓存缺少 ' + f);
   }
 });
