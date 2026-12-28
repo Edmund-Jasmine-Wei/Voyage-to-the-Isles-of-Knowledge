@@ -111,9 +111,15 @@ test('学习助手：右侧抽屉 + 六个本地工具 + 无模型确定性兜�
   for (const tool of ['search_kp', 'create_quiz', 'generate_flashcards', 'create_plan', 'get_wrong_book', 'search_source']) {
     assert.ok(tutor.includes(tool), '缺少工具 ' + tool);
   }
-  for (const token of ['tutor-drawer', 'as-drawer', 'askModelPlan', 'localPlan', 'runTool', 'renderToolCard', 'renderTrace', "t('AI 可能出错，请对照原文核查。')", 'globalThis.aiAsk = ask']) {
+  for (const token of ['tutor-drawer', 'as-drawer', 'askModelPlan', 'localPlan', 'runTool', 'renderToolCard', 'renderTrace', "t('AI 可能出错，请对照原文核查。')"]) {
     assert.ok(tutor.includes(token), 'tutor.js 缺少 ' + token);
   }
+  // 第三轮拆分：AI 基础调用在首屏常驻 ai-client.js；抽屉通过全局别名复用。
+  const aiClient = pub('ai-client.js');
+  for (const token of ['globalThis.aiAsk = ask;', 'globalThis.aiAskStream = askStream;', 'globalThis.enrichPoint = async function enrichPoint(c, p) {']) {
+    assert.ok(aiClient.includes(token), 'ai-client.js 缺少 ' + token);
+  }
+  assert.ok(tutor.includes('const ask = globalThis.aiAsk, askStream = globalThis.aiAskStream;'));
   const css = pub('shell.css');
   for (const cls of ['.as-drawer', '.as-status', '.as-chip', '.as-trace', '.as-card', '.as-form']) assert.ok(css.includes(cls), 'shell.css 缺少 ' + cls);
 });
@@ -173,6 +179,6 @@ test('学习助手今日课业落库：写入按钮走 /schedule 接口并同步
   assert.match(tutor, /sample == null/);
 });
 
-test('sw 滚号 v19（静态资源改动后断网壳同步刷新）', () => {
-  assert.match(pub('sw.js'), /const CACHE = 'zhiyu-static-v19'/);
+test('sw 滚号 v20（静态资源改动后断网壳同步刷新）', () => {
+  assert.match(pub('sw.js'), /const CACHE = 'zhiyu-static-v20'/);
 });

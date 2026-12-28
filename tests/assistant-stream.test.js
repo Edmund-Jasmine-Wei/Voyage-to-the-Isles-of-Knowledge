@@ -20,8 +20,16 @@ function sliceIndented(src, name) {
 }
 
 test('流式接线：askStream 走 /api/ai/stream 解析 SSE，总结作答用流式、工具规划仍走 JSON', () => {
+  // 第三轮首屏拆分：SSE 客户端在首屏常驻 ai-client.js，抽屉 tutor.js 通过 globalThis.aiAskStream 复用。
+  const aiClient = pub('ai-client.js');
   for (const token of [
-    "fetch('/api/ai/stream'", 'askStream', "startsWith('data:')", "ev.delta", "ev.error", "failure",
+    "fetch('/api/ai/stream'", 'async function askStream(', "startsWith('data:')", "ev.delta", "ev.error", "failure",
+    'globalThis.aiAskStream = askStream;'
+  ]) {
+    assert.ok(aiClient.includes(token), 'ai-client.js 缺少 ' + token);
+  }
+  for (const token of [
+    'const ask = globalThis.aiAsk, askStream = globalThis.aiAskStream;',
     'askStream(ctx.target, system, payload, onDelta)',
     'onTools(results, note)', 'onPartial(text)', "think.querySelector('.as-answer')",
     '正在生成回答…', '模型回答未完成，已改用本地概要。'

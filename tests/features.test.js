@@ -61,7 +61,7 @@ test('新功能入口接线：改标语、游客、科学方法、原文解读�
   assert.match(read('route-assets.js'), /methods:\{css:\['methods\.css'\],js:\['methods\.js'\]\}/);
   assert.match(read('core.js'), /source-reading/);
   assert.match(read('core.js'), /sourceCanAI/);
-  assert.match(read('tutor.js'), /aiInterpretSource/);
+  assert.match(read('ai-client.js'), /aiInterpretSource/);
   assert.match(read('mobile.css'), /#foot\s*\{[\s\S]*?position:fixed/);
   assert.match(read('mobile.css'), /dialog:not\(\.compact\)\[open\]/);
   assert.match(read('workspace.js'), /科学方法/);

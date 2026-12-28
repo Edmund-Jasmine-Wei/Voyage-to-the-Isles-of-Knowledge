@@ -84,7 +84,7 @@ test('localVariant：换另一道题库题；无题用挖空兜底；全无为 n
 test('variantFromReply：结构校验（围栏解析、恰四选项、答案在列、禁序号、禁照抄原题）',()=>{
  const ctx=vm.createContext({console});
  const run=js=>vm.runInContext(js,ctx);
- run(read('tutor'));
+ run(read('ai-client'));
  const ok=JSON.parse(run(`JSON.stringify(variantFromReply('{"stem":"谁是会计反映的主体？","options":["甲","乙","丙","丁"],"answer":"甲","explanation":"略"}','旧题干'))`));
  assert.equal(ok.type,'single');
  assert.deepEqual(ok.options,['甲','乙','丙','丁']);

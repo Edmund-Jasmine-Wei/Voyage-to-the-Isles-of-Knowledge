@@ -11,14 +11,17 @@
   catalog:{css:['tidepost.css'],js:['tidepost-pages.js']},
   atlas:{css:[],js:['ae-kit.js','atlas.js'],shadowCss:['atlas.css']},
   darkroom:{css:[],js:['ae-kit.js','darkroom.js'],shadowCss:['darkroom.css']},
-  study:{css:[],js:['practice-templates.js','practice-room.js'],shadowCss:['practice-mix.css','practice-mock.css','practice-wrong.css']},
+  study:{css:['compass.css','folio.css'],js:['compass.js','folio.js','practice-templates.js','practice-room.js'],shadowCss:['practice-mix.css','practice-mock.css','practice-wrong.css']},
   methods:{css:['methods.css'],js:['methods.js']},
-  // 首屏减重：行海与法庭/大厅（含 AI 增强补丁）只在对应路由按需加载；tutor.js 仍随首屏（其余页面也依赖它提供的 AI 助手与变式/补全函数）。
+  // 首屏减重：行海与法庭/大厅（含 AI 增强补丁）只在对应路由按需加载；
+  // 航线卡与学习助手抽屉分别在首次点开时按需加载（AI 基础函数已拆到首屏 ai-client.js）。
   sea:{css:['sea.css','constellation.css'],js:['sea.js','constellation.js']},
   debate:{css:['debate.css'],js:['debate.js','boost.js']},
   lobby:{css:['debate.css'],js:['debate.js','boost.js']},
   game:{css:['debate.css'],js:['debate.js','boost.js']},
   tide:{css:['tide.css'],js:[]},
+  route:{css:['route.css'],js:['route.js']},
+  tutor:{css:[],js:['tutor.js']},
  weekly:{css:[],js:[]},
   learn:{css:['hub.css'],js:['hub.js']},
   review:{css:['hub.css'],js:['hub.js']}

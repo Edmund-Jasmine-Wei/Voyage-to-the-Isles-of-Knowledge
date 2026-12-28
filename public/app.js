@@ -6,6 +6,31 @@ function hashPageName(){return (location.hash.slice(1)||'home').split('/')[0]}
 async function ensureHashAssets(){
  if(typeof ensureRouteAssets==='function')await ensureRouteAssets(hashPageName());
 }
+// 学习助手抽屉与航线卡按需加载：脚本不再随首屏下发，首次触发时才取；失败如实提示，不假装已打开。
+async function openTutorLazy(c,p){
+ if(typeof openTutor!=='function'){
+  try{await ensureRouteAssets('tutor')}
+  catch(err){notify(err&&err.message?err.message:`学习助手暂时无法打开，请检查网络后重试。`,5000);return}
+ }
+ if(typeof openTutor!=='function'){notify(`学习助手暂时无法打开，请刷新页面后重试。`,5000);return}
+ return openTutor(c,p);
+}
+async function openRouteCardLazy(tid){
+ if(typeof openRouteCard!=='function'){
+  try{await ensureRouteAssets('route')}
+  catch(err){notify(err&&err.message?err.message:`航线卡暂时无法打开，请检查网络后重试。`,5000);return}
+ }
+ if(typeof openRouteCard!=='function')return;
+ return openRouteCard(tid);
+}
+async function openRouteImportLazy(){
+ if(typeof openRouteImport!=='function'){
+  try{await ensureRouteAssets('route')}
+  catch(err){notify(err&&err.message?err.message:`导入航线暂时无法打开，请检查网络后重试。`,5000);return}
+ }
+ if(typeof openRouteImport!=='function')return;
+ return openRouteImport();
+}
 // A route swap repaints the whole work area in one turn. A screen (or a camera
 // recording that screen) can still catch the old and new pages together, so cover
 // the page with its own paper colour while the swap happens, then reveal the new one.
@@ -338,8 +363,8 @@ document.addEventListener('click',e=>{
   return runPrism();
  }
  case 'prism-merge':return prismMerge(d.q,d.r);
- case 'route-open':return openRouteCard(d.t);
- case 'route-import':return openRouteImport();
+ case 'route-open':return openRouteCardLazy(d.t);
+ case 'route-import':return openRouteImportLazy();
  case 'route-parse':return routeParse();
  case 'route-choose':routeImport.choices[Number(d.i)]={mode:d.mode};return renderRouteImport();
  case 'route-build':return routeBuild();
@@ -363,7 +388,7 @@ document.addEventListener('click',e=>{
  // 校对要先拿到真实题库：摘要形态下 p.questions 缺席，complex 判定会误走旧 PATCH 通道（丢题库）。
  case 'edit-point':return p&&withStudyLoad(el,()=>ensurePointStudy(c.id,p.id)
   .then(()=>editPoint(c,p),err=>notify((err&&err.message)||'校对内容加载失败，请稍后重试。',5000)),'正在准备校对内容…');
- case 'ai':return openTutor(c,p);
+ case 'ai':return openTutorLazy(c,p);
  case 'study':return withStudyLoad(el,()=>launchStudy(c,d.mode,p));
  case 'study-type':return withStudyLoad(el,()=>launchTypeStudy(c,d.type));
  case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':case 'variant':return quizAction(action,d);
