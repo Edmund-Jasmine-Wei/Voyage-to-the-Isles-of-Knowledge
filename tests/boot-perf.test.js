@@ -6,7 +6,10 @@
    —— tutor.js 拆为两层：ai-client.js 首屏常驻（练习换题/导入补全/错题变式/行海提问依赖），
       tutor.js 只含抽屉与工具、首次点开助手时才加载；boost.js 必须在 debate.js 之后（顶层包装 dbInit/renderDebate）；
    —— app.js 对未加载状态变量做 typeof 防护，助手/航线卡入口走 openTutorLazy / openRouteCardLazy / openRouteImportLazy；
-   —— 懒加载资源均在 sw.js 预缓存清单（CACHE 随新增 ai-client.js 滚动到 v20），离线打开对应功能不掉链子。 */
+   —— 懒加载资源均在 sw.js 预缓存清单（CACHE 随新增 ai-client.js 滚动到 v20，回访瞬时打开改 cache-first 滚到 v21），
+      离线打开对应功能不掉链子；
+   —— 回访瞬时打开：SW 对预缓存资源 cache-first（导航仍 network-first + 新构建号窗口退回网络），
+      index.html 的 zhiyu-build 与 CACHE 同名；应用层 initDB({swr:true}) 先出本账号快照再后台刷新。 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -47,7 +50,7 @@ test('index.html：启动脚本全部 defer，路由专属样式与重脚本不�
   assert.ok(at('workspace.js') < at('route-assets.js') && at('route-assets.js') < at('app.js') && at('app.js') < at('focus.js'));
 });
 
-test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之后，SW 预缓存齐全且滚号 v20', () => {
+test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之后，SW 预缓存齐全且滚号 v21', () => {
   const ra = pub('route-assets.js');
   assert.match(ra, /sea:\{css:\['sea\.css','constellation\.css'\],js:\['sea\.js','constellation\.js'\]\}/);
   for (const page of ['debate', 'lobby', 'game']) {
@@ -62,7 +65,7 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v20';/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v21';/);
   for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'",
     "'sea.css'", "'constellation.css'", "'debate.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
@@ -126,4 +129,24 @@ test('首屏图片体积上限：英雄图/焦点图/品牌图/星图已压缩�
   for (const f of ['assets/coast.webp', 'assets/voyage.webp', 'assets/atlas-map.webp', 'assets/logo-mark.png']) {
     assert.ok(sw.includes("'" + f + "'"), 'sw.js 预缓存缺少 ' + f);
   }
+});
+
+test('回访瞬时打开契约：SW 预缓存 cache-first、发布窗口退回网络、index 构建号与 CACHE 同步、启动走 SWR', () => {
+  const sw = pub('sw.js');
+  const html = pub('index.html');
+  const cache = /const CACHE = '([^']+)';/.exec(sw);
+  assert.ok(cache, 'sw.js 必须声明 CACHE');
+  const build = /<meta name="zhiyu-build" content="([^"]+)">/.exec(html);
+  assert.ok(build, 'index.html 必须声明 zhiyu-build 构建号（供 SW 判断发布窗口）');
+  assert.equal(build[1], cache[1], 'index.html 的 zhiyu-build 必须与 sw.js CACHE 同名（发版滚号同步）');
+  assert.match(sw, /const PRECACHED = new Set\(PRECACHE\.filter/, 'SW 必须由预缓存清单派生 cache-first 白名单');
+  assert.match(sw, /if \(PRECACHED\.has\(url\.pathname\) && !shellStale\) \{\s*e\.respondWith\(caches\.match\(url\.pathname\)\.then\(hit => hit \|\| networkFirst\(e\.request\)\)\)/, '预缓存资源走 cache-first，缺失才回网络');
+  assert.match(sw, /shellStale = !!\(m && m\[1\] !== CACHE\)/, '导航发现新构建号时置发布窗口标志，退回网络取新版');
+  assert.match(sw, /if \(e\.request\.mode === 'navigate'\) \{\s*e\.respondWith\(handleNavigate\(e\.request\)\)/, '导航仍走 network-first');
+  assert.match(sw, /if \(url\.pathname\.startsWith\('\/api\/'\)\) return;/, '/api 仍直通不进 SW 缓存');
+  assert.ok(sw.includes("if (url.pathname === '/healthz') return;") && sw.includes("if (url.pathname === '/sw.js') return;"), '探活与 sw.js 仍直通');
+  const app = pub('app.js');
+  assert.ok(app.includes('function swrAfterRender(){'), 'app.js 需在首屏渲染后触发后台刷新');
+  assert.ok((app.match(/initDB\(\{swr:true\}\)/g) || []).length >= 2, 'boot 与 retryBoot 都要开启快照优先');
+  assert.ok((app.match(/swrAfterRender\(\);/g) || []).length >= 2, 'boot 与 retryBoot 渲染后都要调 swrAfterRender');
 });

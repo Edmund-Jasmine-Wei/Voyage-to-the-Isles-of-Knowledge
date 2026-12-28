@@ -1,9 +1,13 @@
 /* 知屿行舟 · 服务线程（PWA 地基 + 离线壳，offline-mode 组 2.4）
-   策略：同源静态资源 network-first（先回网络、成功则顺手刷缓存；断网吃缓存）；
-   导航请求断网回退缓存的壳 "/"——深链的路由在壳内用 hash 解析。
+   策略（回访瞬时打开）：
+   —— 预缓存静态资源（PRECACHE 清单，随版本滚桶）cache-first：回访直接吃本机缓存、不再重下 JS/CSS/图；
+   —— 导航请求仍 network-first（上线新版本首访立刻拿到新壳），断网回退缓存壳 "/"——深链在壳内用 hash 解析；
+   —— 发布窗口保护：旧 SW 导航拿到的新 index.html 若带新 zhiyu-build（≠ 当前 CACHE），当次加载的静态资源
+      改走 network-first，避免「新壳 + 旧缓存脚本」混搭；新 SW 激活后自带新桶、标志归零。
+   —— 未列入 PRECACHE 的同源 GET 仍 network-first（成功顺手影子缓存、断网回退缓存）。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
-   缓存名随发版滚动（v3→v4），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v20';
+   缓存名随发版滚动（v3→…→v21），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
+const CACHE = 'zhiyu-static-v21';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。
@@ -42,6 +46,43 @@ const PRECACHE = [
   'assets/icons/icon-maskable-192.png', 'assets/icons/icon-maskable-512.png',
 ];
 
+// 预缓存路径集合（去掉导航壳 '/'）：cache-first 只服务这张白名单里的静态资源，
+// 其它同源 GET 仍走 network-first，避免把可变内容长期钉在旧缓存。
+const PRECACHED = new Set(PRECACHE.filter(p => p !== '/').map(p => (p.charAt(0) === '/' ? p : '/' + p)));
+// 发布窗口标志：导航回包里的 zhiyu-build 与当前 SW 的 CACHE 不一致 → 当次加载退回 network-first。
+let shellStale = false;
+
+function networkFirst(req) {
+  return fetch(req)
+    .then(reply => {
+      if (reply && reply.ok && reply.type === 'basic' && !shellStale) {
+        const copy = reply.clone();
+        caches.open(CACHE).then(store => store.put(req, copy));
+      }
+      return reply;
+    })
+    // 网络失败回退缓存（影子缓存 + 预缓存清单共同兜住按需路由组）。
+    .catch(() => caches.match(req).then(hit => hit || Response.error()));
+}
+
+async function handleNavigate(req) {
+  try {
+    const res = await fetch(req);
+    // 读取新壳的构建号（res.clone 不消耗回给页面的响应体）；与当前桶不一致说明刚发新版，
+    // 旧 SW 尚未被新版本替换，此后的静态资源一律直连网络取新版。
+    try {
+      const html = await res.clone().text();
+      const m = /<meta\s+name="zhiyu-build"\s+content="([^"]+)"/i.exec(html);
+      shellStale = !!(m && m[1] !== CACHE);
+    } catch (err) {}
+    return res;
+  } catch (err) {
+    // 断网打开首页或任意深链：导航回退缓存的壳；壳都没有才报错页。
+    const hit = await caches.match('/');
+    return hit || Response.error();
+  }
+}
+
 self.addEventListener('install', e => {
   // 单个文件缺失（半截部署、改名漏同步）不许把整个 install 拖死：逐条 add、逐条吞错。
   e.waitUntil(
@@ -70,20 +111,13 @@ self.addEventListener('fetch', e => {
   if (url.pathname.startsWith('/dl/')) return; // 发布物直连 Caddy file_server，支持 Range，不进 SW 缓存
   if (url.pathname === '/sw.js') return;
   if (e.request.mode === 'navigate') {
-    // 断网打开首页或任意深链：导航回退缓存的壳；壳都没有才报错页。
-    e.respondWith(fetch(e.request).catch(() => caches.match('/').then(hit => hit || Response.error())));
+    e.respondWith(handleNavigate(e.request));
     return;
   }
-  e.respondWith(
-    fetch(e.request)
-      .then(reply => {
-        if (reply && reply.ok && reply.type === 'basic') {
-          const copy = reply.clone();
-          caches.open(CACHE).then(store => store.put(e.request, copy));
-        }
-        return reply;
-      })
-      // 非导航 GET：网络失败回退缓存（影子缓存 + 预缓存清单共同兜住按需路由组）。
-      .catch(() => caches.match(e.request).then(hit => hit || Response.error()))
-  );
+  // 预缓存静态资源 cache-first：回访/弱网零等待，且预缓存清单随 CACHE 版本整体滚动，不存在旧脚本残留。
+  if (PRECACHED.has(url.pathname) && !shellStale) {
+    e.respondWith(caches.match(url.pathname).then(hit => hit || networkFirst(e.request)));
+    return;
+  }
+  e.respondWith(networkFirst(e.request));
 });

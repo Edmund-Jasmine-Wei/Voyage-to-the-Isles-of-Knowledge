@@ -358,7 +358,7 @@ test('调用点红线：announceMilestone 只在 core 的 mark 出现；加载�
   assert.equal((deb.match(/syncMilestones\(/g) || []).length, 1, 'debate：判决保存回调唯一回取点');
   assert.equal((deb.match(/announceMilestone\(/g) || []).length, 0, '判决侧合并进同一条 notify，不走独立 toast');
   // initDB/refresh/mirrorGet 函数体物理不含见证调用
-  for (const fn of ['async function refresh(){', 'async function initDB(){', 'function mirrorGet(']) {
+  for (const fn of ['async function refresh(){', 'async function initDB(opts){', 'function mirrorGet(']) {
     const i = core.indexOf(fn);
     assert.ok(i >= 0, '锚点存在: ' + fn);
     const body = core.slice(i, core.indexOf('\nfunction', i) > 0 ? core.indexOf('\nfunction', i) : core.length);

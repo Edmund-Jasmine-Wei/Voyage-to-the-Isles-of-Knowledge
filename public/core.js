@@ -144,6 +144,7 @@ async function request(method,url,body,raw=false,opId){
  const opts={method,headers:{}};
  if(opId)opts.headers['X-Op-Id']=String(opId);
  if(body!==undefined){opts.headers['Content-Type']=raw?'application/octet-stream':'application/json';opts.body=raw?body:JSON.stringify(body)}
+ const isWrite=String(method).toUpperCase()!=='GET',epochAt=swrEpoch;
  let r;
  try{r=await fetch(url,opts)}
  catch(e){
@@ -166,6 +167,10 @@ async function request(method,url,body,raw=false,opId){
  }
  // 镜像写入点（offline-mode D3）：GET 成功路径按 URL 形状沉淀到 zhiyu-offline——summary 落工作区快照，
  // text/study 连同 ETag 落对应镜像。游客/file:///无账号键一律不写；镜像失败绝不影响请求本身。
+ // SWR 一致性（回访瞬时打开）：写成功推进 swrEpoch；GET 工作区若在途期间已有写成功，响应可能不含刚写入的
+ // 变更，跳过落盘以免旧摘要覆盖本地快照（后台刷新由调用方按代号作废重试）。
+ if(isWrite)swrEpoch++;
+ if(String(url)==='/api/workspace?summary=1'&&swrEpoch!==epochAt)return json;
  mirrorGet(method,url,json,r);
  return json;
 }
@@ -179,6 +184,7 @@ async function refresh(){
  // offlineSnapshot 态不发无望的网络请求（D2）：界面渲染的就是本地快照对象；补传完成后的真值刷新在组 3。
  if(offlineSnapshot)return state;
  state=await apiGet('/api/workspace?summary=1');
+ swrPending=false; // 已拿到真值并覆盖 state，在途/待触发的后台刷新不再需要
  msProbe(state);// 服务端在场/缺失 milestones 字形的权威读数（FE-2 探针复位线）
  return state;
 }
@@ -275,6 +281,9 @@ async function ensureAllText(onProgress){
 // 渐进增强：游客、file://、无 indexedDB 的环境（测试沙箱/老浏览器）一律静默直通，行为与引入本层前一致。
 const OFFLINE_DB='zhiyu-offline',ACCOUNT_KEY_STORE='zhiyu.accountKey',KEY_MAX='￿';
 let offlineDB=null,offlineOpenJob=null,accountKey='';
+// 回访瞬时打开（SWR）：二次进入先渲染本账号 IndexedDB 工作区快照，后台再拉最新摘要静默替换。
+// swrPending=本次启动走了快照优先、尚待后台刷新；swrEpoch=写操作代号（在途刷新遇写即作废重试）。
+let swrPending=false,swrEpoch=0,swrRunning=false,swrRetryTimer=null,swrRetryMs=800;
 function currentAccountKey(){
  if(accountKey)return accountKey;
  try{accountKey=localStorage.getItem(ACCOUNT_KEY_STORE)||''}catch{}
@@ -579,6 +588,7 @@ async function outboxPush(method,url,body,opId){
  const row={opId:opId||uid(),ak:currentAccountKey(),method:String(method).toUpperCase(),url:String(url),body:payload,status:'pending',kind,queued:Date.now()};
  const seq=await idbRun('outbox','readwrite',o=>o.add(row));
  if(seq===null||seq===undefined)throw Error('离线队列写入本地存储失败，这条记录未保存，请重试。');
+ swrEpoch++; // 本地队列新增写入：在途的后台刷新不得用旧摘要覆盖本地回显
  outboxBadgeChanged();
  return{...row,seq};
 }
@@ -658,6 +668,7 @@ async function outboxSyncUi(){
   const rows=await outboxRows();
   if(rows.some(r=>r.status!=='quarantine'))return true; // 中途刷新=只镜像（quarantine 行是"明示待处置"，不挡翻转）
   state=s;offlineSnapshot=false;volatile=false;outboxDropNotice=false;outbox5xxNotice=false;outboxBackoff=0;
+  swrPending=false;if(swrRetryTimer){clearTimeout(swrRetryTimer);swrRetryTimer=null}
   msProbe(s);// 补传清空后的真值整体覆盖：探针与投影同步换轨（FE-2）
   try{if(typeof render==='function')render(false)}catch{}
   try{if(typeof header==='function')header()}catch{}
@@ -918,6 +929,18 @@ async function authLogout(){
   }
  }catch{}
  try{await apiSend('POST','/api/auth/logout',{})}catch{}// 服务端清 Cookie；即便报错也照样退回登录页
+ // SWR/离线快照的隐私收口：登出即清本账号的工作区快照与题库/正文镜像，共享设备换人打开不会看到上一位用户的缓存；
+ // outbox 写队列按既定协议保留（同账号重新登录后继续补传，跨账号不代发）。
+ try{
+  const ak=currentAccountKey();
+  if(ak){
+   await idbRun('workspace','readwrite',o=>o.delete(ak));
+   await idbDelPrefix('study',encodeAk(ak)+'|');
+   await idbDelPrefix('texts',encodeAk(ak)+'|');
+  }
+ }catch{}
+ swrPending=false;if(swrRetryTimer){clearTimeout(swrRetryTimer);swrRetryTimer=null}swrEpoch++;
+ try{setAccountKey('')}catch{}
  try{localStorage.removeItem('zhiyu.account')}catch{}
  accountMode=false;accountAdmin=false;
  try{location.reload()}catch{}
@@ -926,9 +949,102 @@ function leaveGuestMode(){
  guestMode=false;volatile=false;
  try{location.hash='';location.reload()}catch{location.reload()}
 }
-async function initDB(){
+// 工作区首建迁移（legacy 导入或示例初始数据）：boot 与后台刷新共用，避免两条路径各写一份。
+async function hydrateWorkspace(ws){
+ if(!ws.courses.length&&!ws.initialized){
+  const legacy=await readLegacy();
+  if(legacy){
+   try{download('知屿行舟-迁移前备份-'+dateKey(),{kind:'zhiyu-backup',version:1,data:legacy})}catch{}
+   ws=await api('/api/migrate',legacy);
+  }else ws=await api('/api/migrate',initial());
+ }
+ return ws;
+}
+// —— 回访瞬时打开（SWR）——
+// 二次进入：/api/auth/me 确认身份后，先拿本账号的 IndexedDB 工作区快照渲染首屏（与离线镜像同一份，按账号键隔离），
+// 再在后台拉最新 summary 静默替换。只有「非游客 + 快照有效 + 本账号无待补传写入」才走快照优先；
+// 后台回包若在本地写入之后抵达即作废重试（swrEpoch），绝不拿旧响应覆盖刚做的变更；断网转 offlineSnapshot，
+// 会话过期转登录门，服务端报错保留缓存并如实提示。
+function swrSnapshotUsable(snap){
+ return !!(snap&&Array.isArray(snap.courses)&&(snap.initialized||snap.courses.length>0));
+}
+async function swrLoadStale(){
+ if(!offlineAllowed())return null;
+ let pending=0;
+ try{pending=await offlineOutboxCount()}catch{}
+ if(pending)return null;
+ let snap=null;
+ try{snap=await idbGet('workspace',currentAccountKey())}catch{}
+ return swrSnapshotUsable(snap)?snap:null;
+}
+function swrCanSilentApply(){
  try{
-  volatile=false;bootError='';offlineSnapshot=false;
+  if(typeof document==='undefined')return true;
+  if(typeof modal!=='undefined'&&modal&&modal.open)return false;
+  const cl=document.body&&document.body.classList;
+  if(cl&&typeof cl.contains==='function'&&(cl.contains('as-open')||cl.contains('locked')))return false;
+  const ae=document.activeElement;
+  if(ae){const tag=String(ae.tagName||'').toUpperCase();if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||ae.isContentEditable)return false}
+  // 只在家页静默重绘：练习/法庭/航线等页持有进行中的内存态，不在用户操作中途整页换数据
+  return Array.isArray(route)&&route[0]==='home';
+ }catch{return false}
+}
+function swrScheduleRetry(){
+ if(typeof setTimeout!=='function')return;
+ if(swrRetryTimer)clearTimeout(swrRetryTimer);
+ swrRetryTimer=setTimeout(()=>{swrRetryTimer=null;if(swrPending)swrRevalidate()},swrRetryMs);
+}
+async function swrRevalidateWork(){
+ if(guestMode||offlineSnapshot||volatile||!offlineAllowed()){swrPending=false;return false}
+ let pending=0;
+ try{pending=await offlineOutboxCount()}catch{}
+ if(pending){swrPending=false;return false} // 本地有未补传写入：本地状态优先，不拿服务端旧值覆盖
+ const epochAt=swrEpoch;
+ let ws=null,err=null;
+ try{ws=await apiGet('/api/workspace?summary=1')}catch(e){err=e}
+ if(err){
+  swrPending=false;
+  if(err.login||err.status===401){
+   accountMode=true;
+   try{await showAuthGate()}catch{}
+   return false;
+  }
+  if(err.offline){
+   // 后台刷新发现断网：转入离线快照态（离线横幅、禁用面与写队列照常工作），已渲染的快照继续可用
+   offlineSnapshot=true;volatile=false;
+   try{await restoreOfflineStudy()}catch{}
+   try{if(typeof render==='function')render(false)}catch{}
+   try{if(typeof header==='function')header()}catch{}
+   return false;
+  }
+  // 服务端错误：保留上次缓存并如实提示，绝不假装刷新成功
+  try{notify(err&&err.message?`刷新最新数据失败：${err.message} 当前显示的是上次缓存的内容。`:`刷新最新数据失败，当前显示的是上次缓存的内容。`,6000)}catch{}
+  return false;
+ }
+ if(swrEpoch!==epochAt){
+  // 在途期间本地完成了写入：这份响应可能不含刚写入的变更，作废并稍后重试
+  swrPending=true;swrScheduleRetry();return false;
+ }
+ const migrated=!ws.courses.length&&!ws.initialized;
+ ws=await hydrateWorkspace(ws);
+ if(!migrated&&swrEpoch!==epochAt){swrPending=true;swrScheduleRetry();return false}
+ swrPending=false;
+ if(!swrCanSilentApply())return false; // 非首页/弹窗/输入中：不打断当前操作（镜像已由 apiGet 落盘，下次进入即新）
+ let changed=true;
+ try{changed=JSON.stringify(state)!==JSON.stringify(ws)}catch{}
+ state=ws;msProbe(ws);
+ try{if(changed&&typeof render==='function')render(false);else if(typeof header==='function')header()}catch{}
+ return true;
+}
+function swrRevalidate(){
+ if(swrRunning||!swrPending)return Promise.resolve(false);
+ swrRunning=true;
+ return swrRevalidateWork().catch(()=>false).finally(()=>{swrRunning=false});
+}
+async function initDB(opts){
+ try{
+  volatile=false;bootError='';offlineSnapshot=false;swrPending=false;
+  if(swrRetryTimer){clearTimeout(swrRetryTimer);swrRetryTimer=null}
   // 登录门：账户模式未登录时 me 返回 401+login:true → 渲染登录页并中止本次 boot；
   // 默认模式 me 恒 200（无 account 字段），离线/旧服务同样直通，下面的原有流程原样执行。
   let me=null;
@@ -964,15 +1080,19 @@ async function initDB(){
     }
     ensureAuthScript().catch(()=>{});// 预载 auth.js 的样式依赖与后续扩展，失败静默（退出逻辑在 core 内，不依赖它）
    }
+   // 回访瞬时打开：仅在调用方显式开启（app.js boot/retryBoot）、身份已由 /me 确认时，
+   // 用本账号快照先出首屏；后台刷新由 app.js 渲染后调 swrRevalidate() 完成。
+   if(opts&&opts.swr){
+    const snap=await swrLoadStale();
+    if(snap){
+     state=snap;offlineSnapshot=false;volatile=false;swrPending=true;
+     msProbe(snap);
+     await restoreOfflineStudy();
+     return;
+    }
+   }
   }
-  let ws=await apiGet('/api/workspace?summary=1');
-  if(!ws.courses.length&&!ws.initialized){
-   const legacy=await readLegacy();
-   if(legacy){
-    try{download('知屿行舟-迁移前备份-'+dateKey(),{kind:'zhiyu-backup',version:1,data:legacy})}catch{}
-    ws=await api('/api/migrate',legacy);
-   }else ws=await api('/api/migrate',initial());
-  }
+  const ws=await hydrateWorkspace(await apiGet('/api/workspace?summary=1'));
   state=ws;
   msProbe(ws);// boot 首读服务端投影：字段在场即复位探针（FE-2），旧后端则从源头止风
  }catch(e){

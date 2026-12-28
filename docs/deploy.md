@@ -112,7 +112,7 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 
 ## 前后端同版部署（lazy-study-content 起为硬约束）
 
-**SW 缓存滚动纪律（offline-mode 起）**：增删任何前端文件（尤其 route-assets GROUPS 组）必须同步 `public/sw.js` 的 PRECACHE 清单**并把 CACHE 名尾号 +1**——不滚号客户端旧桶永不重取，等于发了个没人看见的版本。
+**SW 缓存滚动纪律（offline-mode 起）**：增删任何前端文件（尤其 route-assets GROUPS 组）必须同步 `public/sw.js` 的 PRECACHE 清单**并把 CACHE 名尾号 +1**——不滚号客户端旧桶永不重取，等于发了个没人看见的版本。**同时把 `public/index.html` 的 `<meta name="zhiyu-build" content="...">` 改成同一 CACHE 名**：预缓存静态资源走 cache-first，旧 SW 靠这个构建号识别「刚发新版」并在当次加载退回网络取新脚本（`tests/boot-perf.test.js` 已锁定两者同名）。
 
 摘要接口不再下发 `questions/flashcards`，题目改由 `GET /api/courses/{id}/points/{pid}/study` 按需回源。**jar 与 public 必须同版一起换、一起回滚**——只换 jar 会让旧前端缺题、只换 public 会让新前端拿旧摘要空转。部署脚本 `Temp\zhiyu_deploy_lazy.py` 已把"上传双件→字节校验→旧件备份（`zhiyu.jar.pre-lazy`/`public.pre-lazy.tgz`）→停服→替换→重启→healthz"焊成一条，回滚就是把备份件反向 mv 回去再 restart。12-26 已同版上线 zhiyuxingzhou.online 并公网回归全绿（摘要 57KB/零题库泄漏/study 200/304/404/ETag 全中）。
 

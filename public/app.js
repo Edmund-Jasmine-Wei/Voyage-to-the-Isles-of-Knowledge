@@ -136,22 +136,28 @@ function bootBanner(){
  if(bootError)return `<div class="note error">${txt(local?'本机服务异常：{err}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。':'服务器异常：{err}。为避免覆盖数据，写入操作会失败，请稍后重试或联系站点管理员。',{err:h(bootError)})}${retry}</div>`;
  return '';
 }
+// 首屏已用本账号快照渲染时，再触发后台静默刷新（SWR）；失败/非快照启动时什么都不做。
+function swrAfterRender(){
+ if(typeof swrPending!=='undefined'&&swrPending&&typeof swrRevalidate==='function')swrRevalidate().catch(()=>{});
+}
 async function retryBoot(){
  volatile=false;bootError='';assetBootError='';offlineSnapshot=false;
  let assetFailure=null,bootFailure=null;
  try{
-  await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
+  await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
  }catch(err){bootFailure=err}
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
  if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
  render(false);
  outboxBoot(); // 重试连接成功后同样要"打开即补"（D7 三路触发之 boot）
+ swrAfterRender();
 }
 function startGuestMode(){
  const gate=document.getElementById('auth-gate');if(gate)gate.remove();
  if(typeof authRoot!=='undefined'){try{authRoot=null}catch{}}
  // 游客模式不写快照也不读快照（D1）：进游客态必须退出 offlineSnapshot，回到示例数据的游客语义。
  assetBootError='';bootError='';volatile=true;guestMode=true;offlineSnapshot=false;accountMode=false;accountAdmin=false;ai={ai:false};
+ if(typeof swrPending!=='undefined')swrPending=false;
  outboxCountNow=0; // 游客徽标清零：outbox 只在登录账号下工作
  state=initial();
  document.body.classList.remove('locked');
@@ -449,11 +455,13 @@ window.addEventListener('hashchange',async()=>{
 (async()=>{
  let assetFailure=null,bootFailure=null;
  try{
-  await Promise.all([initDB(),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
+  await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
  }catch(err){bootFailure=err}
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
  if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
+ // 回访瞬时打开：initDB({swr:true}) 命中本账号快照时先出首屏，渲染完再后台静默刷新最新数据。
  render();
  // D7 三路触发之一：boot 完成即尝试补传（内部先探测 /healthz，不在网/旧后端都安全跳过）。
  outboxBoot();
+ swrAfterRender();
 })();

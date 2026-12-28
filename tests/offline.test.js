@@ -754,3 +754,218 @@ test('接线：三路触发、Web Locks 单飞、无 Background Sync、SW 不碰
     assert.equal(probe(`'${m}','${u}'`), null, u + ' 不在离线白名单');
   }
 });
+
+// —— 回访瞬时打开（SWR）：身份确认后先用本账号快照出首屏，后台静默刷新最新数据 ——
+test('回访瞬时打开：身份确认后先用快照出首屏，后台静默刷新覆盖最新数据并更新镜像', async () => {
+  const app = offlineApp();
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '旧课', history: [], sources: [], points: [] }] });
+  await app.bootOnline(); // 镜像快照（旧课）
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '新课', history: [], sources: [], points: [] }] });
+  const before = app.calls.filter(c => c.url === '/api/workspace?summary=1').length;
+  await app.run('initDB({swr:true})');
+  await app.flush();
+  assert.equal(app.run('state.courses[0].name'), '旧课', '首屏直接用缓存快照');
+  assert.equal(app.run('swrPending'), true, '标记尚待后台刷新');
+  assert.equal(app.run('offlineSnapshot'), false, '有网时走 SWR，不是离线态');
+  assert.equal(app.run('volatile'), false);
+  assert.equal(app.calls.filter(c => c.url === '/api/workspace?summary=1').length, before, 'initDB 不等待网络工作区');
+  // 首屏 render 之后触发后台刷新
+  app.run("route=['home'];globalThis.__r=0;render=()=>{globalThis.__r++};");
+  const ok = await app.run('swrRevalidate()');
+  await app.flush();
+  assert.equal(ok, true);
+  assert.equal(app.run('state.courses[0].name'), '新课', '后台刷新后静默替换为最新数据');
+  assert.equal(app.run('swrPending'), false);
+  assert.equal(app.run('__r'), 1, '首页静默重绘一次');
+  const snap = JSON.parse(await app.run("idbGet('workspace','local').then(x=>JSON.stringify(x))"));
+  assert.equal(snap.courses[0].name, '新课', '最新摘要继续沉淀镜像');
+});
+
+test('回访瞬时打开边界：有未补传队列或无快照时不走快照优先，直接取服务端真值', async () => {
+  const app = offlineApp();
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '旧课', history: [], sources: [], points: [] }] });
+  await app.bootOnline();
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '新课', history: [], sources: [], points: [] }] });
+  app.idb._directSeed([{ method: 'POST', url: '/api/courses/c1/review', body: {}, kind: 'review' }]);
+  await app.run('initDB({swr:true})');
+  await app.flush();
+  assert.equal(app.run('state.courses[0].name'), '新课', '队列非空必须等真值，不能拿旧快照盖住本地回显');
+  assert.equal(app.run('swrPending'), false);
+  // 全新设备（无快照）同样直接走正常启动
+  const fresh = offlineApp();
+  fresh.ws({ name: '同学', initialized: true, courses: [{ id: 'c2', name: '新设备课', history: [], sources: [], points: [] }] });
+  await fresh.run('initDB({swr:true})');
+  await fresh.flush();
+  assert.equal(fresh.run('state.courses[0].name'), '新设备课');
+  assert.equal(fresh.run('swrPending'), false);
+});
+
+test('回访瞬时打开账号隔离：B 看不到 A 的快照，A 回来命中自己的快照再后台刷新', async () => {
+  const app = offlineApp();
+  const wsA = { name: 'A', initialized: true, courses: [{ id: 'ca', name: 'A的课', history: [], sources: [], points: [] }] };
+  const wsB = { name: 'B', initialized: true, courses: [{ id: 'cb', name: 'B的课', history: [], sources: [], points: [] }] };
+  app.routes['GET /api/auth/me'] = { json: { account: true, email: 'a@x.com', name: 'A' } };
+  app.ws(wsA);
+  await app.bootOnline();
+  // 切到 B：B 没有自己的快照 → 必须直接取服务端真值，绝不显示 A 的缓存
+  app.routes['GET /api/auth/me'] = { json: { account: true, email: 'b@x.com', name: 'B' } };
+  app.ws(wsB);
+  await app.run('initDB({swr:true})');
+  await app.flush();
+  assert.equal(app.run('state.name'), 'B');
+  assert.equal(app.run('state.courses[0].name'), 'B的课');
+  assert.equal(app.run('swrPending'), false, 'B 无快照不走快照优先');
+  assert.equal(app.run('currentAccountKey()'), 'u:b@x.com');
+  // A 回来：命中 A 自己的快照（不是 B 的），后台刷新用 A 的最新数据
+  app.routes['GET /api/auth/me'] = { json: { account: true, email: 'a@x.com', name: 'A' } };
+  app.ws({ name: 'A', initialized: true, courses: [{ id: 'ca', name: 'A的新课', history: [], sources: [], points: [] }] });
+  await app.run('initDB({swr:true})');
+  await app.flush();
+  assert.equal(app.run('state.courses[0].name'), 'A的课', 'A 回来命中自己的快照');
+  assert.equal(app.run('swrPending'), true);
+  app.run("route=['home'];render=()=>{};");
+  await app.run('swrRevalidate()');
+  await app.flush();
+  assert.equal(app.run('state.courses[0].name'), 'A的新课');
+});
+
+test('回访瞬时打开竞态：后台刷新在途期间本地写入 → 旧响应作废重试且不污染镜像', async () => {
+  const app = offlineApp();
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '旧课', history: [], sources: [], points: [] }] });
+  await app.bootOnline();
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '旧服务器课', history: [], sources: [], points: [] }] });
+  await app.run('initDB({swr:true})');
+  await app.flush();
+  app.routes['PUT /api/profile'] = { json: { name: '新称呼' } };
+  const orig = app.fetchImpl;
+  let release;
+  const gate = new Promise(r => { release = r });
+  let sawWs = 0;
+  app.fetchImpl = async (url, o) => {
+    if (url === '/api/workspace?summary=1') {
+      const res = orig(url, o); // 先取回包（此刻仍是旧服务器数据）
+      sawWs++;
+      if (sawWs === 1) await gate; // 第一次刷新卡在在途
+      return res;
+    }
+    return orig(url, o);
+  };
+  app.run("swrRetryMs=15;route=['home'];globalThis.__r=0;render=()=>{globalThis.__r++};");
+  const job = app.run('swrRevalidate()');
+  await app.flush();
+  await app.run("apiWrite('PUT','/api/profile',{name:'新称呼'},()=>({name:'新称呼'}))");
+  await app.flush();
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '最新课', history: [], sources: [], points: [] }] });
+  release();
+  await job;
+  await app.flush();
+  assert.equal(app.run('state.courses[0].name'), '旧课', '在途旧响应不得覆盖本地刚写入后的状态');
+  assert.equal(app.run('swrPending'), true, '作废后保持待刷新并安排重试');
+  const mid = JSON.parse(await app.run("idbGet('workspace','local').then(x=>JSON.stringify(x))"));
+  assert.equal(mid.courses[0].name, '旧课', '竞态期间的旧工作区回包不得落盘覆盖快照');
+  await new Promise(r => setTimeout(r, 60));
+  await app.flush();
+  assert.equal(app.run('state.courses[0].name'), '最新课', '重试拿到含新写入的真值后静默应用');
+  assert.equal(app.run('swrPending'), false);
+  const end = JSON.parse(await app.run("idbGet('workspace','local').then(x=>JSON.stringify(x))"));
+  assert.equal(end.courses[0].name, '最新课');
+});
+
+test('回访瞬时打开异常：后台刷新断网转 offlineSnapshot、401 回登录门、500 保留缓存并如实提示', async () => {
+  // 断网
+  const off = offlineApp();
+  off.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '旧课', history: [], sources: [], points: [] }] });
+  await off.bootOnline();
+  off.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '新课', history: [], sources: [], points: [] }] });
+  await off.run('initDB({swr:true})');
+  await off.flush();
+  off.run("route=['home'];globalThis.__r=0;render=()=>{globalThis.__r++};");
+  off.net = 'down';
+  await off.run('swrRevalidate()');
+  await off.flush();
+  assert.equal(off.run('offlineSnapshot'), true, '后台刷新发现断网要切入离线快照态（横幅/禁用面/队列）');
+  assert.equal(off.run('volatile'), false);
+  assert.equal(off.run('swrPending'), false);
+  assert.equal(off.run('state.courses[0].name'), '旧课', '缓存数据继续可用');
+  assert.equal(off.run('__r'), 1, '转入离线态后重绘横幅');
+  // 401
+  const expired = offlineApp();
+  expired.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '旧课', history: [], sources: [], points: [] }] });
+  await expired.bootOnline();
+  await expired.run('initDB({swr:true})');
+  await expired.flush();
+  expired.run("showAuthGate=async()=>{globalThis.__gate=(globalThis.__gate||0)+1};route=['home'];");
+  expired.routes['GET /api/workspace?summary=1'] = { status: 401, json: { error: '请先登录。', login: true } };
+  await expired.run('swrRevalidate()');
+  await expired.flush();
+  assert.equal(expired.run('__gate'), 1, '会话过期回登录门');
+  assert.equal(expired.run('swrPending'), false);
+  assert.equal(expired.run('state.courses[0].name'), '旧课');
+  // 500
+  const broken = offlineApp();
+  broken.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '旧课', history: [], sources: [], points: [] }] });
+  await broken.bootOnline();
+  await broken.run('initDB({swr:true})');
+  await broken.flush();
+  broken.routes['GET /api/workspace?summary=1'] = { status: 500, json: { error: '数据库忙' } };
+  await broken.run('swrRevalidate()');
+  await broken.flush();
+  assert.equal(broken.run('swrPending'), false);
+  assert.equal(broken.run('offlineSnapshot'), false, '服务端报错不伪装成离线');
+  assert.equal(broken.run('state.courses[0].name'), '旧课', '保留上次缓存');
+  assert.match(broken.notes.join('\n'), /刷新最新数据失败：数据库忙/, '必须如实提示刷新失败');
+  assert.match(broken.notes.join('\n'), /上次缓存的内容/);
+});
+
+test('回访瞬时打开不打断操作：非首页/弹窗/输入中不静默换数据不重绘，镜像照常更新', async () => {
+  const app = offlineApp();
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '旧课', history: [], sources: [], points: [] }] });
+  await app.bootOnline();
+  app.ws({ name: '同学', initialized: true, courses: [{ id: 'c1', name: '新课', history: [], sources: [], points: [] }] });
+  await app.run('initDB({swr:true})');
+  await app.flush();
+  app.run("route=['course','c1'];globalThis.__r=0;render=()=>{globalThis.__r++};");
+  const ok = await app.run('swrRevalidate()');
+  await app.flush();
+  assert.equal(ok, false);
+  assert.equal(app.run('__r'), 0, '非首页不整页重绘打断当前操作');
+  assert.equal(app.run('state.courses[0].name'), '旧课', '练习/法庭等页持有的内存态不被中途替换');
+  assert.equal(app.run('swrPending'), false);
+  const snap = JSON.parse(await app.run("idbGet('workspace','local').then(x=>JSON.stringify(x))"));
+  assert.equal(snap.courses[0].name, '新课', '未应用的回包仍沉淀镜像，下次进入即新');
+  // 首页但弹窗打开或正在输入：同样不静默应用
+  app.run("route=['home'];modal.open=true;");
+  assert.equal(app.run('swrCanSilentApply()'), false);
+  app.run("modal.open=false;document.activeElement={tagName:'INPUT'};");
+  assert.equal(app.run('swrCanSilentApply()'), false);
+  app.run("document.activeElement=null;");
+  assert.equal(app.run('swrCanSilentApply()'), true);
+});
+
+test('登出隐私收口：清本账号工作区/题库/正文镜像与账号键，outbox 与其它账号镜像保留', async () => {
+  const app = await offlineApp().bootOnline();
+  app.routes['POST /api/auth/logout'] = { json: { ok: true } };
+  app.run(`idbPut('study','local|c1:p1',{questions:[],flashcards:[],etag:''});idbPut('texts','local|c1:s1',{pages:[],etag:''});idbPut('study','u%3Aother%40x.com|c9:p9',{questions:[],flashcards:[],etag:''});`);
+  await app.flush();
+  app.idb._directSeed([{ method: 'POST', url: '/api/courses/c1/review', body: {}, kind: 'review' }]);
+  const job = app.run('authLogout()');
+  await app.flush();
+  app.nodes.get('#ob-go').onclick();
+  await job;
+  await app.flush();
+  const ws = await app.run("idbGet('workspace','local').then(x=>x===undefined?'gone':JSON.stringify(x))");
+  assert.equal(ws, 'gone', '登出后本账号工作区快照必须清掉');
+  // 账号键已清，idbPairEntries 的 offlineAllowed 闸会直接回空；这里直读 store 证明本地行真的被删、他号行还在
+  assert.equal(await app.run("idbRun('study','readonly',o=>o.getAllKeys()).then(k=>k.length)"), 1, '本地题库镜像清掉，只剩其它账号 1 条');
+  assert.equal(await app.run("idbRun('texts','readonly',o=>o.getAllKeys()).then(k=>k.length)"), 0, '正文镜像清掉');
+  assert.equal(await app.run("idbRun('study','readonly',o=>o.getAllKeys()).then(k=>k[0])"), 'u%3Aother%40x.com|c9:p9', '其它账号镜像不受影响');
+  assert.equal(app.idb._rows().length, 1, 'outbox 队列按协议保留待补传');
+  assert.equal(app.run('currentAccountKey()'), '', '登出清账号键，离线重开不会落到旧账号快照');
+  assert.equal(app.reloads.n, 1);
+  // 登出后断网重开：既没有快照也不认旧账号，只能回落示例临时态，绝不泄露上一位用户的数据
+  app.net = 'down';
+  await app.run('initDB({swr:true})');
+  await app.flush();
+  assert.equal(app.run('offlineSnapshot'), false);
+  assert.equal(app.run('volatile'), true);
+});
