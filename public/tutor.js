@@ -746,7 +746,28 @@
       const sync = ans.sync ? `<p class="as-fb-sync">${h(ans.sync)}</p>` : '';
       fb = `<div class="as-fb-box${ans.ok ? ' ok' : ' bad'}">${tag}${answer}${why}${sync}</div>`;
     }
-    return `<div class="as-qitem"><span class="as-qn">Q${i + 1}</span><div class="as-qbody"><p>${h(x.stem)}</p><small>${x.type === 'choice' ? '单选' : '填空'} · ${h(x.kp)} · ${h(x.source)}</small>${extra}${fb}</div></div>`;
+    let acts = '', explain = '';
+    if (ans) {
+      const explainBtn = ans.ok ? ''
+        : `<button type="button" class="as-fb-act" data-as-explain data-r="${ri}" data-i="${i}" aria-expanded="${x._explain ? 'true' : 'false'}">${x._explain ? '收起讲解' : '讲这道题'}</button>`;
+      acts = `<div class="as-fb-acts">${explainBtn}<button type="button" class="as-fb-act" data-as-more data-r="${ri}" data-i="${i}">再来一道</button></div>`;
+      if (x._explain && !ans.ok) explain = renderInlineExplain(x);
+    }
+    return `<div class="as-qitem"><span class="as-qn">Q${i + 1}</span><div class="as-qbody"><p>${h(x.stem)}</p><small>${x.type === 'choice' ? '单选' : '填空'} · ${h(x.kp)} · ${h(x.source)}</small>${extra}${fb}${acts}${explain}</div></div>`;
+  }
+  function renderInlineExplain(x) {
+    const pt = inlinePoint(dctx && dctx.course, x.id);
+    const rawBody = String((pt && pt.explanation) || '').trim();
+    const rawNote = String((pt && pt.body) || '').trim();
+    const rawQuote = String((pt && pt.quote) || '').trim();
+    const body = rawBody.slice(0, 320), note = rawNote.slice(0, 240), quote = rawQuote.slice(0, 200);
+    const parts = [];
+    if (body) parts.push(`<p>${h(body)}</p>`);
+    if (note && note !== body) parts.push(`<p>${h(note)}</p>`);
+    if (quote && !rawBody.includes(rawQuote) && !rawNote.includes(rawQuote)) parts.push(`<p class="as-explain-q">“${h(quote)}”</p>`);
+    const empty = parts.length ? '' : '<p>这个考点暂无更多讲解，请对照原文出处核查。</p>';
+    const src = x.source ? `<small>${h(x.source)}</small>` : '';
+    return `<div class="as-explain"><em>考点讲解 · ${h(shortTitle(x.title || ''))}</em>${parts.join('')}${empty}${src}</div>`;
   }
   function renderFlashCard(x, i, ri) {
     const rated = x._rate || null;
@@ -770,14 +791,15 @@
     if (!msgEl || !msgEl._out) return;
     msgEl.innerHTML = renderAssistantMessage(msgEl._out);
   }
-  function inlineTarget(el) {
+  function inlineTarget(el, raw) {
     const msgEl = el && el.closest ? el.closest('.as-msg') : null;
     const out = msgEl && msgEl._out;
     if (!out || !out.results) return null;
     const r = out.results[Number(el.dataset.r)];
-    const list = r && r.result && (r.name === 'create_quiz' ? r.result.items : r.name === 'generate_flashcards' ? r.result.cards : null);
-    const x = Array.isArray(list) ? list[Number(el.dataset.i)] : null;
-    return x ? {msgEl, out, r, x} : null;
+    const list = r && r.result && (r.name === 'create_quiz' ? r.result.items : r.name === 'generate_flashcards' ? r.result.cards : r.name === 'get_wrong_book' ? r.result.rows : null);
+    const row = Array.isArray(list) ? list[Number(el.dataset.i)] : null;
+    const x = row && !raw && row._quiz ? row._quiz : row;
+    return x ? {msgEl, out, r, x, row} : null;
   }
   async function inlineQuizSubmit(el, value) {
     const hit = inlineTarget(el);
@@ -793,6 +815,10 @@
       ? await inlineRecord(c, pt, judged.ok, judged.attempt, 'single')
       : inlinePreviewNote('未找到对应考点 · 不写入记录', x.kp || 'kp-none', 0);
     x._ans = {ok:judged.ok, attempt:judged.attempt, sync};
+    if (hit.r && hit.r.name === 'get_wrong_book' && hit.row && pt) {
+      hit.row.miss = Math.max(0, Number(pt.track && pt.track.miss) || 0);
+      hit.row.mastery = masteryOf(pt);
+    }
     inlinePaint(hit.msgEl);
   }
   function inlineAnswerPick(btn) {
@@ -818,6 +844,41 @@
     const hit = inlineTarget(btn);
     if (!hit || hit.x._rate) return;
     hit.x._flip = !hit.x._flip;
+    inlinePaint(hit.msgEl);
+  }
+  function inlineExplain(btn) {
+    const hit = inlineTarget(btn);
+    if (!hit || !hit.x._ans || hit.x._ans.ok) return;
+    hit.x._explain = !hit.x._explain;
+    inlinePaint(hit.msgEl);
+  }
+  function inlineMore() {
+    const ctx = dctx;
+    if (!ctx || ctx.busy) return;
+    const lastQuiz = !!(ctx.last && Array.isArray(ctx.last.names) && ctx.last.names.includes('create_quiz'));
+    if (lastQuiz) dSubmit('再来一道', '');
+    else dSubmit('出几道题', 'quiz');
+  }
+  function inlineWrongPending(rows, c) {
+    return (rows || []).filter(x => {
+      const pt = inlinePoint(c, x.id);
+      return pt ? !!missed(pt) : Number(x.miss) > 0;
+    }).length;
+  }
+  function inlineRetryBuild(row) {
+    const c = dctx && dctx.course;
+    const pt = inlinePoint(c, row && row.id);
+    const q = pt && quizItemFromPoint(pt);
+    if (!q) return null;
+    return {kp:row.kp, title:row.title, stem:q.stem, type:q.type, options:q.options, answer:q.answer, source:sourceLabel(c, pt), id:row.id};
+  }
+  function inlineRetry(btn) {
+    const hit = inlineTarget(btn, true);
+    if (!hit || !hit.r || hit.r.name !== 'get_wrong_book') return;
+    const row = hit.row;
+    if (!row || (row._quiz && row._quiz._ans)) return;
+    row._retryOpen = !row._retryOpen;
+    if (row._retryOpen && !row._quiz) row._quiz = inlineRetryBuild(row);
     inlinePaint(hit.msgEl);
   }
   async function inlineRate(btn) {
@@ -851,8 +912,18 @@
     }
     if (r.name === 'get_wrong_book') {
       if (!res.rows.length) return `<div class="as-card"><div class="as-card-h"><b>错题本 · 待重练</b><span class="as-tag">0 道</span></div><p class="as-empty">没有错题记录，保持住。</p></div>`;
-      const rows = res.rows.map((x, i) => `<a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(x.section)} · 已错 ${x.miss} 次${x.stem ? ' · 上次：' + h(x.stem) : ''}</small></span><em>${x.mastery}%</em></a>`).join('');
-      return `<div class="as-card"><div class="as-card-h"><b>错题本 · 待重练</b><span class="as-tag">${res.total} 道</span></div><div class="as-list">${rows}</div><div class="as-card-f"><span>来自错题本真实记录</span><a href="#wrong">打开错题本 →</a></div></div>`;
+      const pending = inlineWrongPending(res.rows, dctx && dctx.course);
+      const rows = res.rows.map((x, i) => {
+        const pt = inlinePoint(dctx && dctx.course, x.id);
+        const known = !!(pt && pt.track && pt.track.ok === true);
+        const answered = !!(x._quiz && x._quiz._ans);
+        const btn = answered ? '' : `<button type="button" class="as-mini" data-as-retry data-r="${ri}" data-i="${i}" aria-expanded="${x._retryOpen ? 'true' : 'false'}">${x._retryOpen ? '收起' : '就地重练'}</button>`;
+        const sub = x._retryOpen
+          ? (x._quiz ? `<div class="as-retry">${renderQuizItem(x._quiz, i, ri)}</div>` : '<p class="as-empty as-retry-empty">这个考点暂时没有可用于重练的题目，可去知屿查看。</p>')
+          : '';
+        return `<div class="as-wrow"><div class="as-wrow-h"><a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(x.section)} · 已错 ${x.miss} 次${known ? ' · ✓ 已练对' : ''}${x.stem ? ' · 上次：' + h(x.stem) : ''}</small></span><em>${x.mastery}%</em></a>${btn}</div>${sub}</div>`;
+      }).join('');
+      return `<div class="as-card"><div class="as-card-h"><b>错题本 · 待重练</b><span class="as-tag">${pending} 道</span></div><div class="as-list">${rows}</div><div class="as-card-f"><span>来自错题本真实记录 · 可就地重练</span><a href="#wrong">打开错题本 →</a></div></div>`;
     }
     if (r.name === 'create_quiz') {
       if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>行海 · 诊断题</b><span class="as-tag">0 道</span></div><p class="as-empty">这些考点暂时没有可用题目。</p></div>`;
@@ -998,6 +1069,12 @@
       if (planBtn) return applyAssistantPlan(planBtn);
       const optBtn = e.target.closest('[data-as-opt]');
       if (optBtn) return inlineAnswerPick(optBtn);
+      const explainBtn = e.target.closest('[data-as-explain]');
+      if (explainBtn) return inlineExplain(explainBtn);
+      const moreBtn = e.target.closest('[data-as-more]');
+      if (moreBtn) return inlineMore(moreBtn);
+      const retryBtn = e.target.closest('[data-as-retry]');
+      if (retryBtn) return inlineRetry(retryBtn);
       const flipBtn = e.target.closest('[data-as-flip]');
       if (flipBtn) return inlineFlip(flipBtn);
       const rateBtn = e.target.closest('[data-as-rate]');
