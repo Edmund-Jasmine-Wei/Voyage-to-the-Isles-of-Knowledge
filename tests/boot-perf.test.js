@@ -9,7 +9,10 @@
    —— 懒加载资源均在 sw.js 预缓存清单（CACHE 随新增 ai-client.js 滚动到 v20，回访瞬时打开改 cache-first 滚到 v21），
       离线打开对应功能不掉链子；
    —— 回访瞬时打开：SW 对预缓存资源 cache-first（导航仍 network-first + 新构建号窗口退回网络），
-      index.html 的 zhiyu-build 与 CACHE 同名；应用层 initDB({swr:true}) 先出本账号快照再后台刷新。 */
+      index.html 的 zhiyu-build 与 CACHE 同名；应用层 initDB({swr:true}) 先出本账号快照再后台刷新。
+   —— 首屏第四轮：imports.js（导入/建课/校对）首次触发才经 route-assets imports 组加载；
+      weekly.js（45KB 周航迹）移出首屏，#weekly 由 weekly 组直载、首页渲染后空闲补载脚本填入 #weekly-slot；
+      两者仍在 SW 预缓存清单（离线可用），CACHE 滚号 v22。 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,11 +24,11 @@ const exists = n => fs.existsSync(path.join(__dirname, '../public', n));
 test('index.html：启动脚本全部 defer，路由专属样式与重脚本不在首屏下发', () => {
   const html = pub('index.html');
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-  assert.ok(scripts.length >= 15 && scripts.length <= 20, '启动脚本数量异常: ' + scripts.length);
+  assert.ok(scripts.length >= 12 && scripts.length <= 20, '启动脚本数量异常: ' + scripts.length);
   assert.equal((html.match(/<script /g) || []).length, scripts.length, '只允许外链脚本，不允许内联阻塞脚本');
   const blocking = [...html.matchAll(/<script (?![^>]*\bdefer\b)[^>]*src="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(blocking, [], '以下启动脚本缺少 defer：' + blocking.join(', '));
-  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js']) {
+  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js']) {
     assert.ok(!scripts.includes(gone), gone + ' 应改为按需加载，不应出现在首屏脚本里');
   }
   assert.ok(scripts.includes('ai-client.js'), 'ai-client.js 必须随首屏（练习/导入/错题/行海共用其 AI 导出）');
@@ -41,32 +44,35 @@ test('index.html：启动脚本全部 defer，路由专属样式与重脚本不�
   assert.ok(pub('focus.js').includes("if (focusSheet) focusSheet.media = 'all';"));
   // 顺序不变量：核心 → AI 基础 → 工作区 → 路由资源 → 应用 → 专注模式（focus 包装 render/header）
   const at = s => scripts.indexOf(s);
-  for (const s of ['core.js', 'ai-client.js', 'workspace.js', 'weekly.js', 'fragments.js', 'route-assets.js', 'app.js', 'focus.js']) {
+  for (const s of ['core.js', 'ai-client.js', 'workspace.js', 'fragments.js', 'route-assets.js', 'app.js', 'focus.js']) {
     assert.ok(at(s) > -1, '首屏缺少 ' + s);
   }
   assert.ok(at('core.js') < at('ai-client.js') && at('ai-client.js') < at('workspace.js'));
-  assert.ok(at('core.js') < at('ai-client.js') && at('ai-client.js') < at('practice.js'), 'practice/imports/sea 运行时依赖 ai-client 导出');
-  assert.ok(at('core.js') < at('ai-client.js') && at('ai-client.js') < at('imports.js'));
+  assert.ok(at('core.js') < at('ai-client.js') && at('ai-client.js') < at('practice.js'), 'practice/sea 运行时依赖 ai-client 导出');
   assert.ok(at('workspace.js') < at('route-assets.js') && at('route-assets.js') < at('app.js') && at('app.js') < at('focus.js'));
 });
 
-test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之后，SW 预缓存齐全且滚号 v21', () => {
+test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之后，SW 预缓存齐全且滚号 v22', () => {
   const ra = pub('route-assets.js');
-  assert.match(ra, /sea:\{css:\['sea\.css','constellation\.css'\],js:\['sea\.js','constellation\.js'\]\}/);
+  assert.match(ra, /sea:\{css:\['sea\.css','constellation\.css'\],js:\['connections\.js','sea\.js','constellation\.js'\]\}/, '海图依赖 SeaGraph 随行海组加载');
   for (const page of ['debate', 'lobby', 'game']) {
     assert.match(ra, new RegExp(page + ":\\{css:\\['debate\\.css'\\],js:\\['debate\\.js','boost\\.js'\\]\\}"),
       page + ' 组应含 debate.css、debate.js、boost.js');
   }
   assert.match(ra, /tide:\{css:\['tide\.css'\],js:\[\]\}/, '记忆潮汐样式只在 tide 路由加载');
-  assert.match(ra, /route:\{css:\['route\.css'\],js:\['route\.js'\]\}/, '航线卡按需加载');
+  assert.match(ra, /route:\{css:\['route\.css'\],js:\['prism\.js','route\.js'\]\}/, '航线卡按需加载（含 prismSplit 依赖）');
   assert.match(ra, /tutor:\{css:\[\],js:\['tutor\.js'\]\}/, '助手抽屉首次点开才加载');
+  assert.match(ra, /prism:\{css:\[\],js:\['prism\.js'\]\}/, '棱镜对照首次触发才加载');
+  assert.match(ra, /transfer:\{css:\[\],js:\['transfer\.js'\]\}/, '备份/导入备份/分享首次触发才加载');
+  assert.match(ra, /weekly:\{css:\[\],js:\['weekly\.js'\]\}/, '周航迹路由组带 weekly.js 按需脚本');
+  assert.match(ra, /imports:\{css:\[\],js:\['imports\.js'\]\}/, '导入/建课/校对组带 imports.js 按需脚本');
   assert.match(ra, /study:\{css:\['compass\.css','folio\.css'\],js:\['compass\.js','folio\.js','practice-templates\.js','practice-room\.js'\],shadowCss:/, '练习室组带 compass/folio 的 JS 与 CSS');
   const cssList = [...ra.matchAll(/'([\w.-]+\.css)'/g)].map(m => m[1]);
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v21';/);
-  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'",
+  assert.match(sw, /const CACHE = 'zhiyu-static-v22';/);
+  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'",
     "'sea.css'", "'constellation.css'", "'debate.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
   }
@@ -88,6 +94,42 @@ test('懒加载接线：未加载状态变量有 typeof 防护，助手与航线
   assert.match(app, /page==='debate'\?debateView\(\)/);
   assert.match(app, /window\.addEventListener\('hashchange',async\(\)=>\{[\s\S]*?await ensureHashAssets\(\)/);
   assert.match(pub('route-assets.js'), /async function ensureRouteAssets\(page\)\{/);
+});
+
+test('首屏第四轮：imports.js 首次触发懒加载，weekly.js 路由直载 + 首页空闲补卡', () => {
+  const app = pub('app.js');
+  const ws = pub('workspace.js');
+  const focus = pub('focus.js');
+  // imports.js：入口统一先 ensureImportsLazy，再动态调用全局函数
+  assert.match(app, /function ensureImportsLazy\(\)\{[\s\S]*?ensureRouteAssets\('imports'\)[\s\S]*?typeof importDialog==='function'&&typeof courseSettings==='function'&&typeof editPoint==='function'/);
+  assert.match(app, /async function openImportsLazy\(kind,el,arg1,arg2\)\{[\s\S]*?if\(!\(await ensureImportsLazy\(\)\)\)return;[\s\S]*?if\(kind==='settings'\)return courseSettings\(arg1\);[\s\S]*?return importDialog\(!!arg1,arg2\);/);
+  assert.match(app, /case 'new':return openImportsLazy\('settings',el\);/);
+  assert.match(app, /case 'course-menu':return openImportsLazy\('settings',el,c\);/);
+  assert.match(app, /case 'import':return openImportsLazy\('dialog',el\);/);
+  assert.match(app, /case 'paste':return openImportsLazy\('dialog',el,true\);/);
+  assert.match(app, /case 'add':return openImportsLazy\('dialog',el,false,c\);/);
+  assert.match(app, /case 'edit-point':return p&&withStudyLoad\(el,\(\)=>ensurePointStudy\(c\.id,p\.id\)\s*\.then\(\(\)=>ensureImportsLazy\(\)[\s\S]*?if\(ok\)return editPoint\(c,p\)/);
+  assert.ok(!/case 'import':return importDialog\(/.test(app), '不再直接调用可能尚未加载的 importDialog');
+  assert.ok(!/case 'new':return courseSettings\(/.test(app), '不再直接调用可能尚未加载的 courseSettings');
+  // weekly.js：首页占位槽 + 空闲补卡；专注模式同步补刷
+  assert.match(ws, /<div id="weekly-slot">\$\{typeof weeklyCardHtml==='function'\?weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly'\}\):''\}<\/div>/);
+  assert.match(app, /function applyWeeklyLazy\(\)\{[\s\S]*?const slot=document\.getElementById\('weekly-slot'\);[\s\S]*?slot\.innerHTML=weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly'\}\)/);
+  assert.match(app, /function scheduleWeeklyLazy\(\)\{[\s\S]*?weeklyLazyScheduled[\s\S]*?requestIdleCallback\(run,\{timeout:1200\}\)/);
+  assert.match(app, /if\(page==='home'\)scheduleWeeklyLazy\(\);/);
+  assert.ok((app.match(/scheduleWeeklyLazy\(\);/g) || []).length >= 3, 'boot/retryBoot/render 均要能调度周航迹补载');
+  assert.match(focus, /if \(typeof scheduleWeeklyLazy === 'function'\) scheduleWeeklyLazy\(\);/);
+  // transfer.js / prism.js：同样走首次触发懒加载
+  assert.match(app, /function ensureTransferLazy\(\)\{[\s\S]*?ensureRouteAssets\('transfer'\)[\s\S]*?typeof exportBackup==='function'&&typeof chooseRestore==='function'&&typeof shareCourse==='function'/);
+  assert.match(app, /async function openTransferLazy\(kind,el,arg\)\{[\s\S]*?if\(kind==='backup'\)return exportBackup\(\);[\s\S]*?if\(kind==='restore'\)return chooseRestore\(\);[\s\S]*?return shareCourse\(arg\);/);
+  assert.match(app, /case 'backup':return openTransferLazy\('backup',el\);/);
+  assert.match(app, /case 'restore':return openTransferLazy\('restore',el\);/);
+  assert.match(app, /case 'share':return openTransferLazy\('share',el,c\);/);
+  assert.match(app, /async function openPrismLazy\(tid\)\{[\s\S]*?ensureRouteAssets\('prism'\)[\s\S]*?return openPrism\(tid\)/);
+  assert.match(app, /case 'open-prism':return openPrismLazy\(d\.t\);/);
+  assert.ok(!/case 'backup':return exportBackup\(/.test(app) && !/case 'open-prism':return openPrism\(/.test(app), '不再直接调用可能尚未加载的分享/棱镜入口');
+  // 页面分支仍等待 route-assets 组加载完再渲染（hashchange/boot 不绕过 ensureHashAssets）
+  assert.match(app, /page==='weekly'\?weeklyPageHtml\(/);
+  assert.match(app, /window\.addEventListener\('hashchange',async\(\)=>\{[\s\S]*?await ensureHashAssets\(\)/);
 });
 
 test('tutor 拆分：AI 基础函数随首屏 ai-client.js，抽屉脚本只含助手与工具并按需加载', () => {

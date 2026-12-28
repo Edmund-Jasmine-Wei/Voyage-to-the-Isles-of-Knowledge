@@ -192,7 +192,7 @@ function home(){
  </div>${order.length>1?`<div class="ah-control">${iconBtn('home-prev','left','上一门课')}<b>${at+1}</b><span>/ ${order.length}</span>${iconBtn('home-next','right','下一门课')}</div>`:''}</section>
  ${onboardCard(cur)}
  ${homeGuide()}
- ${typeof weeklyCardHtml==='function'?weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly'}):''}
+ <div id="weekly-slot">${typeof weeklyCardHtml==='function'?weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly'}):''}</div>
  <div class="ah-bottom">
   <section><div class="ah-head"><h2>${h(t('我的课程'))}</h2><label class="sort">${ico('sort',15)}<select id="sort" aria-label="${h(t('课程排序'))}">${pick([['recent','最近学习'],['exam','考试时间'],['mastered','按已练对']],ui.sort)}</select>${ico('down',14)}</label></div>
    ${order.map(c=>courseRow(c,c===cur)).join('')}</section>

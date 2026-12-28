@@ -15,14 +15,17 @@
   methods:{css:['methods.css'],js:['methods.js']},
   // 首屏减重：行海与法庭/大厅（含 AI 增强补丁）只在对应路由按需加载；
   // 航线卡与学习助手抽屉分别在首次点开时按需加载（AI 基础函数已拆到首屏 ai-client.js）。
-  sea:{css:['sea.css','constellation.css'],js:['sea.js','constellation.js']},
+  sea:{css:['sea.css','constellation.css'],js:['connections.js','sea.js','constellation.js']},
   debate:{css:['debate.css'],js:['debate.js','boost.js']},
   lobby:{css:['debate.css'],js:['debate.js','boost.js']},
   game:{css:['debate.css'],js:['debate.js','boost.js']},
   tide:{css:['tide.css'],js:[]},
-  route:{css:['route.css'],js:['route.js']},
+  route:{css:['route.css'],js:['prism.js','route.js']},
   tutor:{css:[],js:['tutor.js']},
- weekly:{css:[],js:[]},
+  prism:{css:[],js:['prism.js']},
+  transfer:{css:[],js:['transfer.js']},
+ weekly:{css:[],js:['weekly.js']},
+ imports:{css:[],js:['imports.js']},
   learn:{css:['hub.css'],js:['hub.js']},
   review:{css:['hub.css'],js:['hub.js']}
  };

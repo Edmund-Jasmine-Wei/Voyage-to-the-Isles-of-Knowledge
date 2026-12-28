@@ -299,13 +299,15 @@ test('weekly.js 顶层零副作用：纯定义文件，可被任意接线时机�
   assert.doesNotMatch(src, /document\.(querySelector|getElementById|write|createElement)/);
   assert.doesNotMatch(src, /\bwindow\./);
   assert.doesNotMatch(src, /addEventListener|setTimeout|localStorage|fetch\(/);
-  // 接线前的保险：首页与 index.html 此刻不应引用 weekly（本任务只做模块本体）
+  // 首屏第四轮：weekly.js 移出 index 首屏脚本，改为按需加载（#weekly 路由直载 + 首页渲染后空闲补卡）
   const idx = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.match(idx, /<script src="weekly\.js" defer><\/script>/, '首页线已接：脚本随核加载');
+  assert.doesNotMatch(idx, /<script src="weekly\.js"/, 'weekly.js 不再随首屏脚本阻塞下载');
   const ws = fs.readFileSync(path.join(__dirname, '../public/workspace.js'), 'utf8');
-  assert.match(ws, /weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly'\}\)/, 'home 卡已插');
+  assert.match(ws, /<div id="weekly-slot">\$\{typeof weeklyCardHtml==='function'\?weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly'\}\):''\}<\/div>/, 'home 卡已插占位槽');
   const ap = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
   assert.match(ap, /page==='weekly'\?weeklyPageHtml\(/, '详情页路由已挂');
+  assert.match(ap, /function scheduleWeeklyLazy\(\)\{/, '首页空闲补载接线');
+  assert.match(ap, /function applyWeeklyLazy\(\)\{/, '加载完成后填卡/刷新专注侧栏');
   const ra = fs.readFileSync(path.join(__dirname, '../public/route-assets.js'), 'utf8');
-  assert.match(ra, /weekly:\{css:\[\],js:\[\]\}/, '路由组已登记（样式内嵌无额外资源）');
+  assert.match(ra, /weekly:\{css:\[\],js:\['weekly\.js'\]\}/, '路由组已登记按需脚本（样式仍内嵌无额外 css）');
 });

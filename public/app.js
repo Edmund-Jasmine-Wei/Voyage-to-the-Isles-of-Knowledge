@@ -31,6 +31,80 @@ async function openRouteImportLazy(){
  if(typeof openRouteImport!=='function')return;
  return openRouteImport();
 }
+// 首屏第四轮：imports.js（导入弹窗/新建课程/校对，27KB）首次触发才加载，失败如实提示不假装已打开。
+let importsLazyPromise=null;
+function ensureImportsLazy(){
+ if(typeof importDialog==='function'&&typeof courseSettings==='function'&&typeof editPoint==='function')return Promise.resolve(true);
+ if(importsLazyPromise)return importsLazyPromise;
+ importsLazyPromise=ensureRouteAssets('imports').then(
+  ()=>{const ok=typeof importDialog==='function'&&typeof courseSettings==='function'&&typeof editPoint==='function';if(!ok){importsLazyPromise=null;notify(`导入功能暂时无法打开，请刷新页面后重试。`,5000)}return ok},
+  err=>{importsLazyPromise=null;notify(err&&err.message?err.message:`导入功能暂时无法打开，请检查网络后重试。`,5000);return false}
+ );
+ return importsLazyPromise;
+}
+async function openImportsLazy(kind,el,arg1,arg2){
+ if(el){if(el.disabled)return;el.disabled=true}
+ try{
+  if(!(await ensureImportsLazy()))return;
+  if(kind==='settings')return courseSettings(arg1);
+  return importDialog(!!arg1,arg2);
+ }finally{if(el)try{el.disabled=false}catch{}}
+}
+// 首屏第四轮扩充：transfer.js（备份/导入备份/分享课程包）与 prism.js（棱镜对照）同样首次触发才加载。
+let transferLazyPromise=null;
+function ensureTransferLazy(){
+ if(typeof exportBackup==='function'&&typeof chooseRestore==='function'&&typeof shareCourse==='function')return Promise.resolve(true);
+ if(transferLazyPromise)return transferLazyPromise;
+ transferLazyPromise=ensureRouteAssets('transfer').then(
+  ()=>{const ok=typeof exportBackup==='function'&&typeof chooseRestore==='function'&&typeof shareCourse==='function';if(!ok){transferLazyPromise=null;notify(`备份与分享功能暂时无法打开，请刷新页面后重试。`,5000)}return ok},
+  err=>{transferLazyPromise=null;notify(err&&err.message?err.message:`备份与分享功能暂时无法打开，请检查网络后重试。`,5000);return false}
+ );
+ return transferLazyPromise;
+}
+async function openTransferLazy(kind,el,arg){
+ if(el){if(el.disabled)return;el.disabled=true}
+ try{
+  if(!(await ensureTransferLazy()))return;
+  if(kind==='backup')return exportBackup();
+  if(kind==='restore')return chooseRestore();
+  return shareCourse(arg);
+ }finally{if(el)try{el.disabled=false}catch{}}
+}
+async function openPrismLazy(tid){
+ if(typeof openPrism!=='function'){
+  try{await ensureRouteAssets('prism')}
+  catch(err){notify(err&&err.message?err.message:`棱镜暂时无法打开，请检查网络后重试。`,5000);return}
+ }
+ if(typeof openPrism!=='function'){notify(`棱镜暂时无法打开，请刷新页面后重试。`,5000);return}
+ return openPrism(tid);
+}
+// 首屏第四轮：weekly.js（45KB 周航迹）移出关键路径。#weekly 路由由 route-assets 组按需直载；
+// 首页卡片在首屏渲染完成后的空闲帧补载脚本再填入占位槽（不挡首屏，也不丢首页航迹卡）。
+let weeklyLazyScheduled=false;
+function fxModeActive(){
+ try{return !!(document.body&&document.body.classList&&typeof document.body.classList.contains==='function'&&document.body.classList.contains('fx-mode'))}catch{return false}
+}
+function applyWeeklyLazy(){
+ if(typeof weeklyCardHtml!=='function'||typeof computeWeekly!=='function')return false;
+ try{
+  if(fxModeActive()){
+   if(typeof modal!=='undefined'&&modal&&modal.open)return false;
+   if(typeof render==='function')render(false);
+   return true;
+  }
+  const slot=document.getElementById('weekly-slot');
+  if(slot&&Array.isArray(route)&&route[0]==='home')slot.innerHTML=weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly'});
+  return true;
+ }catch{return false}
+}
+function scheduleWeeklyLazy(){
+ if(typeof weeklyCardHtml==='function'||weeklyLazyScheduled||typeof ensureRouteAssets!=='function')return;
+ if(!(Array.isArray(route)&&route[0]==='home')&&!fxModeActive())return;
+ weeklyLazyScheduled=true;
+ const run=()=>{ensureRouteAssets('weekly').then(()=>{weeklyLazyScheduled=false;applyWeeklyLazy()},()=>{weeklyLazyScheduled=false})};
+ if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:1200});
+ else setTimeout(run,200);
+}
 // A route swap repaints the whole work area in one turn. A screen (or a camera
 // recording that screen) can still catch the old and new pages together, so cover
 // the page with its own paper colour while the swap happens, then reveal the new one.
@@ -151,6 +225,7 @@ async function retryBoot(){
  render(false);
  outboxBoot(); // 重试连接成功后同样要"打开即补"（D7 三路触发之 boot）
  swrAfterRender();
+ scheduleWeeklyLazy();
 }
 function startGuestMode(){
  const gate=document.getElementById('auth-gate');if(gate)gate.remove();
@@ -222,6 +297,8 @@ function render(scroll=true){
  applyOfflineGate();
  // SPA 的 hash 切换不会触发浏览器原生的页面焦点重置；只在实际换页时移焦点，列表刷新不打断输入。
  if(scroll&&changed&&prior.length)main.focus?.({preventScroll:true});
+ // 首屏第四轮：回首页时若周航迹脚本尚未到位，渲染后空闲补载并填卡。
+ if(page==='home')scheduleWeeklyLazy();
 }
 async function removeCourses(cs){
  try{
@@ -289,13 +366,13 @@ document.addEventListener('click',e=>{
  case 'onboard-dismiss':onboardDismiss();return render(false);
  case 'home':return navigate('home');
  case 'grid':case 'list':ui.list=action==='list';pref('view',ui.list?'list':'grid');return render(false);
- case 'new':return courseSettings();
- case 'course-menu':return courseSettings(c);
+ case 'new':return openImportsLazy('settings',el);
+ case 'course-menu':return openImportsLazy('settings',el,c);
  case 'remove':return confirmBox('删除课程',`将移除「${h(c.name)}」及全部资料和学习记录。删除后只能通过此前的备份恢复。`,()=>removeCourses([c]),'确认删除',true);
  case 'clean':return confirmBox('移除示例课','将移除示例课程、添加到示例课的资料及其学习记录。原始示例可从观澜重新添加。',()=>removeCourses(state.courses.filter(c=>c.sample!=null)),'确认移除',true);
- case 'import':return importDialog();
- case 'paste':return importDialog(true);
- case 'add':return importDialog(false,c);
+ case 'import':return openImportsLazy('dialog',el);
+ case 'paste':return openImportsLazy('dialog',el,true);
+ case 'add':return openImportsLazy('dialog',el,false,c);
  case 'open':return navigate('atlas/'+c.id);
  case 'source':case 'read':{
   // 原文按需加载要等一次请求：期间禁用按钮，避免等待中重复点击。
@@ -340,7 +417,7 @@ document.addEventListener('click',e=>{
   if(!v){notify('先写一个问题，哪怕只有一半。');return}
   return saveThread(thr,{open:[...(thr.open||[]),v]}).then(saved=>saved&&renderThreadModal(saved));
  }
- case 'open-prism':return openPrism(d.t);
+ case 'open-prism':return openPrismLazy(d.t);
  case 'open-debate':{
   const thr=threadById(d.t);
   if(!dbCanFight(thr)){notify('还没有子弹——先把碎片串进线索，你才有弹药上膛。',6000);return openThread(d.t);}
@@ -393,15 +470,16 @@ document.addEventListener('click',e=>{
  case 'points-more':return pointsMore();
  // 校对要先拿到真实题库：摘要形态下 p.questions 缺席，complex 判定会误走旧 PATCH 通道（丢题库）。
  case 'edit-point':return p&&withStudyLoad(el,()=>ensurePointStudy(c.id,p.id)
-  .then(()=>editPoint(c,p),err=>notify((err&&err.message)||'校对内容加载失败，请稍后重试。',5000)),'正在准备校对内容…');
+  .then(()=>ensureImportsLazy(),err=>{notify((err&&err.message)||'校对内容加载失败，请稍后重试。',5000);return false})
+  .then(ok=>{if(ok)return editPoint(c,p)}),'正在准备校对内容…');
  case 'ai':return openTutorLazy(c,p);
  case 'study':return withStudyLoad(el,()=>launchStudy(c,d.mode,p));
  case 'study-type':return withStudyLoad(el,()=>launchTypeStudy(c,d.type));
  case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':case 'variant':return quizAction(action,d);
  case 'download-offline':return withStudyLoad(el,()=>downloadCourseOffline(c),'正在下载离线内容…');
- case 'backup':return exportBackup();
- case 'restore':return chooseRestore();
- case 'share':return shareCourse(c);
+ case 'backup':return openTransferLazy('backup',el);
+ case 'restore':return openTransferLazy('restore',el);
+ case 'share':return openTransferLazy('share',el,c);
  case 'sample':return addSampleCourse(+d.i);
  case 'generate':return startGeneration(c);
  case 'gen-cancel':return cancelGeneration(c);
@@ -464,4 +542,5 @@ window.addEventListener('hashchange',async()=>{
  // D7 三路触发之一：boot 完成即尝试补传（内部先探测 /healthz，不在网/旧后端都安全跳过）。
  outboxBoot();
  swrAfterRender();
+ scheduleWeeklyLazy();
 })();

@@ -1163,6 +1163,8 @@
       }
     }
     if (typeof applyOfflineGate === 'function') applyOfflineGate();
+    // 首屏第四轮：weekly.js 改为按需加载；专注侧栏若已渲染但周数据脚本尚未到位，补载后由 applyWeeklyLazy 刷新。
+    if (typeof scheduleWeeklyLazy === 'function') scheduleWeeklyLazy();
   }
   function fxToggleMode() {
     const next = !fxOn();
