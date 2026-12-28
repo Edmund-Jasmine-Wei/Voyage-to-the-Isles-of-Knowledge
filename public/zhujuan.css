@@ -1792,3 +1792,92 @@ body:has(#zhujuan) { font-size: 16px; }
 }
 /* 统一知识点对象绑定：错题预览卡上的 kp_id + 掌握度 */
 #zhujuan .error-card__kp{display:inline-flex;align-items:center;font:600 11.5px/1.5 ui-monospace,Consolas,"Microsoft YaHei UI",monospace;color:var(--cinnabar-deep,#8c2a1c);background:rgba(122,28,18,.06);border:1px solid rgba(122,28,18,.14);border-radius:5px;padding:1px 6px;white-space:nowrap}
+/* 错题本批量重练：勾选框 + 批量操作条（一次限同一门课，与 launchStudy 错题重练按单课组卷一致） */
+#zhujuan .error-batch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 18px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border: 1px solid rgba(163, 44, 29, .26);
+  background: rgba(250, 244, 230, .55);
+}
+#zhujuan .error-batch__info {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  line-height: 1.65;
+}
+#zhujuan .error-batch__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#zhujuan .error-batch__btn {
+  min-height: 36px;
+  padding: 5px 11px;
+  border: 1px solid rgba(163, 44, 29, .42);
+  background: transparent;
+  color: var(--cinnabar-deep);
+  font-family: var(--kai);
+  font-size: 13.5px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: background-color .18s var(--ease), opacity .18s var(--ease);
+}
+#zhujuan .error-batch__btn:hover:not(:disabled) { background: rgba(163, 44, 29, .09); }
+#zhujuan .error-batch__btn:disabled { opacity: .4; cursor: not-allowed; }
+#zhujuan .error-batch__go { min-height: 36px; padding: 5px 16px; font-size: 13.5px; }
+#zhujuan .error-batch__go:disabled { opacity: .4; cursor: not-allowed; }
+#zhujuan .error-item { display: flex; align-items: stretch; }
+#zhujuan .error-item.is-picked { background: rgba(163, 44, 29, .04); }
+#zhujuan .error-item .error-item__btn { flex: 1 1 auto; width: auto; min-width: 0; }
+#zhujuan .error-item__pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 42px;
+  min-height: 44px;
+  cursor: pointer;
+}
+#zhujuan .error-item__pick input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+#zhujuan .error-item__pickmark {
+  position: relative;
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--cinnabar);
+  background: transparent;
+  transition: background-color .16s var(--ease), border-color .16s var(--ease), opacity .16s var(--ease);
+}
+#zhujuan .error-item__pick input:checked + .error-item__pickmark { border-color: var(--cinnabar-deep); background: var(--cinnabar); }
+#zhujuan .error-item__pick input:checked + .error-item__pickmark::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 4px;
+  height: 9px;
+  border: solid var(--cream);
+  border-width: 0 2px 2px 0;
+  transform: rotate(42deg);
+}
+#zhujuan .error-item__pick input:focus-visible + .error-item__pickmark { outline: 2px solid var(--cinnabar-deep); outline-offset: 3px; }
+#zhujuan .error-item__pick input:disabled + .error-item__pickmark { opacity: .28; border-style: dashed; }
+@media (max-width: 720px) {
+  #zhujuan .error-batch { padding: 10px 12px; }
+  #zhujuan .error-batch__actions { width: 100%; }
+  #zhujuan .error-batch__go { flex: 1 1 auto; }
+}

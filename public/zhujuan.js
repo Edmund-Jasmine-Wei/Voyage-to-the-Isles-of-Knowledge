@@ -319,6 +319,14 @@
                   <input type="search" id="errorSearch" name="errorSearch" placeholder="搜考点、题目或原文…" autocomplete="off">
                 </label>
               </div>
+              <div class="error-batch" id="errorBatch">
+                <p class="error-batch__info" id="errorBatchInfo" aria-live="polite">勾选同一门课的错题，可一次进练习室重练。</p>
+                <div class="error-batch__actions">
+                  <button class="error-batch__btn" type="button" id="errorPickAll" disabled>全选本课</button>
+                  <button class="error-batch__btn" type="button" id="errorPickClear" disabled>清空选择</button>
+                  <button class="btn btn--ink error-batch__go" type="button" id="errorBatchGo" disabled>重练所选</button>
+                </div>
+              </div>
             </div>
 
             <div class="error-layout">
@@ -483,7 +491,12 @@
     const layout = root.querySelector(".error-layout");
     const previewPane = root.querySelector(".error-preview");
     const preview = root.querySelector("#errorPreview");
+    const batchInfo = root.querySelector("#errorBatchInfo");
+    const pickAllBtn = root.querySelector("#errorPickAll");
+    const pickClearBtn = root.querySelector("#errorPickClear");
+    const pickGoBtn = root.querySelector("#errorBatchGo");
     if (!tabsHost || !search || !list || !empty || !layout || !previewPane || !preview) return;
+    if (!batchInfo || !pickAllBtn || !pickClearBtn || !pickGoBtn) return;
 
     const rows = missedRows();
     const tabs = [];
@@ -501,6 +514,10 @@
     let activeCourse = "all";
     let query = "";
     let selectedIndex = rows.length ? rows[0].index : null;
+    // 批量重练：一次只选同一门课的错题（launchStudy 的错题重练按单课组卷与记分）。
+    const picked = new Set();
+    let pickCourse = null;
+    let batchBusy = false;
 
     function visibleRows() {
       const needle = query.trim().toLowerCase();
@@ -538,7 +555,16 @@
           `<span>错 ${missTimes(row.p)} 次</span>`,
         ];
         if (age.label) tags.push(`<span>上次 ${h(age.label)}</span>`);
-        return `<li class="error-item">
+        const blocked = !!pickCourse && pickCourse !== row.c.id;
+        const checked = picked.has(row.index);
+        const pickLabel = blocked
+          ? `选择「${titleOf(row.p)}」（一次重练只能选同一门课）`
+          : `选择「${titleOf(row.p)}」用于批量重练`;
+        return `<li class="error-item${checked ? " is-picked" : ""}">
+          <label class="error-item__pick"${blocked ? ` title="一次批量重练只能选同一门课的错题"` : ""}>
+            <input type="checkbox" data-pick="${row.index}"${checked ? " checked" : ""}${blocked ? " disabled" : ""} aria-label="${h(pickLabel)}">
+            <span class="error-item__pickmark" aria-hidden="true"></span>
+          </label>
           <button class="error-item__btn" type="button" data-error="${row.index}" aria-pressed="${row.index === selectedIndex}">
             <span class="error-item__no">${pad2(row.index + 1)}</span>
             <span class="error-item__body">
@@ -552,6 +578,49 @@
       }).join("");
     }
 
+    function batchCourse() {
+      return pickCourse ? (rows.find((row) => row.c.id === pickCourse) || {}).c || null : null;
+    }
+
+    function paintBatch(visible) {
+      const count = picked.size;
+      const course = batchCourse();
+      const target = pickCourse || (activeCourse !== "all" ? activeCourse : null);
+      const visibleTarget = target ? visible.filter((row) => row.c.id === target) : [];
+      const allPicked = visibleTarget.length > 0 && visibleTarget.every((row) => picked.has(row.index));
+      batchInfo.textContent = count && course
+        ? `已选「${course.name}」${count} 道；一次批量重练仅限同一门课。`
+        : "勾选同一门课的错题，可一次进练习室重练。";
+      pickAllBtn.disabled = batchBusy || !visibleTarget.length || allPicked;
+      pickAllBtn.textContent = allPicked ? "已全选本课" : "全选本课";
+      pickClearBtn.disabled = batchBusy || count === 0;
+      pickGoBtn.disabled = batchBusy || count === 0;
+      pickGoBtn.textContent = batchBusy ? "正在组卷…" : count ? `重练所选（${count}）` : "重练所选";
+    }
+
+    function syncPickUi(visible) {
+      for (const box of list.querySelectorAll("[data-pick]")) {
+        const index = Number(box.dataset.pick);
+        const row = rows[index];
+        if (!row) continue;
+        const blocked = !!pickCourse && pickCourse !== row.c.id;
+        box.checked = picked.has(index);
+        box.disabled = blocked;
+        const item = box.closest(".error-item");
+        if (item) item.classList.toggle("is-picked", picked.has(index));
+        const label = box.closest(".error-item__pick");
+        if (label) {
+          if (blocked) label.title = "一次批量重练只能选同一门课的错题";
+          else label.removeAttribute("title");
+        }
+        const text = blocked
+          ? `选择「${titleOf(row.p)}」（一次重练只能选同一门课）`
+          : `选择「${titleOf(row.p)}」用于批量重练`;
+        box.setAttribute("aria-label", text);
+      }
+      paintBatch(visible);
+    }
+
     function renderPreview(row) {
       preview.innerHTML = row ? cardMarkup(row) : "";
     }
@@ -562,27 +631,42 @@
       previewPane.hidden = !hasResults;
     }
 
+    function prunePicked(visible) {
+      const visibleKeys = new Set(visible.map((row) => row.index));
+      for (const index of [...picked]) if (!visibleKeys.has(index)) picked.delete(index);
+      if (pickCourse && !picked.size) pickCourse = null;
+      if (pickCourse && picked.size) {
+        const first = rows.find((row) => picked.has(row.index));
+        if (first && first.c.id !== pickCourse) pickCourse = first.c.id;
+      }
+    }
+
     function update() {
       const visible = visibleRows();
+      prunePicked(visible);
       if (!visible.length) {
         selectedIndex = null;
         renderList(visible);
         setListState(false);
         renderPreview(null);
+        paintBatch(visible);
         return;
       }
       const current = visible.find((row) => row.index === selectedIndex);
-      const selected = current || visible[0];
-      selectedIndex = selected.index;
+      const active = current || visible[0];
+      selectedIndex = active.index;
       renderList(visible);
       setListState(true);
-      renderPreview(selected);
+      renderPreview(active);
+      paintBatch(visible);
     }
 
     tabsHost.addEventListener("click", (event) => {
       const button = event.target.closest("[data-filter]");
       if (!button || !tabsHost.contains(button)) return;
       activeCourse = button.dataset.filter;
+      picked.clear();
+      pickCourse = null;
       updateTabs();
       update();
     });
@@ -602,11 +686,78 @@
       renderPreview(rows[selectedIndex] || null);
     });
 
+    list.addEventListener("change", (event) => {
+      const box = event.target.closest("[data-pick]");
+      if (!box || !list.contains(box)) return;
+      const index = Number(box.dataset.pick);
+      const row = rows[index];
+      if (!row) return;
+      if (box.checked) {
+        if (pickCourse && pickCourse !== row.c.id) {
+          box.checked = false;
+          notify(`一次批量重练只能选同一门课的错题；请先清空已选或切到该课程。`);
+          return;
+        }
+        picked.add(index);
+        pickCourse = row.c.id;
+      } else {
+        picked.delete(index);
+        if (pickCourse === row.c.id && !picked.size) pickCourse = null;
+      }
+      syncPickUi(visibleRows());
+    });
+
+    pickAllBtn.addEventListener("click", () => {
+      if (batchBusy) return;
+      const visible = visibleRows();
+      const target = pickCourse || (activeCourse !== "all" ? activeCourse : null);
+      if (!target) return;
+      for (const row of visible) if (row.c.id === target) picked.add(row.index);
+      pickCourse = target;
+      syncPickUi(visible);
+    });
+
+    pickClearBtn.addEventListener("click", () => {
+      if (batchBusy) return;
+      picked.clear();
+      pickCourse = null;
+      syncPickUi(visibleRows());
+    });
+
+    pickGoBtn.addEventListener("click", async () => {
+      if (batchBusy || !picked.size) return;
+      const chosen = rows.filter((row) => picked.has(row.index));
+      const c = chosen[0] && chosen[0].c;
+      if (!c || chosen.some((row) => row.c.id !== c.id)) {
+        notify(`一次批量重练只能选同一门课的错题。`);
+        return;
+      }
+      if (typeof launchStudy !== "function") {
+        notify(`练习室暂时无法打开，请刷新页面后重试。`);
+        return;
+      }
+      batchBusy = true;
+      paintBatch(visibleRows());
+      try {
+        const ok = await launchStudy(c, "wrong", null, chosen.map((row) => row.p));
+        if (!ok) {
+          batchBusy = false;
+          paintBatch(visibleRows());
+        }
+      } catch (err) {
+        batchBusy = false;
+        paintBatch(visibleRows());
+        notify((err && err.message) || `组卷失败，请稍后重试。`);
+      }
+    });
+
     empty.addEventListener("click", (event) => {
       if (!event.target.closest("#resetFilters")) return;
       activeCourse = "all";
       query = "";
       search.value = "";
+      picked.clear();
+      pickCourse = null;
       updateTabs();
       update();
       search.focus();
