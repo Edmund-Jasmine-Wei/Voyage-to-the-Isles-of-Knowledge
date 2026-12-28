@@ -105,6 +105,43 @@ function scheduleWeeklyLazy(){
  if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:1200});
  else setTimeout(run,200);
 }
+// 首屏第五轮：outbox.js（离线写队列/补传/设置页清单）与 focus 整组（focus.css+focus.js）移出关键路径。
+// outbox 在 boot 一开始就并行预取，渲染后等它就绪再触发"打开即补"；交互写口 apiWrite 另有 ensureOutboxReady 兜底。
+let outboxLazyPromise=null;
+function ensureOutboxLazy(){
+ if(typeof outboxBoot==='function')return Promise.resolve(true);
+ if(outboxLazyPromise)return outboxLazyPromise;
+ outboxLazyPromise=ensureRouteAssets('outbox').then(()=>typeof outboxBoot==='function',()=>{outboxLazyPromise=null;return false});
+ return outboxLazyPromise;
+}
+function bootOutbox(){
+ ensureOutboxLazy().then(ok=>{if(ok&&typeof outboxBoot==='function')try{outboxBoot()}catch{}});
+}
+// 专注偏好已开：boot 阶段先载入 focus 组再渲首屏，避免休闲页闪一下再切专注；
+// 默认休闲模式：首屏渲染后的空闲帧再补载 focus 组，加载完成补挂入口按钮（已开专注则整页重渲套用）。
+let focusLazyScheduled=false;
+async function ensureFocusForPref(){
+ try{
+  if(typeof pref==='function'&&pref('focus')==='1'&&typeof ensureRouteAssets==='function')await ensureRouteAssets('focus');
+ }catch{}
+}
+function focusLoaded(){
+ try{return !!(typeof document!=='undefined'&&document.documentElement&&document.documentElement.dataset.fxBuild)}catch{return false}
+}
+function scheduleFocusLazy(){
+ if(focusLoaded()||focusLazyScheduled||typeof ensureRouteAssets!=='function'||typeof document==='undefined')return;
+ focusLazyScheduled=true;
+ const run=()=>ensureRouteAssets('focus').then(()=>{
+  focusLazyScheduled=false;
+  if(!focusLoaded())return;
+  try{
+   if(typeof pref==='function'&&pref('focus')==='1'){if(typeof render==='function')render(false)}
+   else if(typeof header==='function')header();
+  }catch{}
+ },()=>{focusLazyScheduled=false});
+ if(typeof requestIdleCallback==='function')requestIdleCallback(run,{timeout:800});
+ else setTimeout(run,200);
+}
 // A route swap repaints the whole work area in one turn. A screen (or a camera
 // recording that screen) can still catch the old and new pages together, so cover
 // the page with its own paper colour while the swap happens, then reveal the new one.
@@ -163,6 +200,7 @@ async function settings(){
  // 离线队列面板（tasks 3.5）：未同步计数 + "待处理"清单——quarantine 条目带中文原因与重试/丢弃，
  // 409 线索冲突给"用我的/用服务器版本"的裁决（spec：冲突交用户裁决，绝不自动合并或默默覆盖）。
  let queueCopy='';
+ if(typeof ensureOutboxLazy==='function'&&!guest)await ensureOutboxLazy();
  try{
   if(!guest&&offlineAllowed()){
    const q=await outboxSummary();
@@ -217,15 +255,17 @@ function swrAfterRender(){
 async function retryBoot(){
  volatile=false;bootError='';assetBootError='';offlineSnapshot=false;
  let assetFailure=null,bootFailure=null;
+ ensureOutboxLazy();
  try{
-  await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
+  await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err}),ensureFocusForPref()]);
  }catch(err){bootFailure=err}
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
  if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
  render(false);
- outboxBoot(); // 重试连接成功后同样要"打开即补"（D7 三路触发之 boot）
+ bootOutbox(); // 重试连接成功后同样要"打开即补"（D7 三路触发之 boot），outbox 模块到齐后执行
  swrAfterRender();
  scheduleWeeklyLazy();
+ scheduleFocusLazy();
 }
 function startGuestMode(){
  const gate=document.getElementById('auth-gate');if(gate)gate.remove();
@@ -299,6 +339,8 @@ function render(scroll=true){
  if(scroll&&changed&&prior.length)main.focus?.({preventScroll:true});
  // 首屏第四轮：回首页时若周航迹脚本尚未到位，渲染后空闲补载并填卡。
  if(page==='home')scheduleWeeklyLazy();
+ // 首屏第五轮：专注模式整组在首屏后的空闲帧补载（专注偏好已开则在 boot 阶段已载入并套用）。
+ scheduleFocusLazy();
 }
 async function removeCourses(cs){
  try{
@@ -532,15 +574,17 @@ window.addEventListener('hashchange',async()=>{
 });
 (async()=>{
  let assetFailure=null,bootFailure=null;
+ ensureOutboxLazy(); // 首屏第五轮：outbox.js 与 boot 并行预取，不挡首屏；到齐后再补传
  try{
-  await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err})]);
+  await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err}),ensureFocusForPref()]);
  }catch(err){bootFailure=err}
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
  if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
  // 回访瞬时打开：initDB({swr:true}) 命中本账号快照时先出首屏，渲染完再后台静默刷新最新数据。
  render();
  // D7 三路触发之一：boot 完成即尝试补传（内部先探测 /healthz，不在网/旧后端都安全跳过）。
- outboxBoot();
+ bootOutbox();
  swrAfterRender();
  scheduleWeeklyLazy();
+ scheduleFocusLazy();
 })();

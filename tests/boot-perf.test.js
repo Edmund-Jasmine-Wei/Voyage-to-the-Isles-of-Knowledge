@@ -12,7 +12,11 @@
       index.html 的 zhiyu-build 与 CACHE 同名；应用层 initDB({swr:true}) 先出本账号快照再后台刷新。
    —— 首屏第四轮：imports.js（导入/建课/校对）首次触发才经 route-assets imports 组加载；
       weekly.js（45KB 周航迹）移出首屏，#weekly 由 weekly 组直载、首页渲染后空闲补载脚本填入 #weekly-slot；
-      两者仍在 SW 预缓存清单（离线可用），CACHE 滚号 v22。 */
+      两者仍在 SW 预缓存清单（离线可用），CACHE 滚号 v22。
+   —— 首屏第五轮：focus 整组（focus.css 78KB + focus.js 81KB）移出首屏，专注偏好已开时 boot 先载、
+      默认休闲模式首屏后空闲补载并补挂入口；core.js 拆出离线写队列 outbox.js（入队/补传/队列清单），
+      首屏并行预取、渲染后到齐即触发 outboxBoot，apiWrite 离线路径有 ensureOutboxReady 兜底。
+      全部仍在 SW 预缓存清单，CACHE 滚号 v23。 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -28,7 +32,7 @@ test('index.html：启动脚本全部 defer，路由专属样式与重脚本不�
   assert.equal((html.match(/<script /g) || []).length, scripts.length, '只允许外链脚本，不允许内联阻塞脚本');
   const blocking = [...html.matchAll(/<script (?![^>]*\bdefer\b)[^>]*src="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(blocking, [], '以下启动脚本缺少 defer：' + blocking.join(', '));
-  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js']) {
+  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js', 'focus.js', 'outbox.js']) {
     assert.ok(!scripts.includes(gone), gone + ' 应改为按需加载，不应出现在首屏脚本里');
   }
   assert.ok(scripts.includes('ai-client.js'), 'ai-client.js 必须随首屏（练习/导入/错题/行海共用其 AI 导出）');
@@ -36,23 +40,19 @@ test('index.html：启动脚本全部 defer，路由专属样式与重脚本不�
   for (const css of ['debate.css', 'sea.css', 'constellation.css', 'tide.css', 'route.css', 'compass.css', 'folio.css']) {
     assert.ok(!html.includes('href="' + css + '"'), css + ' 应改为按需加载，不应阻塞首屏渲染');
   }
-  // 大型样式 focus.css（~78KB）不再阻塞首屏：media=print，由 focus.js 切回 all（仍在主题桥之前，层叠顺序不变）；
-  // 不用内联 onload —— 生产 CSP default-src 'self' 会拦截内联事件处理器。
-  assert.match(html, /<link rel="stylesheet" href="focus\.css" media="print" id="focus-css">\s*<link rel="stylesheet" id="theme-bridge-css" href="theme-bridge\.css">/);
-  assert.doesNotMatch(html, /<link[^>]*href="focus\.css"[^>]*\son[a-z]+=/i);
-  assert.ok(pub('focus.js').includes("const focusSheet = document.getElementById('focus-css');"), 'focus.js 需把非阻塞样式切回 all');
-  assert.ok(pub('focus.js').includes("if (focusSheet) focusSheet.media = 'all';"));
-  // 顺序不变量：核心 → AI 基础 → 工作区 → 路由资源 → 应用 → 专注模式（focus 包装 render/header）
+  // 首屏第五轮：专注模式整组（focus.css 78KB + focus.js 81KB）移出关键路径，按 focus 组懒加载。
+  assert.doesNotMatch(html, /href="focus\.css"|src="focus\.js"/, 'focus.css 与 focus.js 不再随首屏下发');
+  // 顺序不变量：核心 → AI 基础 → 工作区 → 路由资源 → 应用
   const at = s => scripts.indexOf(s);
-  for (const s of ['core.js', 'ai-client.js', 'workspace.js', 'fragments.js', 'route-assets.js', 'app.js', 'focus.js']) {
+  for (const s of ['core.js', 'ai-client.js', 'workspace.js', 'fragments.js', 'route-assets.js', 'app.js']) {
     assert.ok(at(s) > -1, '首屏缺少 ' + s);
   }
   assert.ok(at('core.js') < at('ai-client.js') && at('ai-client.js') < at('workspace.js'));
   assert.ok(at('core.js') < at('ai-client.js') && at('ai-client.js') < at('practice.js'), 'practice/sea 运行时依赖 ai-client 导出');
-  assert.ok(at('workspace.js') < at('route-assets.js') && at('route-assets.js') < at('app.js') && at('app.js') < at('focus.js'));
+  assert.ok(at('workspace.js') < at('route-assets.js') && at('route-assets.js') < at('app.js'));
 });
 
-test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之后，SW 预缓存齐全且滚号 v22', () => {
+test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之后，SW 预缓存齐全且滚号 v23', () => {
   const ra = pub('route-assets.js');
   assert.match(ra, /sea:\{css:\['sea\.css','constellation\.css'\],js:\['connections\.js','sea\.js','constellation\.js'\]\}/, '海图依赖 SeaGraph 随行海组加载');
   for (const page of ['debate', 'lobby', 'game']) {
@@ -66,14 +66,16 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   assert.match(ra, /transfer:\{css:\[\],js:\['transfer\.js'\]\}/, '备份/导入备份/分享首次触发才加载');
   assert.match(ra, /weekly:\{css:\[\],js:\['weekly\.js'\]\}/, '周航迹路由组带 weekly.js 按需脚本');
   assert.match(ra, /imports:\{css:\[\],js:\['imports\.js'\]\}/, '导入/建课/校对组带 imports.js 按需脚本');
+  assert.match(ra, /focus:\{css:\['focus\.css'\],js:\['focus\.js'\]\}/, '专注模式样式与脚本整组按需加载');
+  assert.match(ra, /outbox:\{css:\[\],js:\['outbox\.js'\]\}/, '离线写队列 outbox 按需加载');
   assert.match(ra, /study:\{css:\['compass\.css','folio\.css'\],js:\['compass\.js','folio\.js','practice-templates\.js','practice-room\.js'\],shadowCss:/, '练习室组带 compass/folio 的 JS 与 CSS');
   const cssList = [...ra.matchAll(/'([\w.-]+\.css)'/g)].map(m => m[1]);
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v22';/);
-  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'",
-    "'sea.css'", "'constellation.css'", "'debate.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'"]) {
+  assert.match(sw, /const CACHE = 'zhiyu-static-v23';/);
+  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'focus.js'",
+    "'sea.css'", "'constellation.css'", "'debate.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
   }
 });
@@ -130,6 +132,31 @@ test('首屏第四轮：imports.js 首次触发懒加载，weekly.js 路由直�
   // 页面分支仍等待 route-assets 组加载完再渲染（hashchange/boot 不绕过 ensureHashAssets）
   assert.match(app, /page==='weekly'\?weeklyPageHtml\(/);
   assert.match(app, /window\.addEventListener\('hashchange',async\(\)=>\{[\s\S]*?await ensureHashAssets\(\)/);
+});
+
+test('首屏第五轮：focus 整组与 outbox.js 懒加载，补传延迟到模块到齐、apiWrite 有补载兜底', () => {
+  const app = pub('app.js');
+  const core = pub('core.js');
+  const outbox = pub('outbox.js');
+  const focus = pub('focus.js');
+  assert.ok(outbox.includes('async function outboxPush(') && outbox.includes('async function outboxBoot(') && outbox.includes('function askPendingOutbox('), 'outbox.js 承接离线写队列全套');
+  assert.ok(!/async function outboxPush\(/.test(core) && !/async function outboxBoot\(/.test(core) && !/function askPendingOutbox\(/.test(core), 'outbox 已从 core.js 拆出');
+  assert.match(core, /async function ensureOutboxReady\(\)\{[\s\S]*?ensureRouteAssets\('outbox'\)[\s\S]*?typeof outboxPush==='function'/);
+  assert.match(core, /if\(!\(await ensureOutboxReady\(\)\)\)throw e;/);
+  assert.match(core, /if\(!\(await ensureOutboxReady\(\)\)\)\{const e=Error\('离线队列尚未就绪，请稍后重试。'\)/);
+  assert.match(core, /if\(typeof ensureOutboxReady==='function'\)await ensureOutboxReady\(\);/);
+  assert.match(app, /function ensureOutboxLazy\(\)\{[\s\S]*?ensureRouteAssets\('outbox'\)[\s\S]*?typeof outboxBoot==='function'/);
+  assert.match(app, /function bootOutbox\(\)\{[\s\S]*?ensureOutboxLazy\(\)\.then\(ok=>\{if\(ok&&typeof outboxBoot==='function'\)try\{outboxBoot\(\)\}catch\{\}\}\)/);
+  assert.ok((app.match(/bootOutbox\(\);/g) || []).length >= 2, 'boot 与 retryBoot 均经 bootOutbox 触发补传');
+  assert.ok((app.match(/ensureOutboxLazy\(\);/g) || []).length >= 2, 'boot 并行预取 outbox.js');
+  assert.match(app, /if\(typeof ensureOutboxLazy==='function'&&!guest\)await ensureOutboxLazy\(\);/);
+  // focus 整组懒加载：偏好已开 boot 先载；休闲模式空闲补载后补挂入口/套用专注
+  assert.match(app, /async function ensureFocusForPref\(\)\{[\s\S]*?pref\('focus'\)==='1'[\s\S]*?ensureRouteAssets\('focus'\)/);
+  assert.match(app, /function scheduleFocusLazy\(\)\{[\s\S]*?requestIdleCallback\(run,\{timeout:800\}\)/);
+  assert.match(app, /if\(typeof pref==='function'&&pref\('focus'\)==='1'\)\{if\(typeof render==='function'\)render\(false\)\}\s*else if\(typeof header==='function'\)header\(\);/);
+  assert.match(app, /ensureHashAssets\(\)\.catch\(err=>\{assetFailure=err\}\),ensureFocusForPref\(\)\]/);
+  assert.match(app, /scheduleFocusLazy\(\);/);
+  assert.ok(!focus.includes('focusSheet.media'), 'focus.js 不再依赖首屏 media=print 翻转变通');
 });
 
 test('tutor 拆分：AI 基础函数随首屏 ai-client.js，抽屉脚本只含助手与工具并按需加载', () => {

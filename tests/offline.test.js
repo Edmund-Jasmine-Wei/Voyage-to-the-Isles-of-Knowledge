@@ -149,7 +149,7 @@ function offlineApp(options = {}) {
     fetch: (url, o) => app.fetchImpl(url, o),
   };
   vm.createContext(context);
-  for (const name of options.files || ['samples', 'icons', 'core', 'workspace', 'fragments']) {
+  for (const name of options.files || ['samples', 'icons', 'core', 'outbox', 'workspace', 'fragments']) {
     vm.runInContext(SRC(name), context);
   }
   app.run = js => vm.runInContext(js, context);
@@ -701,27 +701,28 @@ test('无 Web Locks 环境：租约未超时的 sending 不回拨也不重发；
 // —— 接线与纪律（source-level）——
 test('接线：三路触发、Web Locks 单飞、无 Background Sync、SW 不碰 outbox、禁面置灰与 boot 挂点各就各位', () => {
   const core = SRC('core');
+  const outbox = SRC('outbox');
   const app = SRC('app');
   const sw = SRC('sw');
   const boost = SRC('boost');
   const auth = SRC('auth');
-  assert.match(core, /navigator\.locks\.request\(OUTBOX_LOCK,work\)/, 'Web Locks zhiyu-outbox 单飞');
+  assert.match(outbox, /navigator\.locks\.request\(OUTBOX_LOCK,work\)/, 'Web Locks zhiyu-outbox 单飞');
   assert.match(core, /OUTBOX_LOCK='zhiyu-outbox'/);
   // 对抗验收整改的纪律钉（行为面各有专门用例，这里锁实现口径，防止日后悄悄退化）：
   assert.match(core, /filter\(r=>r&&r\.ak===ak\)/, 'FE-1 outbox 读侧一律按账号归属过滤');
-  assert.match(core, /ak:currentAccountKey\(\)/, 'FE-1 入队落账号归属字段');
-  assert.match(core, /row\.status==='pending'\)\{[\s\S]{0,90}status='sending'/, 'FE-5 认领在同一事务里 CAS（无锁环境不双发）');
-  assert.match(core, /const opts=\{cache:'no-store'\}/, 'FE-6 探活绕开一切缓存');
+  assert.match(outbox, /ak:currentAccountKey\(\)/, 'FE-1 入队落账号归属字段');
+  assert.match(outbox, /row\.status==='pending'\)\{[\s\S]{0,90}status='sending'/, 'FE-5 认领在同一事务里 CAS（无锁环境不双发）');
+  assert.match(outbox, /const opts=\{cache:'no-store'\}/, 'FE-6 探活绕开一切缓存');
   assert.match(sw, /url\.pathname === '\/healthz'\) return;/, 'FE-6 SW 对 /healthz 直通不缓存');
   assert.match(sw, /'assets\/coast\.webp', 'assets\/voyage\.webp', 'assets\/atlas-map\.webp'/, 'FE-7 壳引用的三张图进预缓存');
-  assert.match(core, /status===0\|\|status>=500/, 'FE-4 瞬时故障单独回队，不落 quarantine 兜底');
-  assert.match(core, /addEventListener\('visibilitychange'[\s\S]{0,80}outboxReplay\(\)/, '回前台触发');
-  assert.match(core, /window\.addEventListener\('online'/, '网络恢复触发');
-  assert.match(app, /render\(\);[\s\S]{0,80}outboxBoot\(\);/, 'boot 完成触发');
-  assert.match(app, /render\(false\);\n outboxBoot\(\); \/\/ 重试连接成功后同样要/, '重试连接也补挂 boot');
+  assert.match(outbox, /status===0\|\|status>=500/, 'FE-4 瞬时故障单独回队，不落 quarantine 兜底');
+  assert.match(outbox, /addEventListener\('visibilitychange'[\s\S]{0,80}outboxReplay\(\)/, '回前台触发');
+  assert.match(outbox, /window\.addEventListener\('online'/, '网络恢复触发');
+  assert.match(app, /render\(\);[\s\S]{0,120}bootOutbox\(\);/, 'boot 完成触发（等 outbox 模块到齐再补传）');
+  assert.match(app, /render\(false\);\n bootOutbox\(\); \/\/ 重试连接成功后同样要/, '重试连接也补挂 boot');
   assert.doesNotMatch(core, /SyncEvent|periodicSync|sync\.register/i, '绝不依赖 Background Sync');
   assert.doesNotMatch(sw, /addEventListener\('sync'/i, 'SW 不接 sync 事件');
-  assert.doesNotMatch(sw, /outbox/i, 'SW 完全不碰 outbox（D5）');
+  assert.doesNotMatch(sw, /outbox(Replay|Push|Boot|Drain|Summary)/i, 'SW 完全不碰 outbox 逻辑（D5；预缓存清单/注释提及文件名不算）');
   assert.match(sw, /url\.pathname\.startsWith\('\/api\/'\)\)\s*return;/, '/api 直通纪律不动');
   assert.match(core, /OFFLINE_BLOCKED=\{import:'上传资料',paste:'粘贴文本导入',add:'添加资料',ai:'AI 答疑',generate:'AI 生成',backup:'导出备份',restore:'导入备份'\}/, '禁用清单（D4）');
   assert.match(core, /function applyOfflineGate\(\)/);

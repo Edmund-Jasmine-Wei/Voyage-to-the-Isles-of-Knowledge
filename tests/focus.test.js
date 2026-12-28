@@ -8,20 +8,13 @@ const path = require('node:path');
 
 const read = name => fs.readFileSync(path.join(__dirname, '../public/' + name), 'utf8');
 
-test('focus：样式与脚本按序接入，SW 预缓存两件都不漏', () => {
+test('focus：整组按需接入（移出 index 首屏），SW 预缓存两件都不漏', () => {
   const html = read('index.html');
   const sw = read('sw.js');
-  const focusCss = html.indexOf('href="focus.css"');
-  const bridgeCss = html.indexOf('id="theme-bridge-css"');
-  const appJs = html.indexOf('src="app.js"');
-  const focusJs = html.indexOf('src="focus.js"');
-  assert.ok(focusCss > -1 && bridgeCss > focusCss, 'focus.css 在主题桥之前，专注页先拿纸面变量');
-  assert.ok(appJs > -1 && focusJs > appJs, 'focus.js 在 app.js 之后，才能包装 render/header');
+  const ra = read('route-assets.js');
+  assert.doesNotMatch(html, /href="focus\.css"|src="focus\.js"/, '首屏第五轮：focus 样式与脚本不再随 index 下发');
   assert.ok(sw.includes("'focus.css'") && sw.includes("'focus.js'"), '离线预缓存缺了专注模式两件会白屏');
-  assert.equal((html.match(/<link rel="stylesheet" href="focus\.css"[^>]*>/g) || []).length, 1, 'focus.css 只加载一次');
-  assert.match(html, /<link rel="stylesheet" href="focus\.css" media="print" id="focus-css">/, 'focus.css 非阻塞加载（media=print，由 focus.js 切回 all），不挡首屏绘制');
-  assert.doesNotMatch(html, /<link[^>]*href="focus\.css"[^>]*\son[a-z]+=/i, '禁止内联 onload（生产 CSP default-src self 会拦截）');
-  assert.equal((html.match(/<script src="focus\.js" defer><\/script>/g) || []).length, 1, 'focus.js 只加载一次');
+  assert.match(ra, /focus:\{css:\['focus\.css'\],js:\['focus\.js'\]\}/, 'focus 组含非阻塞样式+包装脚本');
 });
 
 test('focus：只包装既有 render/header，不另起一套首页与原版 logo', () => {

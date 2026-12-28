@@ -24,6 +24,9 @@
   tutor:{css:[],js:['tutor.js']},
   prism:{css:[],js:['prism.js']},
   transfer:{css:[],js:['transfer.js']},
+  // 首屏第五轮：专注模式整组（样式+脚本）与离线写队列 outbox 移出首屏，按需/首屏后补载。
+  focus:{css:['focus.css'],js:['focus.js']},
+  outbox:{css:[],js:['outbox.js']},
  weekly:{css:[],js:['weekly.js']},
  imports:{css:[],js:['imports.js']},
   learn:{css:['hub.css'],js:['hub.js']},
