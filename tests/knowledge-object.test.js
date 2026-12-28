@@ -167,7 +167,7 @@ test('错题本绑定展示：朱卷勘误错题卡/列表与校记台面都带 
 
 test('学习助手今日课业落库：写入按钮走 /schedule 接口并同步 track.next', () => {
   const tutor = pub('tutor.js');
-  for (const token of ['applyAssistantPlan', 'data-as-plan', "'/api/points/' + pt.id + '/schedule'", 'planWritable', 'ids:pending.map', 'pt.track = {...(pt.track || {}), next:day}', '已写入今日课业']) {
+  for (const token of ['applyAssistantPlan', 'data-as-plan', "'/api/points/' + pt.id + '/schedule'", 'planWritable', 'ids:pending.map', 'pt.track = {...(pt.track || {}), next:day}', '已写入今日课业', '示例课仅预览 · 不写入计划']) {
     assert.ok(tutor.includes(token), 'tutor.js 缺少 ' + token);
   }
   assert.match(tutor, /sample == null/);

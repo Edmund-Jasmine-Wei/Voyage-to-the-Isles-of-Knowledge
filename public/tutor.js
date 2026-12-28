@@ -386,7 +386,7 @@
     }));
     // 今日课业落库：写入的是真实复习计划的待排考点（同「记忆潮汐·排进今日」的 /schedule 接口）。
     return {tool:'create_plan', args:{...args}, course:c.name, minutes:c.minutes, goal:c.goal,
-      plan:{n:tp.n, done:tp.done, top}, ids:pending.map(x => x.id), writable:planWritable(c)};
+      plan:{n:tp.n, done:tp.done, top}, ids:pending.map(x => x.id), writable:planWritable(c), sample:c.sample != null};
   }
   function keywordsOf(q) {
     const raw = tidy(q).replace(/请问|解释一下|什么是|是什么|怎么理解|有哪些|为什么|请用|举个例子|复习一下|的区别|区别|含义|意思/g, ' ');
@@ -538,7 +538,11 @@
       const writeBtn = canWrite
         ? `<button type="button" class="as-linkbtn" data-as-plan="${h(cid)}">写入今日课业（${pending} 项）</button>`
         : (res.writable && p.n > 0 ? '<span>今日课业已全部完成</span>' : '');
-      return `<div class="as-card"><div class="as-card-h"><b>复习计划 · 今日课业</b><span class="as-tag">${p.n} 个考点</span></div><div class="as-plan"><b>${p.n}</b><span>今日待复习考点 · 已完成 ${p.done} 个</span><em>${h(res.course)} · 每天 ${res.minutes} 分钟</em></div>${rows}<div class="as-card-f"><span>按当前进度与错题排定${canWrite ? ' · 可写入计划' : ''}</span><span class="as-card-acts">${writeBtn}<a href="#plan">打开复习计划 →</a></span></div></div>`;
+      const footNote = canWrite
+        ? '按当前进度与错题排定 · 可写入计划'
+        : res.sample ? '示例课仅预览 · 不写入计划'
+          : !res.writable ? '当前模式仅预览 · 不写入计划' : '按当前进度与错题排定';
+      return `<div class="as-card"><div class="as-card-h"><b>复习计划 · 今日课业</b><span class="as-tag">${p.n} 个考点</span></div><div class="as-plan"><b>${p.n}</b><span>今日待复习考点 · 已完成 ${p.done} 个</span><em>${h(res.course)} · 每天 ${res.minutes} 分钟</em></div>${rows}<div class="as-card-f"><span>${footNote}</span><span class="as-card-acts">${writeBtn}<a href="#plan">打开复习计划 →</a></span></div></div>`;
     }
     if (r.name === 'search_source') {
       if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>原文 · 出处</b><span class="as-tag">未命中</span></div><p class="as-empty">没有匹配的原文，换个关键词试试。</p></div>`;
