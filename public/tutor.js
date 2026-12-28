@@ -255,7 +255,7 @@
   function followUpPlan(c, q, last, kind) {
     if (!last || !Array.isArray(last.names)) return null;
     const pts = (c && c.points) || [];
-    const num = String(q || '').match(/([1-5]|[一二两三四五])\s*道/);
+    const num = String(q || '').match(/([1-5]|[一二两三四五])\s*[道张]/);
     const cn = {'一':1, '二':2, '两':2, '三':3, '四':4, '五':5};
     const want = num ? (Number(num[1]) || cn[num[1]] || 0) : 0;
     const kpIds = (last.kps || []).map(k => {
@@ -779,13 +779,15 @@
     } else if (!rated) {
       acts = `<div class="as-fc-acts"><button type="button" class="as-fc-btn ok" data-as-rate="1" data-r="${ri}" data-i="${i}">记住了</button><button type="button" class="as-fc-btn bad" data-as-rate="0" data-r="${ri}" data-i="${i}">没记住</button><button type="button" class="as-linkbtn" data-as-flip data-r="${ri}" data-i="${i}" aria-expanded="true">收起</button></div>`;
     }
-    let fb = '';
+    let fb = '', why = '', more = '';
     if (rated) {
       const tag = rated.ok ? '<span class="as-fb ok">✓ 记住了</span>' : '<span class="as-fb bad">没记住</span>';
       const sync = rated.sync ? `<p class="as-fb-sync">${h(rated.sync)}</p>` : '';
       fb = `<div class="as-fb-box${rated.ok ? ' ok' : ' bad'}">${tag}${sync}</div>`;
+      if (!rated.ok) why = renderInlineExplain(x);
+      more = `<div class="as-fb-acts"><button type="button" class="as-fb-act" data-as-more="card" data-r="${ri}" data-i="${i}">再来一张</button></div>`;
     }
-    return `<div class="as-fc${flipped ? ' flipped' : ''}"><small>${h(shortTitle(x.title))} · ${h(x.kp)}</small><b>${h(x.front)}</b>${back}<em>${h(x.source)}</em>${acts}${fb}</div>`;
+    return `<div class="as-fc${flipped ? ' flipped' : ''}"><small>${h(shortTitle(x.title))} · ${h(x.kp)}</small><b>${h(x.front)}</b>${back}<em>${h(x.source)}</em>${acts}${fb}${why}${more}</div>`;
   }
   function inlinePaint(msgEl) {
     if (!msgEl || !msgEl._out) return;
@@ -852,11 +854,17 @@
     hit.x._explain = !hit.x._explain;
     inlinePaint(hit.msgEl);
   }
-  function inlineMore() {
+  function inlineMore(btn) {
     const ctx = dctx;
     if (!ctx || ctx.busy) return;
-    const lastQuiz = !!(ctx.last && Array.isArray(ctx.last.names) && ctx.last.names.includes('create_quiz'));
-    if (lastQuiz) dSubmit('再来一道', '');
+    const kind = btn && btn.dataset && btn.dataset.asMore;
+    const names = (ctx.last && Array.isArray(ctx.last.names)) ? ctx.last.names : [];
+    if (kind === 'card') {
+      if (names.includes('generate_flashcards')) dSubmit('再来一张', '');
+      else dSubmit('做成闪卡', 'fc');
+      return;
+    }
+    if (names.includes('create_quiz')) dSubmit('再来一道', '');
     else dSubmit('出几道题', 'quiz');
   }
   function inlineWrongPending(rows, c) {
@@ -940,7 +948,7 @@
     }
     if (r.name === 'create_plan') {
       const p = res.plan || {n:0, done:0, top:[]};
-      const rows = p.top.map((x, i) => `<a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(x.section)} · ${x.ok ? '已练对' : '待复习'}</small></span><em>${x.mastery}%</em></a>`).join('');
+      const rows = p.top.map((x, i) => `<a class="as-row" href="#sea/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(x.section)} · ${x.ok ? '已练对' : '待复习'} · 去行海作答</small></span><em>${x.mastery}%</em></a>`).join('');
       const pending = (res.ids || []).length;
       const canWrite = !!res.writable && pending > 0;
       const writeBtn = canWrite
@@ -950,6 +958,7 @@
         ? '按当前进度与错题排定 · 可写入计划'
         : res.sample ? '示例课仅预览 · 不写入计划'
           : !res.writable ? '当前模式仅预览 · 不写入计划' : '按当前进度与错题排定';
+      // 每项直接跳转到该考点的行海练习（#sea/课程/考点），不必先绕知屿。
       return `<div class="as-card"><div class="as-card-h"><b>复习计划 · 今日课业</b><span class="as-tag">${p.n} 个考点</span></div><div class="as-plan"><b>${p.n}</b><span>今日待复习考点 · 已完成 ${p.done} 个</span><em>${h(res.course)} · 每天 ${res.minutes} 分钟</em></div>${rows}<div class="as-card-f"><span>${footNote}</span><span class="as-card-acts">${writeBtn}<a href="#plan">打开复习计划 →</a></span></div></div>`;
     }
     if (r.name === 'search_source') {

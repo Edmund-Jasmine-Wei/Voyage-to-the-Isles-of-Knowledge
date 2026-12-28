@@ -18,7 +18,7 @@ function sliceIndented(src, name) {
   if (!m) throw new Error('tutor.js 缺少独立成段的函数 ' + name);
   return m[0];
 }
-const PURE = ['inlineNormalize', 'inlineJudge', 'inlineSyncNote', 'inlinePreviewNote', 'inlineHoldNote', 'inlinePoint', 'inlinePreview', 'renderQuizItem', 'renderFlashCard'];
+const PURE = ['inlineNormalize', 'inlineJudge', 'inlineSyncNote', 'inlinePreviewNote', 'inlineHoldNote', 'inlinePoint', 'inlinePreview', 'renderInlineExplain', 'renderQuizItem', 'renderFlashCard'];
 function pureEnv(extra = {}) {
   const code = PURE.map(n => sliceIndented(tutor, n)).join('\n') + '\n({' + PURE.join(',') + '})';
   return vm.runInNewContext(code, {

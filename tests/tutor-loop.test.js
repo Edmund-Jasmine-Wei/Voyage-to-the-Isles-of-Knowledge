@@ -92,7 +92,8 @@ test('答错后就地讲题与再来一道：按钮仅在作答后出现，讲�
 
   const rc = { kp: 'kp-p1', title: '会计科目', front: '正面', back: '背面', source: '笔记', id: 'p1', _flip: true, _rate: { ok: false, attempt: '没记住', sync: '已同步' } };
   const card = S.renderFlashCard(rc, 0, 0);
-  assert.doesNotMatch(card, /data-as-explain|data-as-more/, '闪卡不混入诊断题动作');
+  assert.doesNotMatch(card, /data-as-explain/, '闪卡不混入诊断题讲题按钮');
+  assert.match(card, /data-as-more="card"/, '闪卡使用卡片型再来一张');
 });
 
 test('错题本卡片：行内就地重练、待重练数随掌握状态同源计算、无题如实说明', () => {
@@ -173,7 +174,7 @@ test('接线：讲题/再来一道/就地重练接到抽屉委托，样式与文
     'renderInlineExplain', 'data-as-explain', 'data-as-more', 'data-as-retry', 'inlineExplain', 'inlineMore', 'inlineRetry', 'inlineRetryBuild', 'inlineWrongPending',
     '讲这道题', '收起讲解', '再来一道', '就地重练', '来自错题本真实记录 · 可就地重练', '已错 ${x.miss} 次',
     '这个考点暂无更多讲解，请对照原文出处核查。', '这个考点暂时没有可用于重练的题目，可去知屿查看。',
-    'quizItemFromPoint(pt)', 'sourceLabel(c, pt)', "if (lastQuiz) dSubmit('再来一道', '');", "else dSubmit('出几道题', 'quiz');",
+    'quizItemFromPoint(pt)', 'sourceLabel(c, pt)', "if (names.includes('create_quiz')) dSubmit('再来一道', '');", "else dSubmit('出几道题', 'quiz');",
     "hit.r.name === 'get_wrong_book'", 'hit.row.miss = Math.max(0, Number(pt.track && pt.track.miss) || 0)', 'hit.row.mastery = masteryOf(pt)',
   ]) {
     assert.ok(tutor.includes(token), 'tutor.js 缺少 ' + token);
