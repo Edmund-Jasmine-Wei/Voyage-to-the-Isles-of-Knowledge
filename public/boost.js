@@ -24,7 +24,7 @@ renderDebate=function(){
    const q=root.querySelector('.db-q'),ta=root.querySelector('.db-taunt');
    if(q){q.textContent=b.question;q.insertAdjacentHTML('afterend','');
     if(!root.querySelector('.db-boostback'))q.insertAdjacentHTML('beforebegin',
-     '<button type="button" class="db-boostback" data-do="db-boost-back">模型改写 · 换回本地题面</button>')}
+     `<button type="button" class="db-boostback" data-do="db-boost-back">模型改写 · 换回本地题面</button><span class="muted db-boostnote">${h(t('AI 改写可能出错，请对照原文核查。'))}</span>`)}
    if(ta)ta.textContent=`利维坦 · ${b.taunt||''}`;
   }else if(!b){
    debate.roundBoost[i]={pending:true};

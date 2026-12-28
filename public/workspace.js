@@ -163,12 +163,25 @@ async function searchAll(){
  });
  update();
 }
+// —— 新手三步引导（study-aids）：首页一次性卡片，按账户键本机记忆；游客不显示。
+// 读失败（localStorage 不可用）=视为已看过（宁可不弹也不炸）；dismiss 由 app.js data-do 分发。
+function onboardSeen(){try{return localStorage.getItem('zhiyu.onboard.'+(currentAccountKey()||'local'))==='1'}catch{return true}}
+function onboardDismiss(){try{localStorage.setItem('zhiyu.onboard.'+(currentAccountKey()||'local'),'1')}catch{}}
+function onboardCard(cur){
+ if(typeof guestMode!=='undefined'&&guestMode)return '';
+ if(onboardSeen())return '';
+ const n=cur&&cur.points?cur.points.length:0;
+ const b2=cur?`<a class="ah-ob-step" href="#atlas/${h(cur.id)}">${ico('island',18)}<span>${h(t('去知屿逐考点学'))}</span></a>`:'';
+ const b3=n?`<button type="button" class="ah-ob-step" data-do="study" data-c="${h(cur.id)}" data-mode="today">${ico('flash',18)}<span>${h(t('开始复习'))}</span></button>`:'';
+ return `<section class="ah-onboard"><div class="ah-ob-head"><b>${h(t('三步开始'))}</b><button type="button" class="textlink" data-do="onboard-dismiss">${h(t('知道了'))}</button></div>
+  <div class="ah-ob-steps"><button type="button" class="ah-ob-step" data-do="import">${ico('upload',18)}<span>${h(t('上传你的第一份资料'))}</span></button>${b2}${b3}</div></section>`;
+}
 function homeGuide(){
  return `<a class="ah-guide" href="#methods" aria-label="${h(t('循证：先看怎么学'))}"><span class="ah-guide-icon">${ico('flask',22)}</span><span class="ah-guide-copy"><b><span class="ah-guide-tag">${h(t('循证'))}</span>${h(t('先看怎么学'))}</b><small>${h(t('间隔复习、主动回忆、错题重练，都有研究依据。'))}</small></span><span class="ah-guide-go">${ico('right',18)}</span></a>`;
 }
 function home(){
  const order=orderedCourses(),cur=selectedCourse();
- if(!cur)return empty('book','还没有课程','从一份资料开始：上传课件或粘贴笔记，会自动建课并安排今天的练习。也可以先从观澜添加示例课。',`<div class="inline">${btn('import','上传资料开始','upload')}${btn('new','新建课程','','white small')}</div>`)+homeGuide();
+ if(!cur)return empty('book','还没有课程','从一份资料开始：上传课件或粘贴笔记，会自动建课并安排今天的练习。也可以先从观澜添加示例课。',`<div class="inline">${btn('import','上传资料开始','upload')}${btn('new','新建课程','','white small')}</div>`)+onboardCard(null)+homeGuide();
  const tp=todayPlan(cur),wrongPts=cur.points.filter(missed),allWrong=state.courses.filter(x=>x.sample==null).reduce((a,x)=>a+stats(x).wrong,0);
  const at=order.indexOf(cur);
  return `<section class="ah-bay"><div class="ah-banner" aria-live="polite">
@@ -177,6 +190,7 @@ function home(){
   <p>${cur.points.length?tp.points.length?h(t('还有 {n} 个考点待复习{wrong}。',{n:tp.points.length,wrong:wrongPts.length?t('，先回顾 {n} 道错题',{n:wrongPts.length}):''})):h(t('今天的考点都复习完了，去行海串一串吧。')):h(t('为这门课添加资料，就能开始整理考点。'))}</p>
   <div class="ah-btns">${btn('study',cur.points.length?'开始复习':'添加资料','flash','start',`data-c="${h(cur.id)}" data-mode="${cur.points.length?'today':'add'}"`)}<a class="ah-browse" href="#course/${h(cur.id)}/files">${ico('book',17)}${h(t('翻阅资料'))}</a></div>
  </div>${order.length>1?`<div class="ah-control">${iconBtn('home-prev','left','上一门课')}<b>${at+1}</b><span>/ ${order.length}</span>${iconBtn('home-next','right','下一门课')}</div>`:''}</section>
+ ${onboardCard(cur)}
  ${homeGuide()}
  ${typeof weeklyCardHtml==='function'?weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly'}):''}
  <div class="ah-bottom">

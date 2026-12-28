@@ -75,3 +75,10 @@
 @media(max-width:420px){.ah-shortcut{display:none}.ah-prog{width:34%}.ah-subject b{font-size:15px}}
 
 @media(max-width:700px){.ah-browse,.ah-link{min-height:36px}}
+/* study-aids D2：新手三步引导卡——一次性、可关、不阻塞；视觉家族对齐 .ah-guide。 */
+.ah-onboard{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin:14px 2px 0;padding:12px 16px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface);box-shadow:var(--shadow)}
+.ah-ob-head{display:flex;align-items:center;gap:14px;font-weight:700;color:var(--ink)}
+.ah-ob-head .textlink{font-weight:500;font-size:13px}
+.ah-ob-steps{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ah-ob-step{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:13.5px;font-weight:600;text-decoration:none;cursor:pointer}
+.ah-ob-step:hover{border-color:var(--teal,#145867);color:var(--teal,#145867)}

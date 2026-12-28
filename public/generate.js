@@ -18,6 +18,7 @@ function genPanelContent(c,job){
  const meta=[`模型 ${job.model||'未记录'}`,job.modelCalls?`已调用模型 ${job.modelCalls} 次`:'',job.rejectedCount?`${job.rejectedCount} 条未通过校验被丢弃`:''].filter(Boolean).join('　·　');
  return `<div class="between"><strong class="inline">${ico('ai',18)} AI 生成</strong><span class="chip ${job.status==='failed'?'red':job.status==='done'?'':'gray'}">${genStatus[job.status]||job.status}</span></div>
  <div class="${cls}">${h(status)}${job.status==='done'&&job.error?'<br>'+h(job.error):''}</div>
+ <div class="dim">${h(t('AI 生成的内容可能出错，请对照原文核查。'))}</div>
  ${active||job.status==='done'?`<div class="progress-label between"><span>${job.chaptersTotal?`章节 ${job.chaptersDone} / ${job.chaptersTotal}`:'正在阅读资料并建立知识体系'}</span><b>${job.doneSteps} / ${job.totalSteps} 步</b></div>${progress(pct)}`:''}
  <div class="dim">${h(meta)}</div>
  <div class="actions">${active?btn('gen-cancel','取消生成','close','white small',`data-c="${c.id}"`):''}

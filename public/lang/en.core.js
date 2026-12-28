@@ -598,6 +598,17 @@ registerLang('en',{
   '展开全部资料':'Show all materials',       // [ glossary 资料 ]
   '学考点':'Study review points',            // [ glossary 考点 ]
   '串知识':'Connect knowledge',
+  /* —— study-aids：AI 免责声明 / 新手引导 / 变式重练 —— */
+  'AI 可能出错，请对照原文核查。':'AI can make mistakes — check the original text.',
+  'AI 生成的内容可能出错，请对照原文核查。':'AI-generated content can be wrong — check the original text.',
+  'AI 改写可能出错，请对照原文核查。':'AI rewrites can be wrong — check the original text.',
+  '三步开始':'Start in three steps',
+  '上传你的第一份资料':'Upload your first material', // [ glossary 资料 ]
+  '去知屿逐考点学':'Study review points in ZhiYu Isle', // [ glossary 知屿+考点 ]
+  '变式一练':'Variant drill',
+  '变式题':'Variant',
+  '这道题暂时没有可用的变式题。':'No variant available for this question right now.',
+  'AI 变式题，可能出错，请对照原文核查。':'AI-generated variant — can be wrong; check the original text.',
 });
 
 /* 后端中文错误映射表（i18n-batch2 D1；只在 en 态 request() 命中时替换）。

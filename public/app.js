@@ -255,6 +255,7 @@ document.addEventListener('click',e=>{
  case 'sample-next':return turnGallery(ui.sample+1);
  case 'sample-prev':return turnGallery(ui.sample-1);
  case 'settings':return settings();
+ case 'onboard-dismiss':onboardDismiss();return render(false);
  case 'home':return navigate('home');
  case 'grid':case 'list':ui.list=action==='list';pref('view',ui.list?'list':'grid');return render(false);
  case 'new':return courseSettings();

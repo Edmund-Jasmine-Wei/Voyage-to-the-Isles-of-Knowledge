@@ -93,15 +93,15 @@ const symbols=[
   }else{
    reply=`<input id="wb-fill" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="输入你的答案" aria-label="填写答案" value="${h(s.selected||'')}" ${result?'disabled':''}>`;
   }
-  if(result)actions=`<button class="btn white" data-wb="retry">再练一次</button><button class="btn primary" data-wb="forward">${idx===shown.length-1?'本轮小结':'下一题'} ${ico('arrow',16)}</button>`;
+  if(result)actions=`${!result.ok?`<button class="btn white" data-wb="variant">${ico('ai',16)} ${h(t('变式一练'))}</button>`:''}<button class="btn white" data-wb="retry">再练一次</button><button class="btn primary" data-wb="forward">${idx===shown.length-1?'本轮小结':'下一题'} ${ico('arrow',16)}</button>`;
   else if(self)actions=s.flipped?`<button class="btn white" data-wb="forgot">还需练习</button><button class="btn primary" data-wb="knew">${s.format==='flash'?'记住了':'答对了'}</button>`:
    `<button class="btn primary" data-wb="flip">${ico('flip',16)} ${s.format==='flash'?'翻看答案':'查看参考答案'}</button>`;
   else if(s)actions=`<button class="btn white" data-wb="skip">不会</button><button class="btn primary" data-wb="submit" ${ready(s)?'':'disabled'}>提交答案</button>`;
   const art=c.sample??(/数学|物理|统计/.test(c.name)?1:/管理|政治|历史|法律/.test(c.name)?2:0);
   return `<div class="wb-row wb-intro">
-    <div><b>${h(c.name)}　·　${s?h(formatName(s)):'考点'}</b><p>${h(p.section)}</p></div>
+    <div><b>${h(c.name)}　·　${s?h(formatName(s)):'考点'}${row.variant?` <span class="chip gray">${h(t('变式题'))}</span>`:''}</b><p>${h(p.section)}</p></div>
     ${symbols[art]||symbols[0]}</div>
-   <h2 class="wb-stem" tabindex="-1">${stem}${stem.includes('<br>')?'</span>':''}</h2>${reply}
+   <h2 class="wb-stem" tabindex="-1">${stem}${stem.includes('<br>')?'</span>':''}</h2>${row.aiVariant?`<p class="muted wb-variant-note">${h(t('AI 变式题，可能出错，请对照原文核查。'))}</p>`:''}${reply}
    ${result?`<div class="wb-feedback ${result.ok?'':'incorrect'}" role="status">
     <strong>${result.ok?'答对了':self?'还需练习':'正确答案是 '+h(keyOf(s))}</strong>
     <p class="pre">${h(s.q?.explanation||p.body||'')}</p>
@@ -236,6 +236,38 @@ const symbols=[
   row.result=null;
   row.s=prepItem(row.p,row.s.q,row.s.card,row.s.format);
  }
+ // —— 错题变式重练（study-aids D3）：答错后为同一考点换一道题。
+ // 接入模型：variantQuestion（tutor.js）生成同考点变式单选，严格校验（见 variantFromReply）；
+ // 任何失败静默回落本地题库：另一道题库题 → 挖空派生；全无则如实提示，不假装成功。
+ // 变式题不落库（q.id=null 走既有派生题面路径），作答经原有 judge/mark 正常计分。
+ function localVariant(row){
+  const p=row.p,cur=row.s;
+  const curStem=cur&&cur.q?(cur.q.stem||''):'';
+  const qs=(Array.isArray(p.questions)&&p.questions.length)?p.questions
+   :(p.blank&&p.key?[{id:null,type:(p.choices&&p.choices.length)?'single':'fill',stem:p.blank,answer:p.key,options:p.choices||[]}]:[]);
+  const alt=qs.find(q=>(q.stem||'')!==curStem&&['single','judge','fill','multi'].includes(q.type));
+  if(alt)return prepItem(p,alt);
+  const blank=(typeof blankItem==='function')?blankItem(p,qs):null;
+  if(blank&&blank.q&&(blank.q.stem||'')!==curStem)return blank;
+  return null;
+ }
+ async function variant(row){
+  if(!row||!row.result||row.result.ok||row.busy)return;
+  row.busy=true;
+  try{
+   let item=null,fromAI=false;
+   const canAI=typeof ai!=='undefined'&&!!(ai.ai&&ai.provider)&&!(typeof guestMode!=='undefined'&&guestMode)&&!(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)&&typeof globalThis.variantQuestion==='function';
+   if(canAI){
+    try{const q=await globalThis.variantQuestion(row.c,row.p,row.s&&row.s.q);if(q)item=prepItem(row.p,q)}catch{}
+    fromAI=!!item;
+   }
+   if(!item)item=localVariant(row);
+   if(!item){notify(t('这道题暂时没有可用的变式题。'));return}
+   row.s=item;row.result=null;row.variant=true;row.aiVariant=fromAI;
+   renderDesk();
+   const stem=$('.wb-stem');if(stem)stem.focus({preventScroll:true});
+  }finally{row.busy=false}
+ }
  function click(e){
   const target=e.target.closest('[data-wb]');
   if(!target)return;
@@ -266,6 +298,7 @@ const symbols=[
    case 'flip':item.s.flipped=true;renderDesk();$('#wb [data-wb=knew]').focus({preventScroll:true});return;
    case 'submit':case 'skip':case 'knew':case 'forgot':return judge(wb);
    case 'retry':resetRow(item);return move(item);
+   case 'variant':return variant(item);
    case 'forward':return index===shown.length-1?summary():move(shown[index+1]);
    case 'again':{
     const left=shown.find(x=>!x.result);
@@ -307,7 +340,7 @@ const symbols=[
   if(item)upgrade(item);
  }
  if(typeof document!=='undefined')document.addEventListener('keydown',shortcut);
- return {view,mount};
+ return {view,mount,localVariant,variant};
 })();
 function workbookView(){return workbook.view()}
 function workbookMount(){workbook.mount()}
