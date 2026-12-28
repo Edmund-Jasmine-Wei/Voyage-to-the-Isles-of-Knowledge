@@ -188,10 +188,13 @@
     const cite = sourceLabel(c, p);
     const hint = [`错 ${missTimes(p)} 次`];
     if (age.label) hint.push(`上次 ${age.label}`);
-    return `<article class="error-card">
+    const kp = pointKpId(p);
+    const mastery = pointMastery(p);
+    return `<article class="error-card" data-kp="${h(kp)}">
       <div class="error-card__top">
         <span class="due-chip${due.due ? " due-chip--today" : ""}">${h(due.label)}</span>
         <span class="error-card__course">${h(c.name)} · ${h(sectionOf(p))}</span>
+        <span class="error-card__kp" title="共享知识点 ID 与掌握度">${h(kp)} · 掌握度 ${mastery}%</span>
       </div>
       <h3 class="error-card__title">${h(titleOf(p))}</h3>
       <p class="error-card__stem">${h(stemOf(p))}</p>
@@ -219,7 +222,7 @@
     const { c, p } = row;
     return [
       c.name, p.title, p.section, p.question, p.blank, p.key, p.answer,
-      p.quote, p.body, p.track && p.track.last, sourceLabel(c, p),
+      pointKpId(p), p.quote, p.body, p.track && p.track.last, sourceLabel(c, p),
     ].filter(Boolean).join(" ").toLowerCase();
   }
 
@@ -470,6 +473,7 @@
     if (route[1] && rows.length) return studyView(rows);
     return landingView(rows);
   }
+  // 统一知识点对象绑定：错题行/预览卡/校记台面均用同一 kp_id 与掌握度（pointKpId/pointMastery 派生）。
 
   function mountLedger(root) {
     const tabsHost = root.querySelector("#errorTabs");
@@ -539,7 +543,7 @@
             <span class="error-item__no">${pad2(row.index + 1)}</span>
             <span class="error-item__body">
               <span class="error-item__title">${h(titleOf(row.p))}</span>
-              <span class="error-item__meta">${h(row.c.name)} · ${h(sectionOf(row.p))}</span>
+              <span class="error-item__meta">${h(row.c.name)} · ${h(sectionOf(row.p))} · ${h(pointKpId(row.p))} · 掌握度 ${pointMastery(row.p)}%</span>
               <span class="error-item__tags">${tags.join("")}</span>
             </span>
             <span class="error-item__arrow" aria-hidden="true">→</span>
@@ -626,7 +630,7 @@
         const raw = title ? title.textContent : "";
         const pieces = raw.split("　·　");
         const course = (pieces[0] || raw).trim();
-        const section = (info.querySelector("p")?.textContent || "").trim();
+        const section = (info.querySelector("p")?.textContent || "").split("·")[0].trim();
         if (course) for (const node of courseNodes) node.textContent = course;
         if (section) for (const node of chapterNodes) node.textContent = section;
       }

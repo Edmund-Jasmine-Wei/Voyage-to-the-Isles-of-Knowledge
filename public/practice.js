@@ -25,6 +25,17 @@ function blankItem(p,qs){
  if(supported)return prepItem(p,{...supported,stem:p.body.split(supported.answer).join('____'),options:[]},null,'fill');
  return null;
 }
+// 温故闪卡顺序：错题（未练对）对应闪卡优先排入；同为错题/非错题时掌握度低的先背。
+// 只调整顺序，不改题库与卡片内容；错题状态直接取统一知识点对象的 track。
+function flashPriority(points){
+ const miss=p=>typeof missed==='function'?missed(p):!!(p&&p.track&&p.track.ok===false);
+ const mastery=p=>typeof pointMastery==='function'?pointMastery(p):0;
+ return [...(points||[])].sort((a,b)=>{
+  const am=miss(a)?0:1,bm=miss(b)?0:1;
+  if(am!==bm)return am-bm;
+  return mastery(a)-mastery(b);
+ });
+}
 function pickForPoint(p,mode){
  if(mode==='flash'){const card=cardOf(p);return card?prepItem(p,null,card,'flash'):null}
  const qs=questionsOf(p);
@@ -53,7 +64,8 @@ async function launchStudy(c,mode,p,subset){
  // Return to the exact same learning path, even after one or more retry rounds.
  const continuation=practice?.end&&practice.c===c&&practice.returnTo&&!subset&&!p?practice:null;
  const path=subset||continuation?.scope;
- const pool=path?[...path]:(mode==='today'?todayPlan(c).points:mode==='single'?[p]:mode==='wrong'?ranking(c).filter(missed):ranking(c));
+ let pool=path?[...path]:(mode==='today'?todayPlan(c).points:mode==='single'?[p]:mode==='wrong'?ranking(c).filter(missed):ranking(c));
+ if(mode==='flash'&&!path)pool=flashPriority(pool);
  if(!pool.length){notify('当前没有可练的考点。');return false}
  if(mode==='mock'&&!path)pool.sort(()=>Math.random()-.5);
  const items=[];let failed=0;
@@ -76,7 +88,8 @@ async function launchTypeStudy(c,qtype){
  const items=[];let failed=0;
  if(qtype==='flash'){
   // 闪卡取的就是第一张：派生字段（question/answer）与它同内容，摘要形态无需回源。
-  for(const p of c.points){const card=cardOf(p);if(card)items.push(prepItem(p,null,card,'flash'))}
+  // 错题对应闪卡优先排入，其次按掌握度从低到高。
+  for(const p of flashPriority(c.points)){const card=cardOf(p);if(card)items.push(prepItem(p,null,card,'flash'))}
  }else{
   for(const p of c.points){
    try{await loadStudy(c,p)}catch{failed++} // 装载失败也用派生题面兜底（与旧离线行为对齐）

@@ -348,3 +348,7 @@ select option{background:var(--surface);color:var(--text)}
  .as-drawer{width:100vw;padding:12px 12px 10px}
 }
 @media(prefers-reduced-motion:reduce){.as-drawer{animation:none!important}}
+
+/* 学习助手 · 今日课业写入按钮组 */
+.as-card-acts{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:auto}
+.as-linkbtn.done{color:#1c6b52;border-bottom-color:transparent;cursor:default}

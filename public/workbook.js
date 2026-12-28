@@ -66,9 +66,9 @@ const symbols=[
    <button class="wb-group" data-wb="fold" data-key="${rows[0].i}" aria-expanded="${!folded.has(c)}">
     <i style="border-color:${shades[rows[0].tint]}"></i><b>${h(c.name)}</b><small>${rows.length}</small>${ico('down',15)}
    </button><div ${folded.has(c)?'hidden':''}>
-    ${rows.map(x=>`<button class="wb-entry" data-wb="select" data-key="${x.i}" aria-current="${x===item}">
+    ${rows.map(x=>`<button class="wb-entry" data-wb="select" data-key="${x.i}" data-kp="${h(pointKpId(x.p))}" aria-current="${x===item}">
      <span class="wb-num ${x.result?(x.result.ok?'pass':'fail'):''}">${x.result?ico(x.result.ok?'check':'close',16):String(x.i+1).padStart(2,'0')}</span>
-     <span><b>${h(x.p.title?.split(' · ')[0]||front(x))}</b><small>${h(x.p.section||sourceOf(c,x.p)?.name||'')}</small></span>
+     <span><b>${h(x.p.title?.split(' · ')[0]||front(x))}</b><small>${h(x.p.section||sourceOf(c,x.p)?.name||'')} · ${h(pointKpId(x.p))} · 掌握度 ${pointMastery(x.p)}%</small></span>
      ${x.flag?ico('flag',15):''}</button>`).join('')}
    </div>`).join('')||'<p class="wb-none">没有匹配的错题</p>';
   $('#wb-count').textContent=shown.length;
@@ -99,7 +99,7 @@ const symbols=[
   else if(s)actions=`<button class="btn white" data-wb="skip">不会</button><button class="btn primary" data-wb="submit" ${ready(s)?'':'disabled'}>提交答案</button>`;
   const art=c.sample??(/数学|物理|统计/.test(c.name)?1:/管理|政治|历史|法律/.test(c.name)?2:0);
   return `<div class="wb-row wb-intro">
-    <div><b>${h(c.name)}　·　${s?h(formatName(s)):'考点'}${row.variant?` <span class="chip gray">${h(t('变式题'))}</span>`:''}</b><p>${h(p.section)}</p></div>
+    <div><b>${h(c.name)}　·　${s?h(formatName(s)):'考点'}${row.variant?` <span class="chip gray">${h(t('变式题'))}</span>`:''}</b><p>${h(p.section)}　·　${h(pointKpId(p))}　·　掌握度 ${pointMastery(p)}%</p></div>
     ${symbols[art]||symbols[0]}</div>
    <h2 class="wb-stem" tabindex="-1">${stem}${stem.includes('<br>')?'</span>':''}</h2>${row.aiVariant?`<p class="muted wb-variant-note">${h(t('AI 变式题，可能出错，请对照原文核查。'))}</p>`:''}${reply}
    ${result?`<div class="wb-feedback ${result.ok?'':'incorrect'}" role="status">

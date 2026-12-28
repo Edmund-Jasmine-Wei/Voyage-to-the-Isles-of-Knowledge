@@ -118,6 +118,61 @@ test('学习助手：右侧抽屉 + 六个本地工具 + 无模型确定性兜�
   for (const cls of ['.as-drawer', '.as-status', '.as-chip', '.as-trace', '.as-card', '.as-form']) assert.ok(css.includes(cls), 'shell.css 缺少 ' + cls);
 });
 
-test('sw 滚号 v18（静态资源改动后断网壳同步刷新）', () => {
-  assert.match(pub('sw.js'), /const CACHE = 'zhiyu-static-v18'/);
+test('温故闪卡排序：错题对应闪卡优先，其余按掌握度从低到高', () => {
+  const practice = pub('practice.js');
+  const code = sliceFn(practice, 'flashPriority') + '\n({flashPriority})';
+  const ctx = {
+    missed: p => !!(p.track && p.track.ok === false),
+    pointMastery: p => {
+      const tr = p.track; const tries = Math.max(0, Number(tr && tr.tries) || 0);
+      if (!tries) return 0;
+      const correct = Math.min(tries, Math.max(0, Number(tr.correct) || 0));
+      const ok = !!(tr && tr.ok === true);
+      const streak = ok ? Math.min(3, Math.max(0, Number(tr.streak) || 0)) : 0;
+      return Math.max(5, Math.min(100, Math.round((correct + streak * 0.5 + 0.8) / (tries + 2.8) * 100)));
+    },
+  };
+  const S = vm.runInNewContext(code, ctx);
+  const pts = [
+    { id: 'ok-high', track: { tries: 4, correct: 4, miss: 0, ok: true, streak: 3 } },
+    { id: 'new', },
+    { id: 'wrong-low', track: { tries: 3, correct: 0, miss: 3, ok: false, streak: 0 } },
+    { id: 'wrong-high', track: { tries: 2, correct: 1, miss: 1, ok: false, streak: 0 } },
+  ];
+  const order = S.flashPriority(pts).map(x => x.id);
+  assert.equal(order[0], 'wrong-low');
+  assert.ok(order.indexOf('wrong-high') < order.indexOf('new'));
+  assert.ok(order.indexOf('new') < order.indexOf('ok-high'));
+  assert.equal(order.length, pts.length);
+  assert.match(practice, /flashPriority\(c\.points\)/);
+  assert.match(practice, /if\(mode==='flash'&&!path\)pool=flashPriority\(pool\)/);
+});
+
+test('错题本绑定展示：朱卷勘误错题卡/列表与校记台面都带 kp_id 与掌握度', () => {
+  const zj = pub('zhujuan.js');
+  assert.match(zj, /data-kp="\$\{h\(kp\)\}"/);
+  assert.match(zj, /class="error-card__kp"/);
+  assert.match(zj, /pointKpId\(p\)/);
+  assert.match(zj, /pointMastery\(p\)/);
+  assert.match(zj, /pointKpId\(row\.p\)/);
+  assert.match(zj, /pointKpId\(p\), p\.quote/);
+  const wb = pub('workbook.js');
+  assert.match(wb, /data-kp="\$\{h\(pointKpId\(x\.p\)\)\}"/);
+  assert.match(wb, /pointKpId\(p\)/);
+  assert.match(wb, /pointMastery\(p\)/);
+  const wbCss = pub('workbook.css');
+  void wbCss;
+  assert.ok(pub('zhujuan.css').includes('.error-card__kp'));
+});
+
+test('学习助手今日课业落库：写入按钮走 /schedule 接口并同步 track.next', () => {
+  const tutor = pub('tutor.js');
+  for (const token of ['applyAssistantPlan', 'data-as-plan', "'/api/points/' + pt.id + '/schedule'", 'planWritable', 'ids:pending.map', 'pt.track = {...(pt.track || {}), next:day}', '已写入今日课业']) {
+    assert.ok(tutor.includes(token), 'tutor.js 缺少 ' + token);
+  }
+  assert.match(tutor, /sample == null/);
+});
+
+test('sw 滚号 v19（静态资源改动后断网壳同步刷新）', () => {
+  assert.match(pub('sw.js'), /const CACHE = 'zhiyu-static-v19'/);
 });

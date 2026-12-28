@@ -1790,3 +1790,5 @@ body:has(#zhujuan) { font-size: 16px; }
     scroll-behavior: auto !important;
   }
 }
+/* 统一知识点对象绑定：错题预览卡上的 kp_id + 掌握度 */
+#zhujuan .error-card__kp{display:inline-flex;align-items:center;font:600 11.5px/1.5 ui-monospace,Consolas,"Microsoft YaHei UI",monospace;color:var(--cinnabar-deep,#8c2a1c);background:rgba(122,28,18,.06);border:1px solid rgba(122,28,18,.14);border-radius:5px;padding:1px 6px;white-space:nowrap}

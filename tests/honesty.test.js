@@ -24,11 +24,11 @@ const KNOWN_DEBT = [];
 
 // —— 1) 措辞全站扫描锁 ——
 // 红线词：评分/判分族（已掌握/正确率）全站禁止；「掌握度」经 2026-12 统一知识点对象改造批准，
-// 只允许出现在共享对象展示面（知屿考点行/展开指标、行海出题卡回写、学习助手工具卡），其余文件照旧禁止。
+// 只允许出现在共享对象展示面（知屿考点行/展开指标、行海出题卡回写、学习助手工具卡、错题本绑定展示），其余文件照旧禁止。
 // 裸%大字：进度曾以 `<b>${percent}%</b>` / `${percent}% 掌握` 形态渲染，D2 要求删除，仍在全站禁止。
 const BANNED_WORDS = /已掌握|掌握度|正确率/g;
 const BANNED_SCORE_WORDS = /已掌握|正确率/g;
-const MASTERY_SURFACES = new Set(['atlas', 'sea', 'tutor']);
+const MASTERY_SURFACES = new Set(['atlas', 'sea', 'tutor', 'zhujuan', 'workbook']);
 const BANNED_PCT = /}%\s*<\/b>|%\s*掌握|掌握\s*<\/b>|<b>\s*\d+\s*%/g;
 const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 

@@ -374,12 +374,19 @@
     }
     return {tool:'generate_flashcards', args:{...args, count}, cards, empty:!cards.length};
   }
+  function planWritable(c) {
+    return !!c && c.sample == null && !(typeof guestMode !== 'undefined' && guestMode)
+      && typeof apiWrite === 'function' && typeof dateKey === 'function';
+  }
   async function toolPlan(c, args) {
     const tp = typeof todayPlan === 'function' ? todayPlan(c) : {n:0, done:0, points:[]};
-    const top = (tp.points || []).slice(0, 4).map(x => ({
+    const pending = (tp.points || []).slice();
+    const top = pending.slice(0, 4).map(x => ({
       kp:kpOf(x), title:x.title, section:x.section || '未分章', mastery:masteryOf(x), ok:isKnown(x), id:x.id
     }));
-    return {tool:'create_plan', args:{...args}, course:c.name, minutes:c.minutes, goal:c.goal, plan:{n:tp.n, done:tp.done, top}};
+    // 今日课业落库：写入的是真实复习计划的待排考点（同「记忆潮汐·排进今日」的 /schedule 接口）。
+    return {tool:'create_plan', args:{...args}, course:c.name, minutes:c.minutes, goal:c.goal,
+      plan:{n:tp.n, done:tp.done, top}, ids:pending.map(x => x.id), writable:planWritable(c)};
   }
   function keywordsOf(q) {
     const raw = tidy(q).replace(/请问|解释一下|什么是|是什么|怎么理解|有哪些|为什么|请用|举个例子|复习一下|的区别|区别|含义|意思/g, ' ');
@@ -526,7 +533,12 @@
     if (r.name === 'create_plan') {
       const p = res.plan || {n:0, done:0, top:[]};
       const rows = p.top.map((x, i) => `<a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(x.section)} · ${x.ok ? '已练对' : '待复习'}</small></span><em>${x.mastery}%</em></a>`).join('');
-      return `<div class="as-card"><div class="as-card-h"><b>复习计划 · 今日课业</b><span class="as-tag">${p.n} 个考点</span></div><div class="as-plan"><b>${p.n}</b><span>今日待复习考点 · 已完成 ${p.done} 个</span><em>${h(res.course)} · 每天 ${res.minutes} 分钟</em></div>${rows}<div class="as-card-f"><span>按当前进度与错题排定</span><a href="#plan">打开复习计划 →</a></div></div>`;
+      const pending = (res.ids || []).length;
+      const canWrite = !!res.writable && pending > 0;
+      const writeBtn = canWrite
+        ? `<button type="button" class="as-linkbtn" data-as-plan="${h(cid)}">写入今日课业（${pending} 项）</button>`
+        : (res.writable && p.n > 0 ? '<span>今日课业已全部完成</span>' : '');
+      return `<div class="as-card"><div class="as-card-h"><b>复习计划 · 今日课业</b><span class="as-tag">${p.n} 个考点</span></div><div class="as-plan"><b>${p.n}</b><span>今日待复习考点 · 已完成 ${p.done} 个</span><em>${h(res.course)} · 每天 ${res.minutes} 分钟</em></div>${rows}<div class="as-card-f"><span>按当前进度与错题排定${canWrite ? ' · 可写入计划' : ''}</span><span class="as-card-acts">${writeBtn}<a href="#plan">打开复习计划 →</a></span></div></div>`;
     }
     if (r.name === 'search_source') {
       if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>原文 · 出处</b><span class="as-tag">未命中</span></div><p class="as-empty">没有匹配的原文，换个关键词试试。</p></div>`;
@@ -640,6 +652,8 @@
     drawer.addEventListener('click', e => {
       if (e.target.closest('[data-tutor-close]')) return closeDrawer();
       if (e.target.closest('[data-as-clear]')) return resetChat();
+      const planBtn = e.target.closest('[data-as-plan]');
+      if (planBtn) return applyAssistantPlan(planBtn);
       const chip = e.target.closest('.as-chip');
       if (chip) { dSubmit(chip.dataset.q || chip.textContent || '', chip.dataset.scene || ''); return; }
       if (e.target.closest('a[href^="#"]')) setTimeout(closeDrawer, 0);
@@ -653,6 +667,46 @@
     window.addEventListener('hashchange', () => { if (!drawer.hidden) closeDrawer(); });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !drawer.hidden) closeDrawer(); });
     return drawer;
+  }
+  // 学习助手「今日课业」落库：与记忆潮汐「排进今日」同一条接口（POST /api/points/:id/schedule），
+  // 离线时由 apiWrite 入队重放；写入后 track.next 归今日，复习计划当天置顶，答对后按 mark 规则自动后移。
+  async function applyAssistantPlan(btn) {
+    if (!btn || btn.disabled) return;
+    const ctx = dctx, c = ctx && ctx.course;
+    if (!c) return;
+    if (!planWritable(c)) {
+      btn.disabled = true;
+      btn.textContent = '当前模式不写入计划';
+      return;
+    }
+    const tp = typeof todayPlan === 'function' ? todayPlan(c) : {points:[]};
+    const pts = (tp.points || []).slice();
+    if (!pts.length) {
+      btn.disabled = true;
+      btn.textContent = '今日暂无可排考点';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = '正在写入…';
+    const day = dateKey();
+    let ok = 0;
+    for (const pt of pts) {
+      try {
+        await apiWrite('POST', '/api/points/' + pt.id + '/schedule', {day}, {});
+        pt.track = {...(pt.track || {}), next:day};
+        ok++;
+      } catch (e) { break; }
+    }
+    if (ok) {
+      btn.textContent = `✓ 已写入今日课业 ${ok} 项`;
+      btn.classList.add('done');
+      notify(`已写入今日课业：${ok} 个考点已排进复习计划。`);
+      if (typeof route !== 'undefined' && route[0] === 'plan' && typeof render === 'function') render(false);
+    } else {
+      btn.disabled = false;
+      btn.textContent = '写入失败，点此重试';
+      notify('写入今日课业失败，请稍后重试。', 5000);
+    }
   }
   async function dSubmit(text, hint) {
     const d = drawer, ctx = dctx;
