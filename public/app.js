@@ -139,7 +139,7 @@ function render(scroll=true){
  const prior=route;
  clearInterval(timer);closeModal();route=(location.hash.slice(1)||'home').split('/');
  if(route[0]!=='study')practice=null;
- if(route[0]!=='debate')debate=null;
+ if(route[0]!=='debate'&&typeof debate!=='undefined')debate=null;
  if(route[0]==='study'&&(!practice||practice.c.id!==route[1]))route[0]='course';
  if(route[0]==='debate'&&!threadById(route[1]))route[0]='threads';
  if(route[0]==='game')route=['lobby'];
@@ -151,7 +151,7 @@ function render(scroll=true){
  const changed=prior.join('/')!==route.join('/');
  const c=current();
  if(c)rememberCourse(c);
- if(page!=='sea')seaVisit=null;
+ if(page!=='sea'&&typeof seaVisit!=='undefined')seaVisit=null;
  if(page!=='course'||!c?.sources.some(s=>s.id===ui.src))ui.src='';
  if(learning&&page==='course'&&route[2]==='files'){
   ui.panel='sources';

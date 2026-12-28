@@ -109,7 +109,7 @@ test('前端接线：碎片样式、精确偏移、深链与原文入口均已�
   const core = fs.readFileSync(path.join(root, 'core.js'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(html, /<link rel="stylesheet" href="fragments\.css">/);
-  assert.match(html, /<script src="fragments\.js"><\/script>/);
+  assert.match(html, /<script src="fragments\.js" defer><\/script>/);
   assert.ok(html.indexOf('fragments.js') < html.indexOf('app.js'));
   assert.match(core, /if\(q&&Number\.isInteger\(start\)&&start>=0&&pg\.text\.slice\(start,start\+q\.length\)===q\)idx=start;/);
   assert.match(core, /if\(!article\.contains\(range\.startContainer\)\|\|!article\.contains\(range\.endContainer\)\)return null;/);

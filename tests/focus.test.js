@@ -13,13 +13,13 @@ test('focus：样式与脚本按序接入，SW 预缓存两件都不漏', () => 
   const sw = read('sw.js');
   const focusCss = html.indexOf('<link rel="stylesheet" href="focus.css">');
   const bridgeCss = html.indexOf('id="theme-bridge-css"');
-  const appJs = html.indexOf('<script src="app.js"></script>');
-  const focusJs = html.indexOf('<script src="focus.js"></script>');
+  const appJs = html.indexOf('src="app.js"');
+  const focusJs = html.indexOf('src="focus.js"');
   assert.ok(focusCss > -1 && bridgeCss > focusCss, 'focus.css 在主题桥之前，专注页先拿纸面变量');
   assert.ok(appJs > -1 && focusJs > appJs, 'focus.js 在 app.js 之后，才能包装 render/header');
   assert.ok(sw.includes("'focus.css'") && sw.includes("'focus.js'"), '离线预缓存缺了专注模式两件会白屏');
   assert.equal((html.match(/<link rel="stylesheet" href="focus\.css">/g) || []).length, 1, 'focus.css 只加载一次');
-  assert.equal((html.match(/<script src="focus\.js"><\/script>/g) || []).length, 1, 'focus.js 只加载一次');
+  assert.equal((html.match(/<script src="focus\.js" defer><\/script>/g) || []).length, 1, 'focus.js 只加载一次');
 });
 
 test('focus：只包装既有 render/header，不另起一套首页与原版 logo', () => {
