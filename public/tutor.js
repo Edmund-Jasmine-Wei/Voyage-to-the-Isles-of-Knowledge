@@ -662,7 +662,183 @@
     return {intro, results, note, online:ctx.online, course:ctx.course.name};
   }
 
-  function renderToolCard(r) {
+  // —— 助手卡片就地作答：诊断题直接核对、闪卡就地翻面自评；结果仍走 mark 回写知屿 / 错题本 / 复习计划。
+  // 示例课、游客与只读模式只预览不写入；作答状态挂在结果对象上（_ans / _flip / _rate），重绘与流式收尾都不丢。
+  function inlineNormalize(v) {
+    return String(v == null ? '' : v).normalize('NFKC').trim().toLowerCase().replace(/\s+/g, '').replace(/[。，,.;；!！?？、'"“”‘’]/g, '');
+  }
+  function inlineJudge(type, options, answer, value) {
+    let attempt = '';
+    if (type === 'choice') {
+      const opts = Array.isArray(options) ? options : [];
+      const idx = Number(value);
+      if (!Number.isInteger(idx) || idx < 0 || idx >= opts.length) return null;
+      attempt = String(opts[idx]);
+    } else {
+      attempt = String(value == null ? '' : value).trim();
+    }
+    if (!attempt) return null;
+    return {attempt, ok:inlineNormalize(attempt) === inlineNormalize(answer)};
+  }
+  function inlineSyncNote(ok, kp, before, after) {
+    const delta = before === after ? `${after}%` : `${before}% → ${after}%`;
+    return ok
+      ? `已同步：知屿 · ${kp} 掌握度 ${delta}　｜　今日课业已更新`
+      : `已同步：知屿 · ${kp} 掌握度 ${delta}　｜　错题本 +1`;
+  }
+  function inlinePreviewNote(reason, kp, after) {
+    return `${reason}　｜　知屿 · ${kp} 掌握度保持 ${after}%`;
+  }
+  function inlineHoldNote(kp, after) {
+    return `练习记录未写入，知屿 · ${kp} 掌握度保持 ${after}%`;
+  }
+  function inlinePoint(c, id) {
+    return id ? ((c && c.points) || []).find(x => x.id === id) || null : null;
+  }
+  function inlinePreview(c) {
+    if (!c) return '未选择课程 · 不写入记录';
+    if (c.sample != null) return '示例课仅预览 · 不写入记录';
+    if (typeof guestMode !== 'undefined' && guestMode) return '游客模式仅预览 · 不写入记录';
+    if (!planWritable(c)) return '当前模式仅预览 · 不写入记录';
+    return '';
+  }
+  async function inlineRecord(c, pt, ok, attempt, mode) {
+    const kp = kpOf(pt);
+    const before = masteryOf(pt);
+    const prevTries = Number(pt.track && pt.track.tries) || 0;
+    const preview = inlinePreview(c);
+    if (!preview && typeof mark === 'function') {
+      try { await mark(c, pt, ok, attempt, mode, null); } catch (e) {}
+    }
+    const after = masteryOf(pt);
+    const recorded = (Number(pt.track && pt.track.tries) || 0) > prevTries;
+    if (preview) return inlinePreviewNote(preview, kp, after);
+    return recorded ? inlineSyncNote(ok, kp, before, after) : inlineHoldNote(kp, after);
+  }
+  function renderQuizItem(x, i, ri) {
+    const ans = x._ans || null;
+    let extra = '';
+    if (x.type === 'choice') {
+      const opts = (x.options || []).map((o, k) => {
+        const cls = ['as-opt'];
+        let mark = '';
+        if (ans) {
+          cls.push('locked');
+          const right = inlineNormalize(o) === inlineNormalize(x.answer);
+          const mine = inlineNormalize(ans.attempt) === inlineNormalize(o);
+          if (right) { cls.push('right'); mark = '<i aria-hidden="true">✓</i>'; }
+          if (mine && !right) { cls.push('wrong'); mark = '<i aria-hidden="true">✗</i>'; }
+          if (mine) cls.push('mine');
+        }
+        return `<button type="button" class="${cls.join(' ')}" data-as-opt="${k}" data-r="${ri}" data-i="${i}"${ans ? ' disabled' : ''}>${h(o)}${mark}</button>`;
+      }).join('');
+      extra = `<div class="as-opts" role="group" aria-label="选项">${opts}</div>`;
+    } else if (!ans) {
+      extra = `<form class="as-fill" data-as-fill data-r="${ri}" data-i="${i}" autocomplete="off"><input type="text" maxlength="120" placeholder="输入答案，不区分大小写" aria-label="作答"><button type="submit">核对</button><small class="as-fill-hint" role="alert" hidden>先写下你的答案，再核对。</small></form>`;
+    }
+    let fb = '';
+    if (ans) {
+      const tag = ans.ok ? '<span class="as-fb ok">✓ 回答正确</span>' : '<span class="as-fb bad">再想一想</span>';
+      const answer = ans.ok ? '' : `<p class="as-fb-line">正确答案：${h(x.answer)}</p>`;
+      const pt = inlinePoint(dctx && dctx.course, x.id);
+      const rawWhy = ans.ok ? '' : String((pt && (pt.explanation || pt.body || pt.quote)) || '').trim().slice(0, 140);
+      const why = rawWhy ? `<p class="as-fb-why">${h(rawWhy)}</p>` : '';
+      const sync = ans.sync ? `<p class="as-fb-sync">${h(ans.sync)}</p>` : '';
+      fb = `<div class="as-fb-box${ans.ok ? ' ok' : ' bad'}">${tag}${answer}${why}${sync}</div>`;
+    }
+    return `<div class="as-qitem"><span class="as-qn">Q${i + 1}</span><div class="as-qbody"><p>${h(x.stem)}</p><small>${x.type === 'choice' ? '单选' : '填空'} · ${h(x.kp)} · ${h(x.source)}</small>${extra}${fb}</div></div>`;
+  }
+  function renderFlashCard(x, i, ri) {
+    const rated = x._rate || null;
+    const flipped = !!x._flip || !!rated;
+    const back = flipped ? `<p class="as-fc-back">${h(x.back)}</p>` : '';
+    let acts = '';
+    if (!flipped) {
+      acts = `<div class="as-fc-acts"><button type="button" class="as-fc-btn" data-as-flip data-r="${ri}" data-i="${i}" aria-expanded="false">翻面看答案</button></div>`;
+    } else if (!rated) {
+      acts = `<div class="as-fc-acts"><button type="button" class="as-fc-btn ok" data-as-rate="1" data-r="${ri}" data-i="${i}">记住了</button><button type="button" class="as-fc-btn bad" data-as-rate="0" data-r="${ri}" data-i="${i}">没记住</button><button type="button" class="as-linkbtn" data-as-flip data-r="${ri}" data-i="${i}" aria-expanded="true">收起</button></div>`;
+    }
+    let fb = '';
+    if (rated) {
+      const tag = rated.ok ? '<span class="as-fb ok">✓ 记住了</span>' : '<span class="as-fb bad">没记住</span>';
+      const sync = rated.sync ? `<p class="as-fb-sync">${h(rated.sync)}</p>` : '';
+      fb = `<div class="as-fb-box${rated.ok ? ' ok' : ' bad'}">${tag}${sync}</div>`;
+    }
+    return `<div class="as-fc${flipped ? ' flipped' : ''}"><small>${h(shortTitle(x.title))} · ${h(x.kp)}</small><b>${h(x.front)}</b>${back}<em>${h(x.source)}</em>${acts}${fb}</div>`;
+  }
+  function inlinePaint(msgEl) {
+    if (!msgEl || !msgEl._out) return;
+    msgEl.innerHTML = renderAssistantMessage(msgEl._out);
+  }
+  function inlineTarget(el) {
+    const msgEl = el && el.closest ? el.closest('.as-msg') : null;
+    const out = msgEl && msgEl._out;
+    if (!out || !out.results) return null;
+    const r = out.results[Number(el.dataset.r)];
+    const list = r && r.result && (r.name === 'create_quiz' ? r.result.items : r.name === 'generate_flashcards' ? r.result.cards : null);
+    const x = Array.isArray(list) ? list[Number(el.dataset.i)] : null;
+    return x ? {msgEl, out, r, x} : null;
+  }
+  async function inlineQuizSubmit(el, value) {
+    const hit = inlineTarget(el);
+    if (!hit || hit.x._ans) return;
+    const x = hit.x;
+    const judged = inlineJudge(x.type, x.options, x.answer, value);
+    if (!judged) return;
+    x._ans = {ok:judged.ok, attempt:judged.attempt, sync:'正在写入记录…'};
+    inlinePaint(hit.msgEl);
+    const c = dctx && dctx.course;
+    const pt = inlinePoint(c, x.id);
+    const sync = pt
+      ? await inlineRecord(c, pt, judged.ok, judged.attempt, 'single')
+      : inlinePreviewNote('未找到对应考点 · 不写入记录', x.kp || 'kp-none', 0);
+    x._ans = {ok:judged.ok, attempt:judged.attempt, sync};
+    inlinePaint(hit.msgEl);
+  }
+  function inlineAnswerPick(btn) {
+    if (!btn || btn.disabled) return;
+    const hit = inlineTarget(btn);
+    if (!hit || hit.x._ans) return;
+    return inlineQuizSubmit(btn, Number(btn.dataset.asOpt));
+  }
+  function inlineAnswerFill(form) {
+    const hit = inlineTarget(form);
+    if (!hit || hit.x._ans) return;
+    const input = form.querySelector('input');
+    const text = input ? input.value.trim() : '';
+    if (!text) {
+      const hint = form.querySelector('.as-fill-hint');
+      if (hint) hint.hidden = false;
+      if (input) input.focus();
+      return;
+    }
+    return inlineQuizSubmit(form, text);
+  }
+  function inlineFlip(btn) {
+    const hit = inlineTarget(btn);
+    if (!hit || hit.x._rate) return;
+    hit.x._flip = !hit.x._flip;
+    inlinePaint(hit.msgEl);
+  }
+  async function inlineRate(btn) {
+    const hit = inlineTarget(btn);
+    if (!hit || hit.x._rate) return;
+    const ok = btn.dataset.asRate === '1';
+    const x = hit.x;
+    const attempt = ok ? '记住了' : '没记住';
+    x._flip = true;
+    x._rate = {ok, attempt, sync:'正在写入记录…'};
+    inlinePaint(hit.msgEl);
+    const c = dctx && dctx.course;
+    const pt = inlinePoint(c, x.id);
+    const sync = pt
+      ? await inlineRecord(c, pt, ok, attempt, 'flash')
+      : inlinePreviewNote('未找到对应考点 · 不写入记录', x.kp || 'kp-none', 0);
+    x._rate = {ok, attempt, sync};
+    inlinePaint(hit.msgEl);
+  }
+
+  function renderToolCard(r, ri) {
     const cid = r.result && r.result.courseId || '';
     if (!r.result || r.result.error) {
       return `<div class="as-card"><div class="as-card-h"><b>${h(r.name)}</b><span class="as-tag bad">失败</span></div><p class="as-empty">${h((r.result && r.result.error) || '工具执行失败，请重试。')}</p></div>`;
@@ -680,14 +856,14 @@
     }
     if (r.name === 'create_quiz') {
       if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>行海 · 诊断题</b><span class="as-tag">0 道</span></div><p class="as-empty">这些考点暂时没有可用题目。</p></div>`;
-      const items = res.items.map((x, i) => `<div class="as-qitem"><span class="as-qn">Q${i + 1}</span><div><p>${h(x.stem)}</p><small>${x.type === 'choice' ? '单选' : '填空'} · ${h(x.kp)} · ${h(x.source)}</small></div></div>`).join('');
+      const items = res.items.map((x, i) => renderQuizItem(x, i, ri)).join('');
       const first = res.items[0];
       const foot = first && first.id ? `<a href="#sea/${h(cid)}/${h(first.id)}">去行海作答 →</a>` : `<a href="#sea/${h(cid)}">去行海 →</a>`;
       return `<div class="as-card"><div class="as-card-h"><b>行海 · 诊断题</b><span class="as-tag">已生成 ${res.items.length} 道</span></div>${items}<div class="as-card-f"><span>题目来自知屿题库 · 带原文出处</span>${foot}</div></div>`;
     }
     if (r.name === 'generate_flashcards') {
       if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>温故 · 闪卡</b><span class="as-tag">0 张</span></div><p class="as-empty">这些考点暂时没有可用的闪卡内容。</p></div>`;
-      const cards = res.cards.map(x => `<div class="as-fc"><small>${h(shortTitle(x.title))} · ${h(x.kp)}</small><b>${h(x.front)}</b><p>${h(x.back)}</p><em>${h(x.source)}</em></div>`).join('');
+      const cards = res.cards.map((x, i) => renderFlashCard(x, i, ri)).join('');
       const go = `<button type="button" class="as-linkbtn" data-do="study" data-c="${h(cid)}" data-mode="flash">去闪卡背诵 →</button>`;
       return `<div class="as-card"><div class="as-card-h"><b>温故 · 闪卡</b><span class="as-tag">已整理 ${res.cards.length} 张</span></div>${cards}<div class="as-card-f"><span>来自知屿考点 · 可在温故闪卡中背诵</span>${go}</div></div>`;
     }
@@ -720,7 +896,7 @@
   function renderAssistantMessage(out) {
     const note = out.note ? `<div class="as-note">${h(out.note)}</div>` : '';
     const answer = out.intro ? `<p class="as-answer">${h(out.intro)}</p>` : '';
-    const cards = out.results.map(renderToolCard).filter(Boolean).join('');
+    const cards = out.results.map((r, ri) => renderToolCard(r, ri)).filter(Boolean).join('');
     return `<div class="as-bubble">${note}${answer}</div>${renderTrace(out.results)}${cards ? `<div class="as-cards">${cards}</div>` : ''}`;
   }
   function sceneChips(ctx) {
@@ -820,11 +996,19 @@
       if (e.target.closest('[data-as-clear]')) return resetChat();
       const planBtn = e.target.closest('[data-as-plan]');
       if (planBtn) return applyAssistantPlan(planBtn);
+      const optBtn = e.target.closest('[data-as-opt]');
+      if (optBtn) return inlineAnswerPick(optBtn);
+      const flipBtn = e.target.closest('[data-as-flip]');
+      if (flipBtn) return inlineFlip(flipBtn);
+      const rateBtn = e.target.closest('[data-as-rate]');
+      if (rateBtn) return inlineRate(rateBtn);
       const chip = e.target.closest('.as-chip');
       if (chip) { dSubmit(chip.dataset.q || chip.textContent || '', chip.dataset.scene || ''); return; }
       if (e.target.closest('a[href^="#"]')) setTimeout(closeDrawer, 0);
     });
     drawer.addEventListener('submit', e => {
+      const fill = e.target.closest('[data-as-fill]');
+      if (fill) { e.preventDefault(); inlineAnswerFill(fill); return; }
       e.preventDefault();
       const inp = drawer.querySelector('#as-input');
       const q = inp ? inp.value.trim() : '';
@@ -898,7 +1082,8 @@
       const ui = {
         onTools(results, note) {
           if (!drawer || ctx !== dctx) return;
-          think.innerHTML = renderAssistantMessage({note, intro:'正在生成回答…', results, online:ctx.online, course:ctx.course.name});
+          think._out = {note, intro:'正在生成回答…', results, online:ctx.online, course:ctx.course.name};
+          think.innerHTML = renderAssistantMessage(think._out);
           chat.scrollTop = chat.scrollHeight;
         },
         onPartial(text) {
@@ -914,10 +1099,12 @@
       };
       const out = await runAssistant(ctx, q, hint, ui);
       if (!drawer || ctx !== dctx) return;
+      think._out = out;
       think.innerHTML = renderAssistantMessage(out);
       ctx.messages.push({q, out});
     } catch (e) {
       if (!drawer || ctx !== dctx) return;
+      delete think._out;
       think.innerHTML = `<div class="as-bubble as-err">${h((e && e.message) || '暂时无法完成，请稍后重试。')}</div>`;
     } finally {
       if (ctx !== dctx) return;
