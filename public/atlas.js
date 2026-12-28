@@ -125,7 +125,7 @@ function atlasMount(){
   if(!q('#nav'))return;
   // 解构参数不得叫 t——遮蔽全局 t()（core.js:57 同款地雷，i18n 门禁已扫 atlas.js）；顺手接线标签。
   q('#nav').innerHTML=TOP.map(([a,icon,lbl])=>`<button type="button" data-a="${a}" class="${a==='thread'?'to-thread':''}" aria-label="${h(t(lbl))}" title="${h(t(lbl))}">${ico(icon,17)}<span>${h(t(lbl))}</span></button>`).join('');
-  q('#picker').innerHTML=`${h(AE.courseLabel(course))}${ico('down',15)}<select aria-label="切换课程">${orderedCourses().map(x=>`<option value="${h(x.id)}" ${x.id===course.id?'selected':''}>${h(AE.courseLabel(x))}</option>`).join('')}</select>`;
+  q('#picker').innerHTML=`<span class="c-name">${h(AE.courseLabel(course))}</span>${ico('down',15)}<select aria-label="切换课程">${orderedCourses().map(x=>`<option value="${h(x.id)}" ${x.id===course.id?'selected':''}>${h(AE.courseLabel(x))}</option>`).join('')}</select>`;
   const sel=q('#picker select');
   if(sel)sel.addEventListener('change',e=>{const id=e.target.value;if(getCourse(id))location.hash='atlas/'+encodeURIComponent(id);});
  }
@@ -195,8 +195,8 @@ function atlasMount(){
       <p class="definition">${h(pt.body||'')}</p>
       <div class="kp-meta">
        ${ptSrc?`<button type="button" class="original kp-src" data-a="read">${ico('file',15)}<span>${h(ptSourceLabel)}</span></button>`:''}
-       <span class="kp-id" title="共享知识点 ID">${h(kpIdOf(pt))}</span>
        <span class="kp-state${known(pt)?' on':''}">${known(pt)?'已练对':'未练对'}</span>
+       <span class="kp-id" title="共享知识点 ID">${h(kpIdOf(pt))}</span>
       </div>
       <div class="ko-metrics" aria-label="共享知识点指标">
        <div class="ko-m"><span>掌握度</span><b>${mst}<em>%</em></b></div>

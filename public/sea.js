@@ -321,11 +321,11 @@ function seaReadingHTML(c,pts,edges,byId,p,index){
   ${p.quote||src?`<button type="button" class="v-source" aria-expanded="false" aria-controls="v-quote">${ico('file',15)}${h(src?.name||'资料摘录')}　${h(src?.pages?.[p.page]?.label||'')} ${ico('down',14)}</button>
   <p class="v-excerpt" id="v-quote" hidden>${h(p.quote||'这一段没有单独摘录，点开资料可看上下文。')}</p>`:''}
  </article>
- <section class="v-relations"><h3 class="v-topic">${ico('link',17)}关联考点</h3>
-  <div class="v-links">${seaRelations(c,edges,byId,p,pts)||'<p class="v-none">暂时没有发现可靠关联，可以继续补充同一主题的资料。</p>'}</div></section>
  <div class="v-action">${seaQuizHTML(c,p)}
   <button type="button" class="v-study" data-do="sea-study">${ico('flash',17)}${pts.length>1?'开始串联练习':'开始考点练习'}</button>
   ${pts.length>1?`<button type="button" class="v-outline" data-do="outline-sea">${ico('book',16)}全组串讲</button>`:''}</div>
+ <section class="v-relations"><h3 class="v-topic">${ico('link',17)}关联考点</h3>
+  <div class="v-links">${seaRelations(c,edges,byId,p,pts)||'<p class="v-none">暂时没有发现可靠关联，可以继续补充同一主题的资料。</p>'}</div></section>
  <p class="v-note">星图顺序按前置知识、原文提及、共同关键词整理；虚线为同组快捷方式，可点开出处核对。</p>`;
 }
 function seaView(c){
@@ -361,7 +361,7 @@ function seaView(c){
   <section class="v-sky" aria-label="知识星图">
    <canvas id="v-field" aria-hidden="true"></canvas>
    <div class="v-top">
-    <div><div class="v-meta">${ico('book',17)}<label class="v-course"><select id="choose-course" aria-label="切换课程">${pick(orderedCourses().map(x=>[x.id,x.name]),c.id)}</select></label><i>/</i>
+    <div><div class="v-meta">${ico('book',17)}<label class="v-course" title="切换课程"><span>${h(c.name)}${c.sample!=null?' · 示例':''}</span>${ico('down',14)}<select id="choose-course" aria-label="切换课程">${pick(orderedCourses().map(x=>[x.id,x.name]),c.id)}</select></label><i>/</i>
      <label class="v-topic-select" title="${h(topic.title)}"><span aria-hidden="true">第 ${position+1} 组 · ${h(topic.title)}</span>${ico('down',14)}<select id="sea-topic" aria-label="切换学习主题">${pick(labels,topic.ids[0])}</select></label></div>
      <h1>${h(topic.title)}</h1></div>
     <div class="v-progress"><div>已练对 <strong>${known} / ${pts.length}</strong></div><progress max="${pts.length}" value="${known}" aria-label="本组已练对进度"></progress></div>

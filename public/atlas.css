@@ -28,9 +28,11 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
 .mast .to-thread{border:1px solid #36585b66;border-radius:28px;padding:0 16px}
 .atlas-main{margin:auto;max-width:1780px;padding:0 3.5vw 36px}
 .titlebar{min-height:112px;padding:20px 0;gap:20px}
-.course{gap:19px}
-.course h1{font:900 clamp(32px,3vw,56px)/1.22 var(--serif);letter-spacing:.04em;-webkit-text-stroke:.8px}
-.course label{position:relative;display:flex;gap:9px;align-items:center;border:1px solid #254e5340;border-radius:6px;padding:7px 11px;font-size:15px;font-weight:600}
+.course{gap:19px;min-width:0}
+.course h1{flex:none;white-space:nowrap;font:900 clamp(32px,3vw,56px)/1.22 var(--serif);letter-spacing:.04em;-webkit-text-stroke:.8px}
+.course label{position:relative;display:flex;gap:9px;align-items:center;min-width:0;max-width:100%;border:1px solid #254e5340;border-radius:6px;padding:7px 11px;font-size:15px;font-weight:600}
+.course .c-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.course label>svg{flex:none}
 .course select{position:absolute;inset:0;width:100%;height:100%;opacity:0}
 .course label:focus-within{outline:2px solid var(--sea)}
 .progress{gap:15px;line-height:1.4}
@@ -222,9 +224,14 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
 @media(max-width:900px){
  .ko-metrics{grid-template-columns:repeat(4,1fr)}
 }
+@media(max-width:740px){
+ .folio .kp-sea{min-height:44px;padding:0 2px}
+}
 @media(max-width:560px){
  .ko-metrics{grid-template-columns:repeat(2,1fr)}
- .kp-btn .k-bar{width:42px}
+ .kp-btn{gap:8px}
+ .kp-btn .k-bar{display:none}
+ .kp-btn .k-name{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
  .kp-row .kp-body{padding-left:6px}
  .folio .kp-sea{margin-left:0}
 }

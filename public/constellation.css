@@ -40,7 +40,10 @@ body:has(#voyager) #app{margin-left:0;padding:0;max-width:none}
 .v-meta i{font-style:normal;color:#58708c}
 .v-course,.v-topic-select{position:relative;display:inline-flex;align-items:center;cursor:pointer;color:inherit}
 .v-course select,.v-topic-select select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;background:none;padding:0}
-.v-course span{font-weight:600;color:#dfe9f6}
+.v-course{gap:4px;font-size:13px;color:#b5c7df}
+.v-course span{min-width:0;max-width:min(34vw,260px);font-weight:600;color:#dfe9f6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v-course svg{width:14px;height:14px;opacity:.82}
+.v-course:hover span,.v-course:hover svg{color:var(--ivory)}
 .v-topic-select{gap:4px;font-size:13px;color:#b5c7df}
 .v-topic-select:hover{color:var(--ivory)}
 #voyager .v-top h1{font:600 clamp(26px,2.42vw,44px)/1.36 var(--book);letter-spacing:.035em;margin-top:10px;color:#f2f6fc;text-shadow:0 2px 12px #081828}
@@ -108,12 +111,12 @@ body:has(#voyager) #app{margin-left:0;padding:0;max-width:none}
 .v-link svg{width:15px;height:15px;color:#a7bad1;margin-top:5px}
 .v-link .v-dot{width:10px;height:10px;fill:#a2c6e8;stroke:none;margin-top:7px}
 .v-link small{display:block;font-size:13px;color:#aebed3;margin-top:2px}
-.v-link.weak{opacity:.72}
+.v-link.weak{opacity:.8}
 .v-link.weak .v-dot{fill:#5f7891}
 #voyager .v-link:hover,#voyager .v-link:hover svg{color:var(--ivory)}
 #voyager .v-link:hover.weak{opacity:1}
 .v-none{font-size:13px;color:#8fa4bd}
-.v-action{margin-top:auto}
+.v-action{margin-top:2px}
 #voyager .v-study{font-weight:650;font-size:15px;padding:13px 18px;width:100%;background:#e7c991;color:#172137;gap:8px;border-radius:9px;justify-content:center}
 #voyager .v-study:hover{background:#f3dcb1;color:#151f31}
 #voyager .v-outline{font-size:13px;color:#cad7e9;width:100%;border-top:1px solid var(--rule);padding:15px 0 2px;gap:7px;justify-content:center;margin-top:12px}
@@ -124,7 +127,7 @@ body:has(#voyager) #app{margin-left:0;padding:0;max-width:none}
 #voyager .v-practice{background:#182941;margin-bottom:18px;padding:15px;line-height:1.7;border-radius:8px}
 #voyager .v-practice button{margin-top:12px;color:var(--ivory);font-size:14px}
 #voyager .v-key{font-size:14px;margin-top:6px;color:#c7d9ef}
-.v-note{font-size:12px;line-height:1.7;color:#7e93ad;padding-top:14px;border-top:1px solid var(--rule)}
+.v-note{font-size:12.5px;line-height:1.7;color:#8ea4bd;padding-top:14px;border-top:1px solid var(--rule);margin-top:auto}
 @media(min-width:1550px){
  .v-reading{font-size:16px}
  #voyager .v-desc{font-size:16px}
@@ -172,8 +175,11 @@ body:has(#voyager) #app{margin-left:0;padding:0;max-width:none}
  .v-atlas{display:block;height:auto}
  .v-reading{display:grid;grid-template-columns:1fr 1fr;gap:18px 34px;align-items:start;border:0;border-top:1px solid var(--rule);padding:24px var(--edge) 28px}
  .v-order,.v-action,.v-note{grid-column:1/-1}
- .v-action{margin:0}
- .v-relations{padding:0;border-top:0}
+ .v-order{grid-row:1}
+ .v-term{grid-column:1;grid-row:2}
+ .v-action{grid-row:3;margin:0}
+ .v-relations{grid-column:2;grid-row:2;padding:0;border-top:0}
+ .v-note{grid-row:4}
  .v-sky{min-height:auto}
  .v-map{flex:auto;height:clamp(322px,53vw,425px);min-height:0}
  .v-top{margin-top:23px;flex-wrap:nowrap;gap:8px}
@@ -285,4 +291,10 @@ body:has(#voyager) #app{margin-left:0;padding:0;max-width:none}
  #voyager .ai-q{padding:12px 12px 11px}
  .aq-quote{font-size:12px}
  .aq-next{align-items:flex-start;flex-direction:column}
+ /* 窄屏触控：出题卡输入/选项/继续统一到接近 44px 目标 */
+ #voyager .aq-form input,#voyager .aq-form button{height:44px}
+ #voyager .aq-opt button{min-height:44px;padding:10px 12px}
+ #voyager .aq-next button{min-height:40px;padding:8px 12px}
+ #voyager .aq-branch-form input,#voyager .aq-branch-form button{height:40px}
+ .aq-q small{font-size:12px}
 }
