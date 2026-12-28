@@ -147,7 +147,7 @@ function quizControls(s,c,result,mock,last){
   return btn('forgot',s.format==='flash'?'没记住':'还需练习','flip','white')+
     btn('knew',s.format==='flash'?'记住了':'答对了','check');
  }
- if(result)return btn('ai','讲解这题','ai','white',`data-c="${h(c.id)}" data-p="${h(s.p.id)}"`)+btn('next',last?'查看结果':'下一题','arrow');
+ if(result)return (!result.ok&&!mock?btn('variant',t('变式一练'),'ai','white'):'')+btn('ai','讲解这题','ai','white',`data-c="${h(c.id)}" data-p="${h(s.p.id)}"`)+btn('next',last?'查看结果':'下一题','arrow');
  return btn('skip','不会','','white')+btn('submit',mock?(last?'交卷':'下一题'):'提交答案',mock&&!last?'arrow':'check');
 }
 function quizHints(s,result,mock,last){
@@ -159,6 +159,55 @@ function quizHints(s,result,mock,last){
  if(result)return key('Enter',last?'查看结果':'下一题');
  const choice=s.choices?key('A – '+String.fromCharCode(64+s.choices.length),s.format==='multi'?'选择或取消':'选择选项'):'';
  return choice+key('Enter',mock?(last?'交卷':'下一题'):'提交答案');
+}
+// —— 错题变式重练（study-aids D3 练习状态机面）：与 workbook 同源——
+// AI 生成（variantQuestion，严格校验）→ 本地题库另一题 → 挖空派生 → 如实提示。
+// 变式题替换当前槽位并清掉本轮结果（a.results 截回 a.i），作答走原有判分/mark 记录。
+function localVariantItem(p,s){
+ const curStem=s&&s.q?(s.q.stem||''):'';
+ const qs=(Array.isArray(p.questions)&&p.questions.length)?p.questions
+  :(p.blank&&p.key?[{id:null,type:(p.choices&&p.choices.length)?'single':'fill',stem:p.blank,answer:p.key,options:p.choices||[]}]:[]);
+ const alt=qs.find(q=>(q.stem||'')!==curStem&&['single','judge','fill','multi'].includes(q.type));
+ if(alt)return prepItem(p,alt);
+ const blank=(typeof blankItem==='function')?blankItem(p,qs):null;
+ if(blank&&blank.q&&((blank.q.stem||'')!==curStem||blank.format!==(s&&s.format)))return blank;
+ // 兜底 2（study-aids）：填空题 → 选择题变式——干扰项取同课其他考点的真实答案（绝不编造）。
+ if(s&&s.format==='fill'&&s.q){
+  const ans=String(keyOf(s)||'').trim();
+  if(ans&&[...ans].length<=24){
+   const seen=new Set([ans]),pool=[];
+   const cs=(typeof state!=='undefined'&&state&&state.courses)||[];
+   for(const cc of cs)for(const pt of cc.points||[]){if(pt===p)continue;const k=String(pt.key||'').trim();if(k&&[...k].length<=24&&!seen.has(k)){seen.add(k);pool.push(k)}}
+   if(pool.length>=1){
+    const picks=pool.sort(()=>Math.random()-.5).slice(0,3);
+    return prepItem(p,{id:null,type:'single',stem:s.q.stem,options:[ans,...picks],answer:ans,explanation:s.q.explanation||'',keyPoints:[]});
+   }
+  }
+ }
+ return null;
+}
+async function variantInQuiz(a){
+ if(!a||a.end||a.variantBusy)return;
+ const s=a.items[a.i],r=a.results[a.i];
+ if(!s||!r||r.ok)return;
+ a.variantBusy=true;
+ try{
+  let item=null,fromAI=false;
+  const canAI=typeof ai!=='undefined'&&!!(ai.ai&&ai.provider)&&!(typeof guestMode!=='undefined'&&guestMode)&&!(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)&&typeof globalThis.variantQuestion==='function';
+  if(canAI){
+   try{const q=await globalThis.variantQuestion(a.c,s.p,s.q);if(q)item=prepItem(s.p,q)}catch{}
+   fromAI=!!item;
+  }
+  if(!item)item=localVariantItem(s.p,s);
+  if(!item){notify(t('这道题暂时没有可用的变式题。'));return}
+  if(practice!==a)return;
+  item.variant=true;item.aiVariant=fromAI;
+  a.items[a.i]=item;
+  if(a.results.length===a.i+1)a.results.pop();else a.results.length=a.i;
+  redrawQuiz();
+  const f=$('.quiz .qtext')||$('.quiz .q-flash')||$('.quiz .feedback');
+  if(f)f.focus?.({preventScroll:true});
+ }finally{a.variantBusy=false}
 }
 function quizView(){
  clearInterval(timer);
@@ -176,7 +225,7 @@ function quizView(){
   if(Date.now()>=practice.deadline)finishExam();
  },400);
  const count=`<span class="q-count"><b>${i+1}</b><span>/</span>${items.length}</span>`;
- const kind=`<span class="q-kind">${h(formatName(s))}</span>`;
+ const kind=`<span class="q-kind">${h(formatName(s))}</span>${s.variant?`<span class="q-kind">${h(t('变式题'))}</span>`:''}`;
  const time=mock?`<span class="q-time">${ico('clock',16)}<span id="countdown" role="timer">${examTime()}</span></span>`:'';
  const stem=flash?'':`<h1 class="qtext pre" tabindex="-1">${h(questionWord(s)).replace(/_{3,}/g,'<span class="q-gap">____</span>')}</h1>`;
  let body;
@@ -188,7 +237,7 @@ function quizView(){
   <section class="panel q-sheet ${flash?'q-deck':''}" aria-label="练习题">
    <div class="q-meta">${kind}${s.format==='multi'?'<span class="muted">选择所有正确项</span>':''}${time}${count}</div>
    <div class="q-progress" role="progressbar" aria-label="当前题号" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${i+1}">${progress((i+1)/items.length*100)}</div>
-   ${stem}${body}${result&&!flash&&!open?quizFeedback(s,c,result):''}
+   ${stem}${s.aiVariant?`<p class="muted q-variant-note">${h(t('AI 变式题，可能出错，请对照原文核查。'))}</p>`:''}${body}${result&&!flash&&!open?quizFeedback(s,c,result):''}
    <div class="actions q-actions">${quizControls(s,c,result,mock,last)}</div>
   </section>
   <div class="q-hints">${quizHints(s,result,mock,last)}</div>
@@ -292,6 +341,11 @@ function quizAction(action,d={}){
   return beginQuiz(a.c,'wrong',items,null,a);
  }
  if(a.end||a.turning)return;
+ if(action==='variant'){
+  const rv=a.results[a.i];
+  if(rv&&!rv.ok&&a.mode!=='mock')return variantInQuiz(a);
+  return;
+ }
  const s=a.items[a.i],self=s.format==='flash'||s.format==='open',multi=s.format==='multi',q=s.q;
  if(action==='answer'&&!a.results[a.i]){
   const k=Number(d.i);

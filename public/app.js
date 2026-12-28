@@ -366,7 +366,7 @@ document.addEventListener('click',e=>{
  case 'ai':return openTutor(c,p);
  case 'study':return withStudyLoad(el,()=>launchStudy(c,d.mode,p));
  case 'study-type':return withStudyLoad(el,()=>launchTypeStudy(c,d.type));
- case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':return quizAction(action,d);
+ case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':case 'variant':return quizAction(action,d);
  case 'download-offline':return withStudyLoad(el,()=>downloadCourseOffline(c),'正在下载离线内容…');
  case 'backup':return exportBackup();
  case 'restore':return chooseRestore();

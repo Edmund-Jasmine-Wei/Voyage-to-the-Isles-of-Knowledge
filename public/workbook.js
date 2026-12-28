@@ -241,14 +241,8 @@ const symbols=[
  // 任何失败静默回落本地题库：另一道题库题 → 挖空派生；全无则如实提示，不假装成功。
  // 变式题不落库（q.id=null 走既有派生题面路径），作答经原有 judge/mark 正常计分。
  function localVariant(row){
-  const p=row.p,cur=row.s;
-  const curStem=cur&&cur.q?(cur.q.stem||''):'';
-  const qs=(Array.isArray(p.questions)&&p.questions.length)?p.questions
-   :(p.blank&&p.key?[{id:null,type:(p.choices&&p.choices.length)?'single':'fill',stem:p.blank,answer:p.key,options:p.choices||[]}]:[]);
-  const alt=qs.find(q=>(q.stem||'')!==curStem&&['single','judge','fill','multi'].includes(q.type));
-  if(alt)return prepItem(p,alt);
-  const blank=(typeof blankItem==='function')?blankItem(p,qs):null;
-  if(blank&&blank.q&&(blank.q.stem||'')!==curStem)return blank;
+  // 兜底逻辑与练习状态机同源：practice.js 的全局 localVariantItem（同考点另一题→挖空→填空转选择）。
+  if(typeof localVariantItem==='function')return localVariantItem(row.p,row.s);
   return null;
  }
  async function variant(row){

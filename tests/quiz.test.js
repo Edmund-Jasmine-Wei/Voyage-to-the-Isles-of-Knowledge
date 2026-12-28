@@ -41,6 +41,7 @@ function run() {
     advance(ms) { now += ms; tick?.(); },
     h: v => String(v ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;'),
     ico: () => '',
+    t: (s, vars) => { let out = String(s ?? ''); if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m)); return out; },
     btn: (action, label, icon, cls, attrs) => '<button data-do="' + action + '" ' + (attrs || '') + '>' + label + '</button>',
     reference: () => '原文出处',
     progress: () => '',
@@ -358,5 +359,5 @@ test('五处收束出口全部经 streakLineHtml；措辞只在 core.js 拼出�
     assert.doesNotMatch(read(f), /本轮最长连对/, f + '：收束句只许由 core.js 单点拼出，防五处漂移');
   }
   assert.equal((coreSource.match(/本轮最长连对 \$\{n\} 题/g) || []).length, 1);
-  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v16'/); // 专注模式修改 focus.js/focus.css 后，滚号 v10→v15
+  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v17'/); // 专注模式修改 focus.js/focus.css 后，滚号 v10→v15
 });

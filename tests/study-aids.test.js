@@ -71,8 +71,14 @@ test('localVariant：换另一道题库题；无题用挖空兜底；全无为 n
   row.s=prepItem(p,{id:null,type:'fill',stem:'原题____？',answer:'甲',options:[]});`);
  const blank=a.run('workbook.localVariant(row)');
  assert.ok(blank&&blank.format==='fill','无题库题时挖空兜底');
- a.run(`row.s=prepItem(p,{id:null,type:'fill',stem:'____具有连续性。',answer:'会计反映',options:[]});`);
- assert.equal(a.run('workbook.localVariant(row)||null'),null,'挖空同题干不算变式');
+ a.run(`row.s=prepItem(p,{id:null,type:'fill',stem:'____具有连续性。',answer:'会计反映',options:[]});
+  state.courses=[{id:'x',sample:null,points:[p,{id:'p2',key:'所有者权益'}]}];`);
+ const clozeChoice=a.run('workbook.localVariant(row)||null');
+ assert.ok(clozeChoice&&clozeChoice.format==='choice','填空同题→选择题变式（干扰项取同课真实答案）');
+ assert.ok(clozeChoice.choices.includes('会计反映'),'选项含正确答案');
+ assert.equal(clozeChoice.choices.length,2,'池中 1 个真实干扰项 → 共 2 个选项');
+ a.run(`state.courses=[{id:'x',sample:null,points:[p]}];`);
+ assert.equal(a.run('workbook.localVariant(row)||null'),null,'池空→无变式（如实 null）');
 });
 
 test('variantFromReply：结构校验（围栏解析、恰四选项、答案在列、禁序号、禁照抄原题）',()=>{
