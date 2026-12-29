@@ -65,7 +65,7 @@ function mobileTab(key,label,icon){
 function header(){
  const dark=document.documentElement.dataset.theme==='dark';
  const slot=$('.study-tools');
- const tools=`<div id="tools"><button data-do="search-all" class="omni" title="${h(t('搜索课程、资料、考点、碎片或线索 (Ctrl + K)'))}">${ico('search',17)}${h(t('搜索课程、资料、碎片或线索'))}<kbd>Ctrl K</kbd></button>
+ const tools=`<div id="tools"><button data-do="search-all" class="omni" title="${h(t('搜索课程、资料、考点、碎片或线索 (Ctrl + K)'))}">${ico('search',17)}<span>${h(t('搜索课程、资料、碎片或线索'))}</span><kbd>Ctrl K</kbd></button>
  ${iconBtn('theme',dark?'sun':'moon',dark?'切换浅色':'切换深色')}${btn('ai','学习助手','ai','white small')}</div>`;
  if(slot)slot.innerHTML=tools;
  const tasking=['course','sea','study'].includes(route[0]);
