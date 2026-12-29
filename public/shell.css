@@ -15,10 +15,13 @@
 .rail nav{display:grid;gap:6px}
 .rail nav a,.aux-nav a{padding:13px 14px;gap:12px;font-size:15px;line-height:1.45;font-weight:550;color:var(--text);border-radius:11px}
 .rail nav a small{font-size:11px;color:var(--dim);margin-left:auto;font-weight:400}
-/* 英文界面导航注脚较长，会把栏目名挤成逐字折行（Evidence-based → Evi/dence-/based）：栏目名不收缩，注脚整体落到第二行右对齐 */
-.rail nav a{flex-wrap:wrap;row-gap:0}
-.rail nav a>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.rail nav a small{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 英文界面导航注脚较长，会把栏目名挤成逐字折行（Evidence-based → Evi/dence-/based）：宽栏下栏目名不收缩、注脚整体落到第二行右对齐；
+   ≤980px 竖排图标栏空间本就窄（78px），栏目名仍允许正常折两行，不套用省略号。 */
+@media(min-width:981px){
+ .rail nav a{flex-wrap:wrap;row-gap:0}
+ .rail nav a>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .rail nav a small{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+}
 .rail nav a[aria-current],.rail nav a[aria-current] small,.rail nav a:hover,.aux-nav a:hover{background:var(--soft);color:var(--accent)}
 .rail nav a[aria-current]{font-weight:650}
 .rail nav em,.aux-nav em{margin-left:auto;font-size:11px;background:var(--soft);color:var(--accent);font-weight:600;font-style:normal;padding:2px 8px;border-radius:7px}
