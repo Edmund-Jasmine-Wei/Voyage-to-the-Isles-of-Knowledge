@@ -316,6 +316,6 @@ test('海难法庭实景背景：court-bg.webp 铺满视口、暗化可读、旧
   assert.ok(focusCss.includes('body:has(#kraken) .fx-entry-fixed { display: none; }'), '窄屏法庭隐藏悬浮专注条，避免压住卷宗/题面');
   const sw = pub('sw.js');
   assert.ok(sw.includes("'assets/court-bg.webp'"), 'sw.js 预缓存缺少 court-bg.webp');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v31';/);
-  assert.match(pub('index.html'), /<meta name="zhiyu-build" content="zhiyu-static-v31">/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v32';/);
+  assert.match(pub('index.html'), /<meta name="zhiyu-build" content="zhiyu-static-v32">/);
 });

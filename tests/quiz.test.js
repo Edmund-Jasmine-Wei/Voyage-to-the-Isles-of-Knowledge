@@ -359,5 +359,5 @@ test('五处收束出口全部经 streakLineHtml；措辞只在 core.js 拼出�
     assert.doesNotMatch(read(f), /本轮最长连对/, f + '：收束句只许由 core.js 单点拼出，防五处漂移');
   }
   assert.equal((coreSource.match(/本轮最长连对 \$\{n\} 题/g) || []).length, 1);
-  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v31'/); // 英文界面首页布局修正（shell.css/home.css/workspace.js），滚号 v30→v31
+  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v32'/); // 英文界面首页溢出与标题折行修正（home.css/shell.css），滚号 v31→v32
 });

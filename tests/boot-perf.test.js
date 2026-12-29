@@ -73,7 +73,7 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v31';/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v32';/);
   for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'focus.js'",
     "'sea.css'", "'constellation.css'", "'debate.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
