@@ -6,8 +6,8 @@
       改走 network-first，避免「新壳 + 旧缓存脚本」混搭；新 SW 激活后自带新桶、标志归零。
    —— 未列入 PRECACHE 的同源 GET 仍 network-first（成功顺手影子缓存、断网回退缓存）。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
-   缓存名随发版滚动（v3→…→v32：英文界面首页 768/1024 横向溢出修复，错题回顾重练按钮可折行、分区头可换行、窄图标栏恢复折行），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v32';
+   缓存名随发版滚动（v3→…→v33：全站体检修复——英文界面 390 宽知屿课程页操作区四件套按钮收紧间距/internal padding 并允许折行，不再撑出 6px 横向滚动），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
+const CACHE = 'zhiyu-static-v33';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。

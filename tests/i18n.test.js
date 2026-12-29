@@ -532,7 +532,7 @@ test('评审 i18n-7 续：四文件已接线文件禁止把 t 用作局部变量
 
 test('sw：CACHE v9、PRECACHE 收录 lang/en.core.js、不留 v8 旧号', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v32'/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v33'/);
   assert.doesNotMatch(sw, /zhiyu-static-v8/);
   assert.ok(sw.includes("'lang/en.core.js'"), '词表进预缓存（离线切英文不至于两手空空）');
 });

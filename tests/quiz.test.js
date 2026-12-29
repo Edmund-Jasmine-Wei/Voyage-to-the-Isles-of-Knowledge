@@ -359,5 +359,5 @@ test('五处收束出口全部经 streakLineHtml；措辞只在 core.js 拼出�
     assert.doesNotMatch(read(f), /本轮最长连对/, f + '：收束句只许由 core.js 单点拼出，防五处漂移');
   }
   assert.equal((coreSource.match(/本轮最长连对 \$\{n\} 题/g) || []).length, 1);
-  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v32'/); // 英文界面首页溢出与标题折行修正（home.css/shell.css），滚号 v31→v32
+  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v33'/); // 全站体检：英文 390 知屿课程页操作区收紧+可折行（theme-bridge.css），滚号 v32→v33
 });
