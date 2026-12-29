@@ -1,8 +1,9 @@
 /* 海岸画册首页（移植自 A 提案）：海天 hero + 课程切换 + 课程/错题双栏 */
 .ah-guide{display:none}
-.ah-bay{position:relative;isolation:isolate;background:#c9e7f3 url('assets/coast.webp') 62% 55%/cover no-repeat;border-radius:var(--round);min-height:clamp(320px,30vw,470px);display:flex;align-items:flex-end;overflow:hidden;box-shadow:var(--shadow)}
+/* 首页首屏节奏：hero 收矮（原 30vw/470 让「我的课程」整段掉出首屏），压缩周航迹卡留白，让 1440×950 首屏能看到「我的课程」抬头与第一门课。 */
+.ah-bay{position:relative;isolation:isolate;background:#c9e7f3 url('assets/coast.webp') 62% 55%/cover no-repeat;border-radius:var(--round);min-height:clamp(296px,23.3vw,400px);display:flex;align-items:flex-end;overflow:hidden;box-shadow:var(--shadow)}
 .ah-bay:before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,#f4fbfa6e,#f4fbfa14 46%,transparent 68%);z-index:-1}
-.ah-banner{padding:clamp(24px,3.4vw,52px) clamp(24px,4vw,64px) clamp(56px,5vw,74px);width:min(62%,640px);color:var(--ink)}
+.ah-banner{padding:clamp(24px,3vw,44px) clamp(24px,4vw,64px) clamp(48px,4.2vw,62px);width:min(62%,640px);color:var(--ink)}
 .ah-metric{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:550;color:#284858}
 .ah-metric:before{content:"";width:8px;height:8px;border-radius:50%;background:#d15c36}
 .ah-metric i{width:17px;height:1px;background:#79959c}
@@ -23,7 +24,17 @@
 .ah-control .icon:hover:not(:disabled){background:#fff;color:var(--ink)}
 .ah-control b{font-weight:400}
 .ah-control span{opacity:.9}
-.ah-bottom{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(275px,1fr);column-gap:clamp(30px,4.6vw,80px);padding:34px 4px 10px}
+.ah-bottom{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(275px,1fr);column-gap:clamp(30px,4.6vw,80px);padding:20px 4px 10px}
+/* 首页纵向节奏：hero → 引导卡 → 周航迹 → 双栏 → 资料，统一 16px 间距（原先引导卡/循证卡与周航迹卡零间距贴在一起）。
+   #weekly-slot 后代选择器权限高于 weekly.js 内嵌 <style> 的同名类，只作用于首页卡片，不动周航迹详情页。 */
+#weekly-slot{margin-top:16px}
+#weekly-slot .wk-card{margin:0;padding:14px 20px 12px}
+#weekly-slot .wc-head{padding-bottom:10px}
+#weekly-slot .wc-cell{padding:10px 6px 8px}
+#weekly-slot .wc-cell .n{font-size:26px}
+#weekly-slot .wc-track{margin-top:8px}
+#weekly-slot .wc-foot{margin-top:8px;padding-top:9px}
+#weekly-slot .wc-note{margin-top:6px}
 .ah-bottom h2{font:900 22px/1.4 var(--serif);letter-spacing:.045em}
 .ah-head{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:8px}
 .ah-link{font-size:13px;display:inline-flex;align-items:center;gap:5px;color:var(--muted)}
@@ -37,6 +48,8 @@
 .ah-subject b{display:block;font-size:16px;line-height:1.5;font-weight:620;color:var(--ink)}
 .ah-faded{display:block;color:var(--dim);font-weight:400;margin-top:3px;font-size:13px}
 .ah-prog{width:24%;min-width:110px;font-variant-numeric:tabular-nums}
+/* 示例课：标题旁已有「示例」徽标，右侧进度列再放一枚「示例」灰片既重复又白占 24% 列宽（768px 下把副标题挤成两行） */
+.ah-course.is-sample .ah-prog{display:none}
 .ah-prog-name{display:flex;justify-content:space-between;gap:8px;align-items:center;color:var(--dim);font-size:12px;margin-bottom:7px}
 .ah-prog-name strong{font-size:15px;color:var(--ink);font-weight:600}
 .ah-prog .track{display:block;background:#e6eae6;height:4px;border-radius:4px}
@@ -68,17 +81,43 @@
  .ah-btns .start{height:42px;font-size:14px;padding:0 18px;gap:12px}
  .ah-control{bottom:16px;left:18px}
  .ah-bottom{display:block;padding-top:22px}
- .ah-pad{border:0;padding:20px 0 0}
+ .ah-pad{border:0;border-top:1px solid var(--line);padding:20px 0 0;margin-top:4px}
  .ah-prog{width:30%}
  .ah-shortcut{width:31px;height:31px}
+ /* 380px 手机首屏前置区压紧：周航迹卡不再把「我的课程」推到 1000px 以下（本块在文件内晚于基础规则，可直接覆盖） */
+ #weekly-slot{margin-top:12px}
+ #weekly-slot .wk-card{padding:12px 14px 10px}
+ #weekly-slot .wc-cell{padding:9px 4px 7px}
+ #weekly-slot .wc-cell .n{font-size:24px}
+ #weekly-slot .wc-track{margin-top:6px}
+ #weekly-slot .wc-foot{margin-top:8px;padding-top:8px;gap:6px 12px}
+ #weekly-slot .wc-note{margin-top:6px}
 }
 @media(max-width:420px){.ah-shortcut{display:none}.ah-prog{width:34%}.ah-subject b{font-size:15px}}
+/* 周航迹四格（无「捞回沉没」格时的常态）窄屏保持一行四格：weekly.js 的 760px 规则把 4 格塞进 3 列，
+   第 4 格「稳住的考点」会孤零零掉到第二行且多出一条左侧竖线；四格单行同时省下约一行格高。 */
+@media(max-width:760px){
+ #weekly-slot .wc-cells.cols-4{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #weekly-slot .wc-cells.cols-4 .wc-cell{padding:9px 3px 7px}
+}
+@media(max-width:700px){
+ /* 四格单行后每格约 80px：注脚行收一号，长注脚（稳住的考点）允许折两行 */
+ #weekly-slot .wc-cells.cols-4 .wc-cell .lab{font-size:11.5px}
+ #weekly-slot .wc-cells.cols-4 .wc-cell .sub{font-size:10px;line-height:1.45}
+}
 
 @media(max-width:700px){.ah-browse,.ah-link{min-height:36px}}
 /* study-aids D2：新手三步引导卡——一次性、可关、不阻塞；视觉家族对齐 .ah-guide。 */
-.ah-onboard{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;margin:14px 2px 0;padding:12px 16px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface);box-shadow:var(--shadow)}
+.ah-onboard{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:16px 2px 0;padding:10px 14px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface);box-shadow:var(--shadow)}
 .ah-ob-head{display:flex;align-items:center;gap:14px;font-weight:700;color:var(--ink)}
 .ah-ob-head .textlink{font-weight:500;font-size:13px}
-.ah-ob-steps{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.ah-ob-step{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:13.5px;font-weight:600;text-decoration:none;cursor:pointer}
+.ah-ob-steps{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.ah-ob-step{display:inline-flex;align-items:center;gap:7px;padding:6px 13px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--text);font-size:13.5px;font-weight:600;text-decoration:none;cursor:pointer}
 .ah-ob-step:hover{border-color:var(--teal,#145867);color:var(--teal,#145867)}
+/* 手机端三步卡压紧（放在基础规则之后才能生效）：一行标题 + 两行步骤胶囊 */
+@media(max-width:700px){
+ .ah-onboard{margin:12px 2px 0;padding:10px 12px;gap:7px 12px}
+ .ah-ob-head{gap:10px;font-size:14px}
+ .ah-ob-steps{gap:7px}
+ .ah-ob-step{padding:8px 12px;font-size:12.5px;gap:6px}
+}
