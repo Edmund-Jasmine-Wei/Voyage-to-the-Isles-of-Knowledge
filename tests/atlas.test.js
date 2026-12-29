@@ -271,7 +271,7 @@ test('对比锁：灯环轮廓对海图/奶油地≥3:1，金环缘环互辨，p
 });
 
 test('sw 滚号 v9，PRECACHE 保留 atlas 两件（i18n-foundation D6 在 v8→v9 之上追加语言文件）', () => {
-  assert.match(sw, /const CACHE = 'zhiyu-static-v30'/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v31'/);
   assert.doesNotMatch(sw, /zhiyu-static-v8/, '不留旧号');
   assert.ok(sw.includes("'atlas.js'") && sw.includes("'atlas.css'"), 'atlas 两件仍在清单');
   assert.ok(sw.includes("'assets/atlas-map.webp'"), '地图素材不换（本件零美术）');
