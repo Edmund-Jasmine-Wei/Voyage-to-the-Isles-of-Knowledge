@@ -12,7 +12,7 @@ const initVoyager=(()=>{
  function nebula(w,h){
   const randomValue=random(431);
   const values=Float32Array.from({length:65536},randomValue);
-  const mix=(x,y,t)=>x+(y-x)*t;
+  const mix=(x,y,u)=>x+(y-x)*u;
   function fog(x,y){
    const a=Math.floor(x),b=Math.floor(y),i=(a&255)+((b&255)<<8);
    const f=x-a,g=y-b,u=f*f*(3-2*f),v=g*g*(3-2*g);
@@ -93,9 +93,9 @@ const initVoyager=(()=>{
   for(let k=0;k<2;k++){
    ctx.beginPath();ctx.moveTo(0,line);
    for(let i=0,extra=0;i<=w+2;i+=2){
-    const t=i/w,n=Math.pow(Math.abs(t-.54)*2,2.8);
+    const u=i/w,n=Math.pow(Math.abs(u-.54)*2,2.8);
     extra=extra*.79+(rng()-.5)*1.6;
-    ctx.lineTo(i,line-Math.max(0,(Math.sin(27*t+4*k)*.34+Math.sin(t*93)*.09+.89)*n*h*(.073-k*.035)+extra*.6))
+    ctx.lineTo(i,line-Math.max(0,(Math.sin(27*u+4*k)*.34+Math.sin(u*93)*.09+.89)*n*h*(.073-k*.035)+extra*.6))
    }
    ctx.lineTo(w,line+1);ctx.lineTo(0,line+1);ctx.closePath();ctx.fillStyle=k?'#0b192c':'#20334b';ctx.fill()
   }
@@ -103,9 +103,9 @@ const initVoyager=(()=>{
   seaColor.addColorStop(0,'#1e344d');seaColor.addColorStop(.33,'#102139');seaColor.addColorStop(1,'#091526');ctx.fillStyle=seaColor;
   ctx.fillRect(0,line,w,h-line);
   for(let i=0;i<w*.91;i++){
-   const x=rng()*w,t=rng()**2;
-   ctx.fillStyle='rgba(153,195,221,'+(rng()*.2*(1-t))+')';
-   ctx.fillRect(x,line+t*h*.07,1+rng()*(4+12*t),.55+rng()*.48)
+   const x=rng()*w,u=rng()**2;
+   ctx.fillStyle='rgba(153,195,221,'+(rng()*.2*(1-u))+')';
+   ctx.fillRect(x,line+u*h*.07,1+rng()*(4+12*u),.55+rng()*.48)
   }
   const sail=w<520 ? .58 : .92;
   ctx.save();ctx.translate(w*.405,line+1);ctx.scale(sail,sail);
@@ -154,7 +154,7 @@ const initVoyager=(()=>{
   if(!box)return;
   box.hidden=!open;
   btn.setAttribute('aria-expanded',String(open));
-  if(btn.hasAttribute('data-vcheck'))btn.textContent=open?'收起答案':'核对答案';
+  if(btn.hasAttribute('data-vcheck'))btn.textContent=open?t('收起答案'):t('核对答案');
  }
  function bind(root){
   root.addEventListener('click',e=>{
@@ -185,7 +185,7 @@ const initVoyager=(()=>{
    if(modes){
     grid=!grid;
     modes.setAttribute('aria-pressed',String(grid));
-    modes.querySelector('span').textContent=grid?'隐藏网格':'显示网格';
+    modes.querySelector('span').textContent=grid?t('隐藏网格'):t('显示网格');
     return queue();
    }
    const menu=e.target.closest('.v-menu');

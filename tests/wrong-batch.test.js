@@ -62,7 +62,7 @@ test('批量重练接线：勾选同课限制、筛选剪枝、全选/清空与�
   assert.match(practice, /async function launchStudy\(c,mode,p,subset\)/);
   assert.match(practice, /const path=subset\|\|continuation\?\.scope;/, 'launchStudy 支持按考点子集组卷');
   // 组卷期间禁用按钮并如实显示进度，失败恢复可重试
-  assert.match(zj, /pickGoBtn\.textContent = batchBusy \? "正在组卷…" : count \? `重练所选（\$\{count\}）` : "重练所选";/);
+  assert.match(zj, /pickGoBtn\.textContent = batchBusy \? t\("正在组卷…"\) : count \? t\("重练所选（\{n\}）", \{ n: count \}\) : t\("重练所选"\);/);
   assert.match(zj, /if \(!ok\) \{\s*batchBusy = false;\s*paintBatch\(visibleRows\(\)\);/);
   // 样式：选择框可见焦点、禁用虚线、移动端操作条铺满
   assert.match(css, /#zhujuan \.error-batch\s*\{/);

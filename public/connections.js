@@ -2,6 +2,10 @@
 (function (root) {
   'use strict';
 
+  // 词表兜底：测试/Node 沙箱未载 core.js 时原样返回中文并自行填占位（与 t() 同语义）。
+  const tf = (s, vars) => typeof t === 'function' ? t(s, vars)
+    : String(s).replace(/\{(\w+)\}/g, (m0, k) => vars && Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m0);
+
   const clean = s => String(s ?? '').trim().replace(/\s+/g, ' ');
   const normal = s => clean(s).normalize('NFKC').toLowerCase();
   const brief = (s, n = 22) => s.length <= n ? s : s.slice(0, n - 1) + '…';
@@ -92,7 +96,7 @@
           if (references.has(hit) || references.size >= 6) return;
           references.add(hit);
           const literal = normal(hit.title) === name ? hit.short : name;
-          link(hit, row, 'mention', '「' + row.short + '」的' + where + '提到了「' + literal + '」');
+          link(hit, row, 'mention', tf('「{from}」的{where}提到了「{to}」', { from: row.short, where: tf(where), to: literal }));
         });
       }
       row.keywords = terms(row.title + ' ' + [...seen].join(' ').slice(0, 900));
@@ -119,11 +123,11 @@
         }
       }
       const ranked = [...best].filter(([other, x]) => x.terms.length >= 2 ||
-        x.terms.some(t => t.token.length >= 4 || t.inTitle === 2 || (t.inTitle && row.family === other.family)));
+        x.terms.some(tm => tm.token.length >= 4 || tm.inTitle === 2 || (tm.inTitle && row.family === other.family)));
       ranked.sort((a, b) => b[1].score - a[1].score);
       for (const [other, item] of ranked.slice(0, 2)) {
-        const shared = item.terms.sort((a, b) => b.weight - a.weight).slice(0, 2).map(t => '「' + t.token + '」').join('、');
-        link(row, other, 'keyword', keywordPrefix + shared);
+        const shared = item.terms.sort((a, b) => b.weight - a.weight).slice(0, 2).map(tm => '「' + tm.token + '」').join('、');
+        link(row, other, 'keyword', tf('两处内容都出现了{terms}', { terms: shared }));
       }
     }
   }
@@ -145,7 +149,7 @@
           order.push(node);
           stack.pop();
         } else if (active.has(dependency.pre)) {
-          dependency.edge.reason += '（存在循环，请对照原文）';
+          dependency.edge.reason += tf('（存在循环，请对照原文）');
         } else if (!seen.has(dependency.pre)) {
           active.add(dependency.pre);
           stack.push({ row: dependency.pre, next: 0 });
@@ -158,9 +162,9 @@
 
   function contextReason(a, b) {
     if (a.source && a.source === b.source && a.page != null && a.page === b.page)
-      return '选自同一份资料的' + (a.pageLabel || '第 ' + (Number(a.page) + 1) + ' 页');
-    if (a.section && a.section === b.section) return '同属「' + brief(a.section, 30) + '」';
-    if (a.source && a.source === b.source) return '来自同一份资料，可对照原文串读';
+      return tf('选自同一份资料的{page}', { page: a.pageLabel || tf('第 {n} 页', { n: Number(a.page) + 1 }) });
+    if (a.section && a.section === b.section) return tf('同属「{section}」', { section: brief(a.section, 30) });
+    if (a.source && a.source === b.source) return tf('来自同一份资料，可对照原文串读');
     return '';
   }
 
@@ -178,21 +182,24 @@
 
   function describe(group) {
     const first = group[0];
-    if (group.length === 1) return '从「' + first.short + '」开始，回到原文确认它的含义与用法。';
+    if (group.length === 1) return tf('从「{name}」开始，回到原文确认它的含义与用法。', { name: first.short });
     const member = new Set(group);
     let strongest, pair;
     for (const a of group) for (const [b, edge] of a.links) {
       if (member.has(b) && (!strongest || strength[edge.kind] > strength[strongest.kind])) {
         strongest = edge;
-        pair = '「' + a.short + '」和「' + b.short + '」';
+        pair = tf('「{a}」和「{b}」', { a: a.short, b: b.short });
       }
     }
     const last = group[group.length - 1];
-    if (strongest?.kind === 'keyword') return '对照' + pair + '，比较' +
-      strongest.reason.slice(keywordPrefix.length) + '在两处的用法。';
-    if (strongest?.kind === 'mention') return strongest.reason + '，试着用自己的话说明两者的联系。';
-    if (strongest?.kind === 'prerequisite') return strongest.reason + '。';
-    return '从「' + first.short + '」读到「' + last.short + '」，对照原文理清各自的用法。';
+    if (strongest?.kind === 'keyword') {
+      const lead = tf(keywordPrefix);
+      const terms = strongest.reason.startsWith(lead) ? strongest.reason.slice(lead.length) : strongest.reason;
+      return tf('对照{pair}，比较{terms}在两处的用法。', { pair, terms });
+    }
+    if (strongest?.kind === 'mention') return tf('{reason}，试着用自己的话说明两者的联系。', { reason: strongest.reason });
+    if (strongest?.kind === 'prerequisite') return strongest.reason + tf('。');
+    return tf('从「{first}」读到「{last}」，对照原文理清各自的用法。', { first: first.short, last: last.short });
   }
 
   function paths(order, link) {
@@ -254,7 +261,7 @@
       if (section && distinct) {
         title = first.family.size === group.length ? section : brief(section, 17) + ' · ' + brief(first.title, 15);
       } else if (group.length > 1) {
-        title = brief(first.title, 14) + '与' + brief(last.title, 14);
+        title = brief(first.title, 14) + tf('与') + brief(last.title, 14);
       }
       return { id: 'path-' + first.id, title, ids: group.map(p => p.id), summary: describe(group) };
     });
@@ -265,7 +272,7 @@
     const rows = [], byId = new Map(), families = new Map(), edges = [];
     for (const p of course?.points || []) {
       if (!p?.id || byId.has(p.id)) continue;
-      const source = p.sourceId, section = clean(p.section), title = clean(p.title) || '未命名考点';
+      const source = p.sourceId, section = clean(p.section), title = clean(p.title) || tf('未命名考点');
       const bucket = section || source ? JSON.stringify([source || '', section]) : 'isolated-' + p.id;
       if (!families.has(bucket)) families.set(bucket, { ready: new Set(), left: 0, size: 0 });
       const family = families.get(bucket);
@@ -288,7 +295,7 @@
     };
     for (const b of rows) for (const id of new Set(b.p.prerequisites || [])) {
       const a = byId.get(id);
-      if (a && a !== b) link(a, b, 'prerequisite', '「' + b.short + '」的前置知识列出了「' + a.short + '」');
+      if (a && a !== b) link(a, b, 'prerequisite', tf('「{target}」的前置知识列出了「{source}」', { target: b.short, source: a.short }));
     }
     addTextLinks(rows, link);
     linkPages(rows, link);

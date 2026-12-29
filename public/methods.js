@@ -85,67 +85,67 @@ function methodActionHtml(a,c){
    if(!c)return '';
    target='#'+(a.href==='atlas'?'atlas/'+c.id:a.href==='sea'?'sea/'+c.id:a.href==='course-files'?'course/'+c.id+'/files':a.href);
   }
-  return `<a class="btn soft small" href="${h(target)}">${h(a.label)}</a>`;
+  return `<a class="btn soft small" href="${h(target)}">${h(t(a.label))}</a>`;
  }
  if(!c)return '';
- if(a.kind==='study')return `<button type="button" class="btn soft small" data-do="study" data-mode="${h(a.mode)}" data-c="${h(c.id)}">${h(a.label)}</button>`;
- if(a.kind==='study-type')return `<button type="button" class="btn soft small" data-do="study-type" data-type="${h(a.type)}" data-c="${h(c.id)}">${h(a.label)}</button>`;
+ if(a.kind==='study')return `<button type="button" class="btn soft small" data-do="study" data-mode="${h(a.mode)}" data-c="${h(c.id)}">${h(t(a.label))}</button>`;
+ if(a.kind==='study-type')return `<button type="button" class="btn soft small" data-do="study-type" data-type="${h(a.type)}" data-c="${h(c.id)}">${h(t(a.label))}</button>`;
  return '';
 }
 function methodActionsHtml(m,c){
  const html=m.actions.map(a=>methodActionHtml(a,c)).filter(Boolean).join('');
- return html||'<a class="btn soft small" href="#shelf">先添加一门示例课</a>';
+ return html||`<a class="btn soft small" href="#shelf">${h(t('先添加一门示例课'))}</a>`;
 }
 function methodCardHtml(m,c){
  return `<article class="method-card method-${m.tone}">
-  <div class="method-top"><span class="method-evidence">${h(m.evidence)}</span><span class="method-cat">${h(m.category)}</span></div>
-  <h2>${h(m.title)}</h2>
-  <p class="method-summary">${h(m.summary)}</p>
+  <div class="method-top"><span class="method-evidence">${h(t(m.evidence))}</span><span class="method-cat">${h(t(m.category))}</span></div>
+  <h2>${h(t(m.title))}</h2>
+  <p class="method-summary">${h(t(m.summary))}</p>
   <div class="method-body">
-   <h3>怎么做</h3><ol>${m.steps.map(x=>`<li>${h(x)}</li>`).join('')}</ol>
-   <p class="method-why">${h(m.why)}</p>
+   <h3>${h(t('怎么做'))}</h3><ol>${m.steps.map(x=>`<li>${h(t(x))}</li>`).join('')}</ol>
+   <p class="method-why">${h(t(m.why))}</p>
   </div>
   <div class="method-actions">${methodActionsHtml(m,c)}</div>
-  <details class="method-sources"><summary>依据与出处 <span class="dim">${m.sources.length} 条</span></summary>
-   <p class="dim">${h(m.note)}</p>
-   <ul>${m.sources.map(s=>`<li><a href="${h(s.url)}" target="_blank" rel="noopener noreferrer">${h(s.title)}</a><span>${h(s.where)}</span></li>`).join('')}</ul>
+  <details class="method-sources"><summary>${h(t('依据与出处'))} <span class="dim">${h(t('{n} 条',{n:m.sources.length}))}</span></summary>
+   <p class="dim">${h(t(m.note))}</p>
+   <ul>${m.sources.map(s=>`<li><a href="${h(s.url)}" target="_blank" rel="noopener noreferrer">${h(s.title)}</a><span>${h(t(s.where))}</span></li>`).join('')}</ul>
   </details>
  </article>`;
 }
 function methodLinksHtml(){
  const links=METHODS.filter(m=>m.tone!=='caution').map(m=>{
   const src=m.sources[0];
-  return `<a class="method-link" href="${h(src.url)}" target="_blank" rel="noopener noreferrer" title="${h(src.title+' · '+src.where)}" aria-label="${h(m.title+'：'+src.title+'（外部研究来源）')}">${h(m.title)}<span aria-hidden="true">↗</span></a>`;
+  return `<a class="method-link" href="${h(src.url)}" target="_blank" rel="noopener noreferrer" title="${h(src.title+' · '+t(src.where))}" aria-label="${h(t('{title}：{source}（外部研究来源）',{title:t(m.title),source:src.title}))}">${h(t(m.title))}<span aria-hidden="true">↗</span></a>`;
  }).join('');
  return `<section class="methods-links" aria-labelledby="methods-links-title">
-  <div class="methods-links-head"><h2 id="methods-links-title">有研究支持的学习方法</h2><span class="dim">点开方法名，直达研究出处</span></div>
+  <div class="methods-links-head"><h2 id="methods-links-title">${h(t('有研究支持的学习方法'))}</h2><span class="dim">${h(t('点开方法名，直达研究出处'))}</span></div>
   <div class="methods-link-row">${links}</div>
  </section>`;
 }
 function methodsView(){
  return `<div class="methods-page">
   <header class="methods-head">
-   <div><p class="kicker">学习科学</p><h1>科学方法</h1><p class="lead">把“怎么学”也当成一门可以检验的知识：先看证据强度，再选适合当前材料的方法。</p></div>
-   <div class="methods-legend" aria-label="证据等级说明"><span class="legend-strong">强证据</span><span class="legend-moderate">中等证据</span><span class="legend-caution">证据较弱</span><small>证据强度描述总体研究结果，不是对下一次考试的保证。</small></div>
+   <div><p class="kicker">${h(t('学习科学'))}</p><h1>${h(t('科学方法'))}</h1><p class="lead">${h(t('把“怎么学”也当成一门可以检验的知识：先看证据强度，再选适合当前材料的方法。'))}</p></div>
+   <div class="methods-legend" aria-label="${h(t('证据等级说明'))}"><span class="legend-strong">${h(t('强证据'))}</span><span class="legend-moderate">${h(t('中等证据'))}</span><span class="legend-caution">${h(t('证据较弱'))}</span><small>${h(t('证据强度描述总体研究结果，不是对下一次考试的保证。'))}</small></div>
   </header>
   ${methodLinksHtml()}
   <section class="panel methods-principles" aria-labelledby="methods-principles-title">
-   <div class="section-head"><div><h2 id="methods-principles-title">先做三次判断</h2><p class="dim">同一套方法不必对所有人、所有材料都有效。下面的原则比“记住一个技巧”更重要。</p></div></div>
+   <div class="section-head"><div><h2 id="methods-principles-title">${h(t('先做三次判断'))}</h2><p class="dim">${h(t('同一套方法不必对所有人、所有材料都有效。下面的原则比“记住一个技巧”更重要。'))}</p></div></div>
    <div class="methods-steps">
-    <div><b>合上资料，能想起来吗？</b><p>先自测，再决定要不要重读。不要把“看懂了”当作“记住了”。</p></div>
-    <div><b>这次隔了多久？</b><p>把复习分散到多天，并根据每次回忆的结果缩短或拉长间隔。</p></div>
-    <div><b>题目混在一起，还认得出来吗？</b><p>交错练习会暴露“知道方法但选不出来”的问题；这恰恰是它有用的时候。</p></div>
+    <div><b>${h(t('合上资料，能想起来吗？'))}</b><p>${h(t('先自测，再决定要不要重读。不要把“看懂了”当作“记住了”。'))}</p></div>
+    <div><b>${h(t('这次隔了多久？'))}</b><p>${h(t('把复习分散到多天，并根据每次回忆的结果缩短或拉长间隔。'))}</p></div>
+    <div><b>${h(t('题目混在一起，还认得出来吗？'))}</b><p>${h(t('交错练习会暴露“知道方法但选不出来”的问题；这恰恰是它有用的时候。'))}</p></div>
    </div>
   </section>
   <section class="panel methods-panel" aria-labelledby="methods-list-title">
-   <div class="section-head"><div><h2 id="methods-list-title">方法库</h2><p class="dim">按证据强度列出；点开“依据与出处”可以看到具体研究和适用边界。</p></div><span class="dim" id="method-count"></span></div>
+   <div class="section-head"><div><h2 id="methods-list-title">${h(t('方法库'))}</h2><p class="dim">${h(t('按证据强度列出；点开“依据与出处”可以看到具体研究和适用边界。'))}</p></div><span class="dim" id="method-count"></span></div>
    <div class="methods-tools">
-    <label class="search">${ico('search',17)}<input id="method-search" type="search" placeholder="搜方法，比如“间隔”“自测”“交错”" aria-label="搜索学习方法" enterkeyhint="search" autocomplete="off"></label>
-    <div class="methods-chips" role="group" aria-label="按类别筛选">${METHOD_CATEGORIES.map(([v,t])=>`<button type="button" class="method-chip${methodFilter===v?' is-on':''}" data-cat="${v}" aria-pressed="${methodFilter===v}">${t}</button>`).join('')}</div>
+    <label class="search">${ico('search',17)}<input id="method-search" type="search" placeholder="${h(t('搜方法，比如“间隔”“自测”“交错”'))}" aria-label="${h(t('搜索学习方法'))}" enterkeyhint="search" autocomplete="off"></label>
+    <div class="methods-chips" role="group" aria-label="${h(t('按类别筛选'))}">${METHOD_CATEGORIES.map(([v,label])=>`<button type="button" class="method-chip${methodFilter===v?' is-on':''}" data-cat="${v}" aria-pressed="${methodFilter===v}">${h(t(label))}</button>`).join('')}</div>
    </div>
    <div id="method-results" class="methods-grid" aria-live="polite"></div>
   </section>
-  <details class="methods-note"><summary>这些结论应该怎么读？</summary><p>这里优先列入有公开出处、在多项研究中被比较过的学习策略。研究通常报告的是群体平均效果，材料、基础、练习时长和测量方式都会改变结果。把它当作选择学习方式的证据，而不是保证；如果你试了两三周仍不合适，可以换一种，并记录自己是在什么材料、什么间隔下测的。</p></details>
+  <details class="methods-note"><summary>${h(t('这些结论应该怎么读？'))}</summary><p>${h(t('这里优先列入有公开出处、在多项研究中被比较过的学习策略。研究通常报告的是群体平均效果，材料、基础、练习时长和测量方式都会改变结果。把它当作选择学习方式的证据，而不是保证；如果你试了两三周仍不合适，可以换一种，并记录自己是在什么材料、什么间隔下测的。'))}</p></details>
  </div>`;
 }
 function methodsMount(){
@@ -154,7 +154,7 @@ function methodsMount(){
  function paint(){
   const c=current();
   const list=matched();
-  count.textContent=`${list.length} / ${METHODS.length} 种`;
+  count.textContent=t('{n} / {total} 种',{n:list.length,total:METHODS.length});
   results.innerHTML=list.length?list.map(m=>methodCardHtml(m,c)).join(''):empty('search','没有匹配的方法','换个关键词，或清除类别筛选。');
   for(const chip of chips){const on=chip.dataset.cat===methodFilter;chip.classList.toggle('is-on',on);chip.setAttribute('aria-pressed',String(on));}
  }

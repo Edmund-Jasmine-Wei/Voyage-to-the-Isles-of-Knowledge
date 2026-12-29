@@ -48,13 +48,13 @@ function seaWires(pts,edges,current){
 function seaNodes(pts,current){
  return pts.map((x,i)=>{
   const [left,top]=SEA_LAYOUT[pts.length][i];
-  const pieces=String(x.title||'未命名考点').split(' · ');
+  const pieces=String(x.title||t('未命名考点')).split(' · ');
   const name=pieces.shift(),sub=pieces.join(' · ');
   const abbr=seaAbbr(x);
-  const status=x.track?.ok?'已练对':missed(x)?'待重练':'待复习';
+  const status=x.track?.ok?t('已练对'):missed(x)?t('待重练'):t('待复习');
   return `<button type="button" class="v-node${top<42?' north':''}${x.track?.ok?'':' unread'}${i===current?' sel':''}"
    style="--x:${left}%;--y:${top}%" data-vi="${i}" aria-pressed="${i===current}" title="${h(x.title)} · ${status}"
-   aria-label="第 ${i+1} 个，${h(x.title)}，${status}">
+   aria-label="${h(t('第 {n} 个，{title}，{status}',{n:i+1,title:x.title,status}))}">
    <span class="v-core" aria-hidden="true"></span>${V_BEACON}
    <span class="v-label">${h(name)}${(sub||abbr)?`<small>${h(sub||abbr)}</small>`:''}</span></button>`;
  }).join('');
@@ -67,7 +67,7 @@ function seaRelations(c,edges,byId,p,pts){
   const x=other(e);if(!x)continue;
   const idx=pts.indexOf(x);
   const weak=e.kind==='keyword'||e.kind==='context';
-  const why=e.kind==='prerequisite'?(e.to===p.id?'先理解这个':'它建立在这个之上'):e.reason;
+  const why=e.kind==='prerequisite'?(e.to===p.id?t('先理解这个'):t('它建立在这个之上')):e.reason;
   out.push({idx,title:x.title,why,weak,order:idx>=0?(idx===pts.indexOf(p)+1||idx===pts.indexOf(p)-1?0:weak?2:1):3});
  }
  out.sort((a,b)=>a.order-b.order);
@@ -86,7 +86,7 @@ function seaQuizCanAI(){
 }
 function seaSourceLabel(c,p){
  const s=sourceOf(c,p);
- return [s&&s.name||'考点摘录',s&&s.pages&&s.pages[p.page]&&s.pages[p.page].label].filter(Boolean).join('　');
+ return [s&&s.name||t('考点摘录'),s&&s.pages&&s.pages[p.page]&&s.pages[p.page].label].filter(Boolean).join('　');
 }
 function seaAnswerText(q){
  const a=q&&q.answer;
@@ -124,7 +124,7 @@ function seaQuoteHTML(c,p,term){
  const i=needle&&needle.length<=40?text.toLowerCase().indexOf(needle.toLowerCase()):-1;
  if(i>=0)html=h(text.slice(0,i))+'<mark>'+h(text.slice(i,i+needle.length))+'</mark>'+h(text.slice(i+needle.length));
  else html=h(text);
- return `<div class="aq-quote">“${html}”<span>原文对照 · ${h(seaSourceLabel(c,p))}</span></div>`;
+ return `<div class="aq-quote">“${html}”<span>${h(t('原文对照 · {src}',{src:seaSourceLabel(c,p)}))}</span></div>`;
 }
 function seaBranchRef(p){
  const ref=String(p.explanation||p.body||'').trim();
@@ -135,58 +135,58 @@ function seaBranchHTML(c,p,st){
  const b=st.branchQA;
  let body='';
  if(b){
-  if(b.loading)body='<p class="b-a">正在回答…</p>';
+  if(b.loading)body=`<p class="b-a">${h(t('正在回答…'))}</p>`;
   else if(b.answer)body=`<p class="b-q">${h(b.q)}</p><p class="b-a">${h(b.answer)}</p>`;
   else if(b.error)body=`<p class="b-q">${h(b.q)}</p><p class="b-a b-err">${h(b.error)}</p>${b.ref?seaBranchRef(p):''}`;
-  else if(b.local)body=`<p class="b-q">${h(b.q)}</p><p class="b-a">当前未接入模型，分支提问需要 AI；先给出这个考点的原文与讲解，供你对照理解。</p>${seaBranchRef(p)}`;
+  else if(b.local)body=`<p class="b-q">${h(b.q)}</p><p class="b-a">${h(t('当前未接入模型，分支提问需要 AI；先给出这个考点的原文与讲解，供你对照理解。'))}</p>${seaBranchRef(p)}`;
  }
  return `<div class="aq-branch" data-aq-branch ${st.branch?'':'hidden'}>
-  <div class="b-h">⎇ 分支提问 · 不打断主线</div>
+  <div class="b-h">${h(t('⎇ 分支提问 · 不打断主线'))}</div>
   <form class="aq-branch-form" data-aq-branch-form autocomplete="off">
-   <input data-aq-branch-input type="text" maxlength="300" placeholder="例如：这里的条件为什么成立？" aria-label="分支问题">
-   <button type="submit">问一下</button>
+   <input data-aq-branch-input type="text" maxlength="300" placeholder="${h(t('例如：这里的条件为什么成立？'))}" aria-label="${h(t('分支问题'))}">
+   <button type="submit">${h(t('问一下'))}</button>
   </form>
   ${body}
-  <div class="b-f"><small>只继承这道题之前的上下文 · 主线第 ${Math.min(st.step,st.total)} / ${st.total} 题不受影响</small><button type="button" data-aq-branch-close>回到主线</button></div>
+  <div class="b-f"><small>${h(t('只继承这道题之前的上下文 · 主线第 {step} / {total} 题不受影响',{step:Math.min(st.step,st.total),total:st.total}))}</small><button type="button" data-aq-branch-close>${h(t('回到主线'))}</button></div>
  </div>`;
 }
 function seaQuizHTML(c,p){
  const st=seaQuizState(c,p);
  const online=seaQuizCanAI();
  const srcLabel=seaSourceLabel(c,p);
- const head=`<div class="aq-head"><span class="sp"><i></i>${online?'AI 出题 · 自适应':'自适应练习 · 本地题库'}</span><span class="aq-tag">第 ${Math.min(st.step,st.total)} / ${st.total} 题</span></div>`;
- if(st.phase==='empty')return `<div class="ai-q" id="sea-quiz">${head}<p class="aq-q">这个考点还没有可用于出题的题干。<small>可以先在知屿校对补充题目，或在原文中确认关键句。</small></p></div>`;
+ const head=`<div class="aq-head"><span class="sp"><i></i>${h(online?t('AI 出题 · 自适应'):t('自适应练习 · 本地题库'))}</span><span class="aq-tag">${h(t('第 {step} / {total} 题',{step:Math.min(st.step,st.total),total:st.total}))}</span></div>`;
+ if(st.phase==='empty')return `<div class="ai-q" id="sea-quiz">${head}<p class="aq-q">${h(t('这个考点还没有可用于出题的题干。'))}<small>${h(t('可以先在知屿校对补充题目，或在原文中确认关键句。'))}</small></p></div>`;
  const q=st.q||{};
- const kind=q.type==='choice'?'选择':q.type==='multi'?'多选':'填空';
- const from=`出自「${srcLabel||'考点摘录'}」· 答对提升难度，答错回补基础条件${q.fromAI?'　·　AI 生成，可能出错，请以原文为准。':''}`;
+ const kind=q.type==='choice'?t('选择'):q.type==='multi'?t('多选'):t('填空');
+ const from=t('出自「{src}」· 答对提升难度，答错回补基础条件{ai}',{src:srcLabel||t('考点摘录'),ai:q.fromAI?t('　·　AI 生成，可能出错，请以原文为准。'):''});
  let body='';
  if(st.phase==='asking'){
   const answerArea=q.type==='choice'
-   ? `<div class="aq-opt" role="group" aria-label="选项">${(q.options||[]).map((o,k)=>`<button type="button" data-aq-opt="${k}">${h(o)}</button>`).join('')}</div>`
-   : `<form class="aq-form" data-aq-form autocomplete="off"><input data-aq-input type="text" placeholder="输入答案，不区分大小写" aria-label="作答"><button type="submit">核对答案</button></form>`;
+   ? `<div class="aq-opt" role="group" aria-label="${h(t('选项'))}">${(q.options||[]).map((o,k)=>`<button type="button" data-aq-opt="${k}">${h(o)}</button>`).join('')}</div>`
+   : `<form class="aq-form" data-aq-form autocomplete="off"><input data-aq-input type="text" placeholder="${h(t('输入答案，不区分大小写'))}" aria-label="${h(t('作答'))}"><button type="submit">${h(t('核对答案'))}</button></form>`;
   body=`<p class="aq-q"><span class="aq-kind">${kind}</span>${h(q.stem||'')}<small>${h(from)}</small></p>${answerArea}`;
  } else if(st.phase==='loading'){
-  body=`<p class="aq-q"><span class="aq-kind">${kind}</span>${h(q.stem||'')}<small>${h(from)}</small></p><p class="aq-loading">正在准备下一题…</p>`;
+  body=`<p class="aq-q"><span class="aq-kind">${kind}</span>${h(q.stem||'')}<small>${h(from)}</small></p><p class="aq-loading">${h(t('正在准备下一题…'))}</p>`;
  } else {
   const fb=st.fb||{};
-  const tag=fb.ok?'<span class="aq-tag ok">✓ 回答正确</span>':'<span class="aq-tag bad">再想一想</span>';
-  const answerLine=fb.ok?h(fb.answer):`正确答案：${h(fb.answer)}`;
+  const tag=fb.ok?`<span class="aq-tag ok">${h(t('✓ 回答正确'))}</span>`:`<span class="aq-tag bad">${h(t('再想一想'))}</span>`;
+  const answerLine=fb.ok?h(fb.answer):`${h(t('正确答案：'))}${h(fb.answer)}`;
   const explain=fb.explanation||p.explanation||p.body||'';
   const quote=seaQuoteHTML(c,p,fb.answer&&String(fb.answer).length<=30?fb.answer:'');
   const next=st.next||{};
   let nextHtml='';
   if(st.finished){
-   nextHtml=`<div class="aq-next"><span>本轮 ${st.total} 题完成：答对 ${st.correctCount||0} 题。</span><button type="button" data-aq-restart>再练一轮</button></div>`;
+   nextHtml=`<div class="aq-next"><span>${h(t('本轮 {total} 题完成：答对 {correct} 题。',{total:st.total,correct:st.correctCount||0}))}</span><button type="button" data-aq-restart>${h(t('再练一轮'))}</button></div>`;
   } else if(next.action){
    nextHtml=`<div class="aq-next"><span>${h(next.text||'')}</span><button type="button" data-aq-next>${h(next.action)}</button></div>`;
   } else {
-   nextHtml=`<div class="aq-next"><span>${h(next.text||'这个考点暂时没有更多可用题目了。')}</span><button type="button" data-aq-restart>再练一轮</button></div>`;
+   nextHtml=`<div class="aq-next"><span>${h(next.text||t('这个考点暂时没有更多可用题目了。'))}</span><button type="button" data-aq-restart>${h(t('再练一轮'))}</button></div>`;
   }
   body=`<p class="aq-q"><span class="aq-kind">${kind}</span>${h(q.stem||'')}<small>${h(from)}</small></p>
    <div class="aq-fb ${fb.ok?'ok':'bad'}" role="status"><div class="fb-t">${tag}<b>${answerLine}</b></div>${explain?`<p>${h(explain)}</p>`:''}${quote}</div>
    <div class="aq-sync">${h(fb.sync||'')}</div>${nextHtml}`;
  }
- return `<div class="ai-q" id="sea-quiz">${head}${body}${seaBranchHTML(c,p,st)}<button type="button" class="aq-branch-btn" data-aq-branch-toggle aria-expanded="${st.branch}">⎇ 从这道题分出一个问题</button></div>`;
+ return `<div class="ai-q" id="sea-quiz">${head}${body}${seaBranchHTML(c,p,st)}<button type="button" class="aq-branch-btn" data-aq-branch-toggle aria-expanded="${st.branch}">${h(t('⎇ 从这道题分出一个问题'))}</button></div>`;
 }
 function seaRedraw(){
  const v=seaVisit;if(!v)return;
@@ -199,7 +199,7 @@ function seaRedraw(){
   const node=root.querySelector(`.v-node[data-vi="${i}"]`);if(!node)return;
   const ok=!!(x.track&&x.track.ok===true);
   node.classList.toggle('unread',!ok);
-  node.setAttribute('title',`${x.title} · ${ok?'已练对':missed(x)?'待重练':'待复习'}`);
+  node.setAttribute('title',`${x.title} · ${ok?t('已练对'):missed(x)?t('待重练'):t('待复习')}`);
  });
  const known=v.pts.filter(x=>x.track&&x.track.ok===true).length;
  const strong=root.querySelector('.v-progress strong');if(strong)strong.textContent=`${known} / ${v.pts.length}`;
@@ -232,12 +232,12 @@ async function seaQuizAnswer(kind,val){
  const kp=typeof pointKpId==='function'?pointKpId(v.p):'kp-none';
  const delta=before===after?`${after}%`:`${before}% → ${after}%`;
  st.fb.sync=!recorded
-  ? `练习记录未写入，知屿 · ${kp} 掌握度保持 ${after}%`
+  ? t('练习记录未写入，知屿 · {kp} 掌握度保持 {pct}%',{kp,pct:after})
   : ok
-   ? `已同步：知屿 · ${kp} 掌握度 ${delta}　｜　复习计划 · 今日课业已更新`
-   : `已同步：知屿 · ${kp} 掌握度 ${delta}　｜　错题本 +1`;
+   ? t('已同步：知屿 · {kp} 掌握度 {delta}　｜　复习计划 · 今日课业已更新',{kp,delta})
+   : t('已同步：知屿 · {kp} 掌握度 {delta}　｜　错题本 +1',{kp,delta});
  const nextP=v.pts[(v.index+1)%v.pts.length];
- st.next={text:ok?`答对，下一题提升难度${nextP&&nextP.id!==v.p.id?` —— ${String(nextP.title||'').split(' · ')[0]}`:''}`:'答错，下一题回补基础条件',action:ok?'继续作答 →':'再做一道基础题 →'};
+ st.next={text:ok?t('答对，下一题提升难度{next}',{next:nextP&&nextP.id!==v.p.id?` —— ${String(nextP.title||'').split(' · ')[0]}`:''}):t('答错，下一题回补基础条件'),action:ok?t('继续作答 →'):t('再做一道基础题 →')};
  st.phase='answered';
  st.finished=st.step>=st.total;
  seaRedraw();
@@ -270,7 +270,7 @@ async function seaQuizAdvance(){
  }
  st.busy=false;
  if(!next){
-  st.step=Math.max(1,st.step-1);st.q=prev;st.phase='answered';st.finished=false;st.fb=prevFb;st.next={text:'这个考点暂时没有更多可用题目了。',action:null};
+  st.step=Math.max(1,st.step-1);st.q=prev;st.phase='answered';st.finished=false;st.fb=prevFb;st.next={text:t('这个考点暂时没有更多可用题目了。'),action:null};
   seaRedraw();return;
  }
  st.q=next;st.phase='asking';st.loadingPrev=null;
@@ -299,82 +299,83 @@ async function seaBranchAsk(text){
  if(seaQuizCanAI()){
   try{
    const payload={course:v.c.name,point:{title:v.p.title,body:v.p.body,quote:v.p.quote,source:seaSourceLabel(v.c,v.p)},question:{stem:st.q&&st.q.stem||'',answer:st.q&&st.q.answer||''},branch:question};
-   const reply=await globalThis.aiAsk(ai,'你是大学期末复习助教。用户提供的 JSON 是一道正在练习的题目和一个分支提问。只依据该考点的材料用简洁中文纯文本回答分支问题，不要改动主线题目，也不要编造材料里没有的知识；材料不足时直接说明。',JSON.stringify(payload));
+   const reply=await globalThis.aiAsk(ai,t('你是大学期末复习助教。用户提供的 JSON 是一道正在练习的题目和一个分支提问。只依据该考点的材料用简洁中文纯文本回答分支问题，不要改动主线题目，也不要编造材料里没有的知识；材料不足时直接说明。'),JSON.stringify(payload));
    st.branchQA={q:question,answer:reply,loading:false};
-  }catch(e){st.branchQA={q:question,error:(e&&e.message)||'暂时无法回答，请稍后重试。',loading:false,ref:true}}
+  }catch(e){st.branchQA={q:question,error:(e&&e.message)||t('暂时无法回答，请稍后重试。'),loading:false,ref:true}}
  }else{
   st.branchQA={q:question,local:true,loading:false,ref:true};
  }
  seaRedraw();
 }
 function seaReadingHTML(c,pts,edges,byId,p,index){
+ const tk=(s,vars)=>typeof t==='function'?t(s,vars):String(s).replace(/\{(\w+)\}/g,(m0,k)=>vars&&Object.prototype.hasOwnProperty.call(vars,k)?String(vars[k]):m0);
  const src=sourceOf(c,p),ex=p.explanation&&p.explanation!==p.body?p.explanation:'';
  const abbr=seaAbbr(p);
- return `<div class="v-order"><span>考点 <b>${seaPad(index+1)}</b> / ${seaPad(pts.length)}</span>
-  <div class="v-step"><a class="v-back" href="#atlas/${h(c.id)}/${h(p.id)}" title="在知屿查看这个考点">回到知屿</a>
-  <button type="button" data-vstep="-1" aria-label="上一个考点">${ico('left',16)}</button>
-  <button type="button" data-vstep="1" aria-label="下一个考点">${ico('right',16)}</button></div></div>
+ return `<div class="v-order"><span>${h(tk('考点'))} <b>${seaPad(index+1)}</b> / ${seaPad(pts.length)}</span>
+  <div class="v-step"><a class="v-back" href="#atlas/${h(c.id)}/${h(p.id)}" title="${h(tk('在知屿查看这个考点'))}">${h(tk('回到知屿'))}</a>
+  <button type="button" data-vstep="-1" aria-label="${h(tk('上一个考点'))}">${ico('left',16)}</button>
+  <button type="button" data-vstep="1" aria-label="${h(tk('下一个考点'))}">${ico('right',16)}</button></div></div>
  <article class="v-term"><div aria-live="polite">
   <h2 class="v-name">${h(p.title)}${abbr&&p.title.toUpperCase().includes(abbr)?`<span class="v-abbr">${abbr}</span>`:''}</h2>
   ${p.section?`<i class="v-latin">${h(p.section)}</i>`:''}
   <p class="v-desc">${h(p.body)}</p>${ex?`<p class="v-desc">${h(ex)}</p>`:''}</div>
-  ${p.quote||src?`<button type="button" class="v-source" aria-expanded="false" aria-controls="v-quote">${ico('file',15)}${h(src?.name||'资料摘录')}　${h(src?.pages?.[p.page]?.label||'')} ${ico('down',14)}</button>
-  <p class="v-excerpt" id="v-quote" hidden>${h(p.quote||'这一段没有单独摘录，点开资料可看上下文。')}</p>`:''}
+  ${p.quote||src?`<button type="button" class="v-source" aria-expanded="false" aria-controls="v-quote">${ico('file',15)}${h(src?.name||tk('资料摘录'))}　${h(src?.pages?.[p.page]?.label||'')} ${ico('down',14)}</button>
+  <p class="v-excerpt" id="v-quote" hidden>${h(p.quote||tk('这一段没有单独摘录，点开资料可看上下文。'))}</p>`:''}
  </article>
  <div class="v-action">${seaQuizHTML(c,p)}
-  <button type="button" class="v-study" data-do="sea-study">${ico('flash',17)}${pts.length>1?'开始串联练习':'开始考点练习'}</button>
-  ${pts.length>1?`<button type="button" class="v-outline" data-do="outline-sea">${ico('book',16)}全组串讲</button>`:''}</div>
- <section class="v-relations"><h3 class="v-topic">${ico('link',17)}关联考点</h3>
-  <div class="v-links">${seaRelations(c,edges,byId,p,pts)||'<p class="v-none">暂时没有发现可靠关联，可以继续补充同一主题的资料。</p>'}</div></section>
- <p class="v-note">星图顺序按前置知识、原文提及、共同关键词整理；虚线为同组快捷方式，可点开出处核对。</p>`;
+  <button type="button" class="v-study" data-do="sea-study">${ico('flash',17)}${h(tk(pts.length>1?'开始串联练习':'开始考点练习'))}</button>
+  ${pts.length>1?`<button type="button" class="v-outline" data-do="outline-sea">${ico('book',16)}${h(tk('全组串讲'))}</button>`:''}</div>
+ <section class="v-relations"><h3 class="v-topic">${ico('link',17)}${h(tk('关联考点'))}</h3>
+  <div class="v-links">${seaRelations(c,edges,byId,p,pts)||`<p class="v-none">${h(tk('暂时没有发现可靠关联，可以继续补充同一主题的资料。'))}</p>`}</div></section>
+ <p class="v-note">${h(tk('星图顺序按前置知识、原文提及、共同关键词整理；虚线为同组快捷方式，可点开出处核对。'))}</p>`;
 }
 function seaView(c){
  if(!c.points.length)return studyTitle(c,true)+`<section class="panel">${noPoints(c)}</section>`;
  const {byId,topics,edges}=connectionsFor(c);
  const fromRoute=byId.get(route[2]);
  const weakest=ranking(c).find(p=>missed(p)||!p.track?.ok);
- const topic=topics.find(t=>t.ids.includes((fromRoute||weakest)?.id))||topics[0];
+ const topic=topics.find(tp=>tp.ids.includes((fromRoute||weakest)?.id))||topics[0];
  const pts=topic.ids.map(id=>byId.get(id)),p=fromRoute||pts[0],index=Math.max(0,pts.indexOf(p));
  seaVisit={c,topic,index,pts,p,topics,byId,edges};
  const position=topics.indexOf(topic);
- const labels=topics.map((t,i)=>[t.ids[0],`${i+1}. ${t.title}（${t.ids.length} 个考点）`]);
+ const labels=topics.map((tp,i)=>[tp.ids[0],t('{n}. {title}（{count} 个考点）',{n:i+1,title:tp.title,count:tp.ids.length})]);
  const known=pts.filter(x=>x.track?.ok).length;
  const wrongAll=state.courses.filter(x=>x.sample==null).reduce((a,x)=>a+stats(x).wrong,0);
  return `<div id="voyager">
  <header class="v-nav">
-  <a class="v-mark" href="#home"><svg viewBox="0 0 42 46" aria-hidden="true"><path d="M20 4 3 30l17-4Z" fill="#dbeafe"/><path d="m23 13 14 17-14-4z" fill="#91b4da"/><path d="M1 32q20 6 40 0l-8 9H10z" fill="#eacc9a"/><path d="M32 1q.6 7.2 8 8-7.4.8-8 8-.8-7.2-8-8 7.2-.8 8-8" fill="#f3d89e"/></svg>知屿行舟</a>
+  <a class="v-mark" href="#home"><svg viewBox="0 0 42 46" aria-hidden="true"><path d="M20 4 3 30l17-4Z" fill="#dbeafe"/><path d="m23 13 14 17-14-4z" fill="#91b4da"/><path d="M1 32q20 6 40 0l-8 9H10z" fill="#eacc9a"/><path d="M32 1q.6 7.2 8 8-7.4.8-8 8-.8-7.2-8-8 7.2-.8 8-8" fill="#f3d89e"/></svg>${h(t('知屿行舟'))}</a>
   <div class="v-navlist" id="v-navlist">
-   <nav aria-label="知新"><span>知新</span><a href="#home">我的资料</a><a href="#atlas/${h(c.id)}">知屿</a><a href="#sea/${h(c.id)}" aria-current="page">行海</a><a href="#darkroom">线索</a><a href="#shelf">观澜</a></nav>
-   <nav aria-label="温故"><span>温故</span><a href="#plan">复习计划</a><a href="#wrong">错题本${wrongAll?` <em>${wrongAll}</em>`:''}</a></nav>
-   <button type="button" class="v-nav-settings" data-do="settings" aria-label="设置与备份">${ico('gear',16)}设置与备份</button>
+   <nav aria-label="${h(t('知新'))}"><span>${h(t('知新'))}</span><a href="#home">${h(t('我的资料'))}</a><a href="#atlas/${h(c.id)}">${h(t('知屿'))}</a><a href="#sea/${h(c.id)}" aria-current="page">${h(t('行海'))}</a><a href="#darkroom">${h(t('线索'))}</a><a href="#shelf">${h(t('观澜'))}</a></nav>
+   <nav aria-label="${h(t('温故'))}"><span>${h(t('温故'))}</span><a href="#plan">${h(t('复习计划'))}</a><a href="#wrong">${h(t('错题本'))}${wrongAll?` <em>${wrongAll}</em>`:''}</a></nav>
+   <button type="button" class="v-nav-settings" data-do="settings" aria-label="${h(t('设置与备份'))}">${ico('gear',16)}${h(t('设置与备份'))}</button>
   </div>
   <div class="v-tools">
-   <button type="button" data-do="search-all" aria-label="搜索资料" title="搜索资料">${ico('search',19)}</button>
-   ${guestLock(`<button type="button" data-do="generate" data-c="${h(c.id)}" class="v-upload" aria-label="AI 生成考点" title="AI 生成考点">${ico('ai',18)}<span>AI 生成</span></button>`)}
-   ${guestLock(`<button type="button" data-do="add" aria-label="添加资料" title="添加资料">${ico('plus',19)}<span>添加资料</span></button>`)}
-   <button type="button" data-do="course-menu" data-c="${h(c.id)}" aria-label="课程选项" title="课程选项">${ico('more',19)}</button>
-   <button type="button" class="v-user" data-do="settings" aria-label="设置与备份" title="设置与备份">${h(Array.from(state.name)[0]||'同')}</button>
-   <button type="button" class="v-menu" aria-label="学习导航" aria-expanded="false" aria-controls="v-navlist">${ico('menu',20)}</button>
+   <button type="button" data-do="search-all" aria-label="${h(t('搜索资料'))}" title="${h(t('搜索资料'))}">${ico('search',19)}</button>
+   ${guestLock(`<button type="button" data-do="generate" data-c="${h(c.id)}" class="v-upload" aria-label="${h(t('AI 生成考点'))}" title="${h(t('AI 生成考点'))}">${ico('ai',18)}<span>${h(t('AI 生成'))}</span></button>`)}
+   ${guestLock(`<button type="button" data-do="add" aria-label="${h(t('添加资料'))}" title="${h(t('添加资料'))}">${ico('plus',19)}<span>${h(t('添加资料'))}</span></button>`)}
+   <button type="button" data-do="course-menu" data-c="${h(c.id)}" aria-label="${h(t('课程选项'))}" title="${h(t('课程选项'))}">${ico('more',19)}</button>
+   <button type="button" class="v-user" data-do="settings" aria-label="${h(t('设置与备份'))}" title="${h(t('设置与备份'))}">${h(Array.from(state.name)[0]||t('同'))}</button>
+   <button type="button" class="v-menu" aria-label="${h(t('学习导航'))}" aria-expanded="false" aria-controls="v-navlist">${ico('menu',20)}</button>
   </div>
  </header>
  <main class="v-atlas">
-  <section class="v-sky" aria-label="知识星图">
+  <section class="v-sky" aria-label="${h(t('知识星图'))}">
    <canvas id="v-field" aria-hidden="true"></canvas>
    <div class="v-top">
-    <div><div class="v-meta">${ico('book',17)}<label class="v-course" title="切换课程"><span>${h(c.name)}${c.sample!=null?' · 示例':''}</span>${ico('down',14)}<select id="choose-course" aria-label="切换课程">${pick(orderedCourses().map(x=>[x.id,x.name]),c.id)}</select></label><i>/</i>
-     <label class="v-topic-select" title="${h(topic.title)}"><span aria-hidden="true">第 ${position+1} 组 · ${h(topic.title)}</span>${ico('down',14)}<select id="sea-topic" aria-label="切换学习主题">${pick(labels,topic.ids[0])}</select></label></div>
+    <div><div class="v-meta">${ico('book',17)}<label class="v-course" title="${h(t('切换课程'))}"><span>${h(c.name)}${c.sample!=null?` · ${h(t('示例'))}`:''}</span>${ico('down',14)}<select id="choose-course" aria-label="${h(t('切换课程'))}">${pick(orderedCourses().map(x=>[x.id,x.name]),c.id)}</select></label><i>/</i>
+     <label class="v-topic-select" title="${h(topic.title)}"><span aria-hidden="true">${h(t('第 {n} 组 · {title}',{n:position+1,title:topic.title}))}</span>${ico('down',14)}<select id="sea-topic" aria-label="${h(t('切换学习主题'))}">${pick(labels,topic.ids[0])}</select></label></div>
      <h1>${h(topic.title)}</h1></div>
-    <div class="v-progress"><div>已练对 <strong>${known} / ${pts.length}</strong></div><progress max="${pts.length}" value="${known}" aria-label="本组已练对进度"></progress></div>
+    <div class="v-progress"><div>${h(t('已练对'))} <strong>${known} / ${pts.length}</strong></div><progress max="${pts.length}" value="${known}" aria-label="${h(t('本组已练对进度'))}"></progress></div>
    </div>
-   <div class="v-map" role="group" aria-label="知识星图，选择考点查看讲解">
+   <div class="v-map" role="group" aria-label="${h(t('知识星图，选择考点查看讲解'))}">
     <svg class="v-wire" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">${seaWires(pts,edges,index)}</svg>
     ${seaNodes(pts,index)}</div>
    <div class="v-colophon">
-    <div class="v-legend"><span>${ico('target',15)}当前考点</span><span><i></i>已练对</span><span><i class="dim"></i>待复习</span></div>
-    <button type="button" class="v-modes" aria-pressed="true" title="显示或隐藏星图刻度与经纬线">${ico('compass',17)}<span>隐藏网格</span></button>
+    <div class="v-legend"><span>${ico('target',15)}${h(t('当前考点'))}</span><span><i></i>${h(t('已练对'))}</span><span><i class="dim"></i>${h(t('待复习'))}</span></div>
+    <button type="button" class="v-modes" aria-pressed="true" title="${h(t('显示或隐藏星图刻度与经纬线'))}">${ico('compass',17)}<span>${h(t('隐藏网格'))}</span></button>
    </div>
   </section>
-  <aside class="v-reading" aria-label="考点讲解">${seaReadingHTML(c,pts,edges,byId,p,index)}</aside>
+  <aside class="v-reading" aria-label="${h(t('考点讲解'))}">${seaReadingHTML(c,pts,edges,byId,p,index)}</aside>
  </main>
 </div>`;
 }
@@ -392,10 +393,10 @@ function seaSelect(i){
 }
 function reflectText(p,edge,x){
  const a='「'+h(p.title)+'」', b='「'+h(x.title)+'」';
- if(edge.kind==='prerequisite')return `解释${edge.to===p.id?a:b}时，用到了${edge.to===p.id?b:a}的哪个条件？`;
- if(edge.kind==='mention')return `${edge.to===p.id?a:b}的原文为什么要提到${edge.to===p.id?b:a}？`;
- if(edge.kind==='keyword')return `${a}与${b}用到了相同的词，在两处的含义有什么区别？`;
- return `用自己的话说说，${a}和${b}分别解决了什么问题？`;
+ if(edge.kind==='prerequisite')return t('解释{a}时，用到了{b}的哪个条件？',{a:edge.to===p.id?a:b,b:edge.to===p.id?b:a});
+ if(edge.kind==='mention')return t('{a}的原文为什么要提到{b}？',{a:edge.to===p.id?a:b,b:edge.to===p.id?b:a});
+ if(edge.kind==='keyword')return t('{a}与{b}用到了相同的词，在两处的含义有什么区别？',{a,b});
+ return t('用自己的话说说，{a}和{b}分别解决了什么问题？',{a,b});
 }
 async function studyPath(){
  const {c,pts,p}=seaVisit;
@@ -429,19 +430,19 @@ function openOutline(){
  const {byId,edges}=connectionsFor(c);
  const {center,rows,ties}=topicOutline(pts,edges);
  const title=x=>'「'+h(x.title)+'」';
- const anchor=ties.length?`以${title(center)}为线索，重点对照${[...new Set(ties.map(e=>title(byId.get(e.from===center.id?e.to:e.from))))].join('、')}。`:
- `按本组内容逐项对照，从${title(pts[0])}读到${title(pts.at(-1))}。`;
+ const anchor=ties.length?t('以{center}为线索，重点对照{others}。',{center:title(center),others:[...new Set(ties.map(e=>title(byId.get(e.from===center.id?e.to:e.from))))].join('、')}):
+ t('按本组内容逐项对照，从{first}读到{last}。',{first:title(pts[0]),last:title(pts.at(-1))});
  const passage=rows.map(({p,link,focus},i)=>`<div class="outline-item">
- ${link?`<div class="outline-bridge">${ico('link',14)}<b>${h(edgeLabels[link.kind])}</b><span>${h(link.reason)}</span></div>`:''}
+ ${link?`<div class="outline-bridge">${ico('link',14)}<b>${h(t(edgeLabels[link.kind]))}</b><span>${h(link.reason)}</span></div>`:''}
  <div class="outline-title"><span>${i+1}</span><a href="#sea/${h(c.id)}/${h(p.id)}">${h(p.title)} ${ico('right',14)}</a></div>
  <div class="outline-fact"><p>${h(focus)}</p>${reference(c,p)}</div></div>`).join('');
  pop('全组串讲',`<div class="outline-view"><p class="note">${anchor}</p>
- <div class="between"><b>${pts.length} 个考点 · ${new Set(pts.map(x=>x.sourceId)).size} 份资料</b>
- <button class="textlink" id="recall" aria-pressed="false">隐藏释义，试着复述</button></div>
+ <div class="between"><b>${h(t('{points} 个考点 · {materials} 份资料',{points:pts.length,materials:new Set(pts.map(x=>x.sourceId)).size}))}</b>
+ <button class="textlink" id="recall" aria-pressed="false">${h(t('隐藏释义，试着复述'))}</button></div>
  ${passage}<div class="actions">${btn('close','返回阅读','','white')}${btn('sea-study','串联练习','flash')}</div></div>`,'wide');
  $('#recall').onclick=e=>{
   const hidden=$('.outline-view').classList.toggle('recalling');
   e.currentTarget.setAttribute('aria-pressed',hidden);
-  e.currentTarget.textContent=hidden?'显示全部释义':'隐藏释义，试着复述';
+  e.currentTarget.textContent=hidden?t('显示全部释义'):t('隐藏释义，试着复述');
  };
 }

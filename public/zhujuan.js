@@ -9,8 +9,8 @@
 
   // D5 同族分版话术（评审 honest-6 同款）：账户版页脚不说「本机工作区」，本机原样。
   const zoneName = () => {
-    try { if (typeof accountMode !== "undefined" && accountMode) return "服务器上的个人空间"; } catch (e) {}
-    return "本机工作区";
+    try { if (typeof accountMode !== "undefined" && accountMode) return t("服务器上的个人空间"); } catch (e) {}
+    return t("本机工作区");
   };
 
   function parseDay(value) {
@@ -37,16 +37,16 @@
 
   function dueInfo(point) {
     const next = parseDay(point.track && point.track.next);
-    if (!next) return { label: "待温", due: false };
+    if (!next) return { label: t("待温"), due: false };
     const diff = diffDays(currentDay(), next);
-    if (diff <= 0) return { label: diff === 0 ? "今日" : `逾 ${-diff} 日`, due: true };
-    return { label: diff === 1 ? "明日" : `${diff} 日后`, due: false };
+    if (diff <= 0) return { label: diff === 0 ? t("今日") : t("逾 {n} 日", { n: -diff }), due: true };
+    return { label: diff === 1 ? t("明日") : t("{n} 日后", { n: diff }), due: false };
   }
 
   function ageInfo(point) {
     const days = daysAgo(point.track && point.track.day);
     if (days === null) return { days: null, label: "" };
-    return { days, label: days === 0 ? "今日" : `${days} 日前` };
+    return { days, label: days === 0 ? t("今日") : t("{n} 日前", { n: days }) };
   }
 
   function missedRows() {
@@ -85,20 +85,20 @@
       if (nearest === null || left < nearest) nearest = left;
     }
     if (nearest === null) {
-      return `<p class="zj-exam-tag" aria-label="还没安排考试">
-        <span class="zj-exam-tag__ridge">最近考期</span>
-        <span class="zj-exam-tag__days">尚未排定</span>
+      return `<p class="zj-exam-tag" aria-label="${h(t("还没安排考试"))}">
+        <span class="zj-exam-tag__ridge">${h(t("最近考期"))}</span>
+        <span class="zj-exam-tag__days">${h(t("尚未排定"))}</span>
       </p>`;
     }
     if (nearest === 0) {
-      return `<p class="zj-exam-tag" aria-label="最近大考今日开考">
-        <span class="zj-exam-tag__ridge">距最近大考</span>
-        <span class="zj-exam-tag__days"><b>今日</b> 开考</span>
+      return `<p class="zj-exam-tag" aria-label="${h(t("最近大考今日开考"))}">
+        <span class="zj-exam-tag__ridge">${h(t("距最近大考"))}</span>
+        <span class="zj-exam-tag__days"><b>${h(t("今日"))}</b> ${h(t("开考"))}</span>
       </p>`;
     }
-    return `<p class="zj-exam-tag" aria-label="距最近大考 ${nearest} 日">
-      <span class="zj-exam-tag__ridge">距最近大考</span>
-      <span class="zj-exam-tag__days"><b data-head-days>${nearest}</b> 日</span>
+    return `<p class="zj-exam-tag" aria-label="${h(t("距最近大考 {n} 日", { n: nearest }))}">
+      <span class="zj-exam-tag__ridge">${h(t("距最近大考"))}</span>
+      <span class="zj-exam-tag__days"><b data-head-days>${nearest}</b> ${h(t("日"))}</span>
     </p>`;
   }
 
@@ -108,19 +108,19 @@
     const seaHref = selected ? `#sea/${h(selected.id)}` : "#home";
     return `<header class="zj-header">
       <div class="wrap zj-header__inner">
-        <a class="brand" href="#home" aria-label="知屿行舟 · 朱卷勘误">
+        <a class="brand" href="#home" aria-label="${h(t("知屿行舟 · 朱卷勘误"))}">
           <span class="brand__disc" aria-hidden="true"><img src="assets/logo-mark.png" alt=""></span>
           <span class="brand__text">
-            <span class="brand__name">知屿行舟</span>
-            <span class="zj-brand__sub">朱卷勘误 · 错题本</span>
+            <span class="brand__name">${h(t("知屿行舟"))}</span>
+            <span class="zj-brand__sub">${h(t("朱卷勘误 · 错题本"))}</span>
           </span>
         </a>
-        <nav class="site-nav" aria-label="主导航">
-          <a href="${courseHref}">知屿</a>
-          <a href="${seaHref}">行海</a>
-          <a href="#shelf">观澜</a>
-          <a href="#plan">复习计划</a>
-          <a href="#wrong" aria-current="page">错题本</a>
+        <nav class="site-nav" aria-label="${h(t("主导航"))}">
+          <a href="${courseHref}">${h(t("知屿"))}</a>
+          <a href="${seaHref}">${h(t("行海"))}</a>
+          <a href="#shelf">${h(t("观澜"))}</a>
+          <a href="#plan">${h(t("复习计划"))}</a>
+          <a href="#wrong" aria-current="page">${h(t("错题本"))}</a>
         </nav>
         ${examTag()}
       </div>
@@ -130,25 +130,25 @@
   function footerMarkup() {
     return `<footer class="zj-footer">
       <div class="wrap zj-footer__inner">
-        <p class="zj-footer__mark">朱卷勘误</p>
-        <p class="zj-footer__note">题目、原文与作答记录，都来自${zoneName()}。练对一处，才从这一卷里移走一处。</p>
-        <nav class="zj-footer__nav" aria-label="页脚导航">
-          <a href="#plan">青灯课历</a>
-          <a href="#wrong">错题本</a>
-          <a href="#tide">记忆潮汐</a>
-          <a href="#shelf">观澜</a>
-          <a href="#home">我的资料</a>
+        <p class="zj-footer__mark">${h(t("朱卷勘误"))}</p>
+        <p class="zj-footer__note">${h(t("题目、原文与作答记录，都来自{zone}。练对一处，才从这一卷里移走一处。", { zone: zoneName() }))}</p>
+        <nav class="zj-footer__nav" aria-label="${h(t("页脚导航"))}">
+          <a href="#plan">${h(t("青灯课历"))}</a>
+          <a href="#wrong">${h(t("错题本"))}</a>
+          <a href="#tide">${h(t("记忆潮汐"))}</a>
+          <a href="#shelf">${h(t("观澜"))}</a>
+          <a href="#home">${h(t("我的资料"))}</a>
         </nav>
       </div>
     </footer>`;
   }
 
   function titleOf(point) {
-    return point.title || point.section || point.blank || point.question || "未名错题";
+    return point.title || point.section || point.blank || point.question || t("未名错题");
   }
 
   function sectionOf(point) {
-    return point.section || "未分章";
+    return point.section || t("未分章");
   }
 
   function stemOf(point) {
@@ -163,7 +163,7 @@
 
   function lastOf(point) {
     const value = String((point.track && point.track.last) || "").trim();
-    return value || "未记下";
+    return value || t("未记下");
   }
 
   function quoteOf(point) {
@@ -186,33 +186,33 @@
     const age = ageInfo(p);
     const quote = quoteOf(p);
     const cite = sourceLabel(c, p);
-    const hint = [`错 ${missTimes(p)} 次`];
-    if (age.label) hint.push(`上次 ${age.label}`);
+    const hint = [t("错 {n} 次", { n: missTimes(p) })];
+    if (age.label) hint.push(t("上次 {when}", { when: age.label }));
     const kp = pointKpId(p);
     const mastery = pointMastery(p);
     return `<article class="error-card" data-kp="${h(kp)}">
       <div class="error-card__top">
         <span class="due-chip${due.due ? " due-chip--today" : ""}">${h(due.label)}</span>
         <span class="error-card__course">${h(c.name)} · ${h(sectionOf(p))}</span>
-        <span class="error-card__kp" title="共享知识点 ID 与掌握度">${h(kp)} · 掌握度 ${mastery}%</span>
+        <span class="error-card__kp" title="${h(t("共享知识点 ID 与掌握度"))}">${h(kp)} · ${h(t("掌握度 {n}%", { n: mastery }))}</span>
       </div>
       <h3 class="error-card__title">${h(titleOf(p))}</h3>
       <p class="error-card__stem">${h(stemOf(p))}</p>
       <div class="error-card__answers">
         <p class="answer-row answer-row--wrong">
-          <span class="answer-mark" aria-hidden="true">误</span>
-          <span class="answer-row__label">上次作答</span>
+          <span class="answer-mark" aria-hidden="true">${h(t("误"))}</span>
+          <span class="answer-row__label">${h(t("上次作答"))}</span>
           <b>${h(lastOf(p))}</b>
         </p>
         <p class="answer-row answer-row--right">
-          <span class="answer-mark answer-mark--right" aria-hidden="true">正</span>
-          <span class="answer-row__label">参考答案</span>
+          <span class="answer-mark answer-mark--right" aria-hidden="true">${h(t("正"))}</span>
+          <span class="answer-row__label">${h(t("参考答案"))}</span>
           <b>${h(answerOf(p))}</b>
         </p>
       </div>
-      ${quote ? `<blockquote class="source-quote">${h(quote)}<cite>${h(cite || "原文出处")}</cite></blockquote>` : ""}
+      ${quote ? `<blockquote class="source-quote">${h(quote)}<cite>${h(cite || t("原文出处"))}</cite></blockquote>` : ""}
       <div class="error-card__actions">
-        <a class="btn btn--ink" href="#wrong/${h(c.id)}/${h(p.id)}">展开校记 →</a>
+        <a class="btn btn--ink" href="#wrong/${h(c.id)}/${h(p.id)}">${h(t("展开校记 →"))}</a>
         <span class="error-card__hint">${h(hint.join(" · "))}</span>
       </div>
     </article>`;
@@ -232,8 +232,8 @@
     const oldest = oldestDays(rows);
     const first = rows.find((row) => dueInfo(row.p).due) || rows[0] || null;
     const startHref = first ? `#wrong/${h(first.c.id)}/${h(first.p.id)}` : "#home";
-    const startLabel = rows.length ? (due ? "从今日错题开始 →" : "从待温错题开始 →") : "回我的资料，添一门课 →";
-    const heroSecondary = `<a class="text-link" href="#plan">回青灯课历，看七日安排 →</a>`;
+    const startLabel = rows.length ? (due ? t("从今日错题开始 →") : t("从待温错题开始 →")) : t("回我的资料，添一门课 →");
+    const heroSecondary = `<a class="text-link" href="#plan">${h(t("回青灯课历，看七日安排 →"))}</a>`;
     const tabs = [];
     const seen = new Map();
     for (const row of rows) {
@@ -251,34 +251,34 @@
       <section class="zj-hero" aria-labelledby="errors-hero-title">
         <div class="wrap zj-hero__inner">
           <div class="zj-hero__copy">
-            <p class="zj-kicker">错题本 · 朱卷勘误</p>
-            <h1 id="errors-hero-title">错处<span class="zj-red">圈出来</span>，<br>才算读过。</h1>
-            <p class="zj-hero__lede">每道错题都先回到原文，核对上次作答，最后合卷重做。练对一处，才从这一卷里移走一处。</p>
+            <p class="zj-kicker">${h(t("错题本 · 朱卷勘误"))}</p>
+            <h1 id="errors-hero-title">${h(t("错处"))}<span class="zj-red">${h(t("圈出来"))}</span>${h(t("，"))}<br>${h(t("才算读过。"))}</h1>
+            <p class="zj-hero__lede">${h(t("每道错题都先回到原文，核对上次作答，最后合卷重做。练对一处，才从这一卷里移走一处。"))}</p>
             <div class="zj-actions">
               <a class="btn btn--ink" href="${startHref}">${h(startLabel)}</a>
               ${heroSecondary}
             </div>
-            <dl class="zj-facts" aria-label="错题概况">
-              <div><dt>待温错题</dt><dd><b data-fact="pending">${rows.length}</b> 道</dd></div>
-              <div><dt>今日当温</dt><dd><b data-fact="due">${due}</b> 道</dd></div>
-              <div><dt>错处合计</dt><dd><b data-fact="wrong">${wrong}</b> 次</dd></div>
-              <div><dt>最久未温</dt><dd><b data-fact="oldest">${oldest}</b> 日</dd></div>
+            <dl class="zj-facts" aria-label="${h(t("错题概况"))}">
+              <div><dt>${h(t("待温错题"))}</dt><dd><b data-fact="pending">${rows.length}</b> ${h(t("道"))}</dd></div>
+              <div><dt>${h(t("今日当温"))}</dt><dd><b data-fact="due">${due}</b> ${h(t("道"))}</dd></div>
+              <div><dt>${h(t("错处合计"))}</dt><dd><b data-fact="wrong">${wrong}</b> ${h(t("次"))}</dd></div>
+              <div><dt>${h(t("最久未温"))}</dt><dd><b data-fact="oldest">${oldest}</b> ${h(t("日"))}</dd></div>
             </dl>
           </div>
           <div class="zj-hero__art">
-            <div class="zj-art" role="img" aria-label="一册悬挂的朱红考卷封面，米白题签上写着朱卷，底部盖着勘印">
+            <div class="zj-art" role="img" aria-label="${h(t("一册悬挂的朱红考卷封面，米白题签上写着朱卷，底部盖着勘印"))}">
               <span class="zj-art__mount" aria-hidden="true"></span>
               <span class="zj-art__paper" aria-hidden="true"></span>
               <span class="zj-art__cord zj-art__cord--l" aria-hidden="true"></span>
               <span class="zj-art__cord zj-art__cord--r" aria-hidden="true"></span>
               <span class="zj-art__rod" aria-hidden="true"></span>
               <div class="zj-art__cover" aria-hidden="true">
-                <span class="zj-art__school">知屿行舟 · 错题本</span>
-                <span class="zj-art__no">共 ${rows.length} 则</span>
-                <span class="zj-art__slip">朱卷</span>
-                <span class="zj-art__vertical">勘误录</span>
-                <span class="zj-art__seal">勘</span>
-                <span class="zj-art__foot">错题重校</span>
+                <span class="zj-art__school">${h(t("知屿行舟 · 错题本"))}</span>
+                <span class="zj-art__no">${h(t("共 {n} 则", { n: rows.length }))}</span>
+                <span class="zj-art__slip">${h(t("朱卷"))}</span>
+                <span class="zj-art__vertical">${h(t("勘误录"))}</span>
+                <span class="zj-art__seal">${h(t("勘"))}</span>
+                <span class="zj-art__foot">${h(t("错题重校"))}</span>
               </div>
             </div>
           </div>
@@ -290,95 +290,95 @@
           <article class="zj-paper">
             <header class="zj-paper__head">
               <div class="zj-paper__label">
-                <span class="zj-seal-mark" aria-hidden="true">勘</span>
+                <span class="zj-seal-mark" aria-hidden="true">${h(t("勘"))}</span>
                 <div>
-                  <p class="zj-kicker">错题本 · 朱卷勘误</p>
-                  <h2 id="errors-paper-title">把错处，<br>逐条编成勘误。</h2>
+                  <p class="zj-kicker">${h(t("错题本 · 朱卷勘误"))}</p>
+                  <h2 id="errors-paper-title">${h(t("把错处，"))}<br>${h(t("逐条编成勘误。"))}</h2>
                 </div>
               </div>
-              <p class="zj-paper__meta">已收录 <b id="errorCount">${rows.length}</b> 道，今日当温 <b id="errorDueToday">${due}</b> 道。<br>原文出处一直留着，作答记录能记下的也收着。</p>
+              <p class="zj-paper__meta">${h(t("已收录"))} <b id="errorCount">${rows.length}</b> ${h(t("道，今日当温"))} <b id="errorDueToday">${due}</b> ${h(t("道。"))}<br>${h(t("原文出处一直留着，作答记录能记下的也收着。"))}</p>
             </header>
 
             <div class="zj-section-head">
               <div>
-                <p class="zj-kicker">按课程归置</p>
-                <h2>先挑一门课，再翻这一册。</h2>
+                <p class="zj-kicker">${h(t("按课程归置"))}</p>
+                <h2>${h(t("先挑一门课，再翻这一册。"))}</h2>
               </div>
-              <p class="zj-section-note">答错或标记为没记住的题目，会收在这里。<br>练对一处，才从这里移走一处。</p>
+              <p class="zj-section-note">${h(t("答错或标记为没记住的题目，会收在这里。"))}<br>${h(t("练对一处，才从这里移走一处。"))}</p>
             </div>
 
             ${hasRows ? `<div class="error-tools">
               <div class="filter-row">
-                <div class="course-tabs" id="errorTabs" role="group" aria-label="按课程筛选错题"></div>
+                <div class="course-tabs" id="errorTabs" role="group" aria-label="${h(t("按课程筛选错题"))}"></div>
                 <label class="search-box" for="errorSearch">
                   <svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
                     <circle cx="8.5" cy="8.5" r="5.2" fill="none" stroke="currentColor" stroke-width="1.5"/>
                     <path d="M12.5 12.5 L17 17" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
                   </svg>
-                  <span class="sr-only">搜索错题</span>
-                  <input type="search" id="errorSearch" name="errorSearch" placeholder="搜考点、题目或原文…" autocomplete="off">
+                  <span class="sr-only">${h(t("搜索错题"))}</span>
+                  <input type="search" id="errorSearch" name="errorSearch" placeholder="${h(t("搜考点、题目或原文…"))}" autocomplete="off">
                 </label>
               </div>
               <div class="error-batch" id="errorBatch">
-                <p class="error-batch__info" id="errorBatchInfo" aria-live="polite">勾选同一门课的错题，可一次进练习室重练。</p>
+                <p class="error-batch__info" id="errorBatchInfo" aria-live="polite">${h(t("勾选同一门课的错题，可一次进练习室重练。"))}</p>
                 <div class="error-batch__actions">
-                  <button class="error-batch__btn" type="button" id="errorPickAll" disabled>全选本课</button>
-                  <button class="error-batch__btn" type="button" id="errorPickClear" disabled>清空选择</button>
-                  <button class="btn btn--ink error-batch__go" type="button" id="errorBatchGo" disabled>重练所选</button>
+                  <button class="error-batch__btn" type="button" id="errorPickAll" disabled>${h(t("全选本课"))}</button>
+                  <button class="error-batch__btn" type="button" id="errorPickClear" disabled>${h(t("清空选择"))}</button>
+                  <button class="btn btn--ink error-batch__go" type="button" id="errorBatchGo" disabled>${h(t("重练所选"))}</button>
                 </div>
               </div>
             </div>
 
             <div class="error-layout">
-              <ul class="error-list" id="errorList" aria-label="错题目录"></ul>
+              <ul class="error-list" id="errorList" aria-label="${h(t("错题目录"))}"></ul>
               <div class="error-empty" id="errorEmpty" hidden>
-                <p class="zj-kicker">没有这一页</p>
-                <h3>这一卷里，暂未找到。</h3>
-                <p>换一个词，或把筛选放回“全部”。</p>
-                <button class="btn btn--ink error-empty__reset" id="resetFilters" type="button">清空筛选</button>
+                <p class="zj-kicker">${h(t("没有这一页"))}</p>
+                <h3>${h(t("这一卷里，暂未找到。"))}</h3>
+                <p>${h(t("换一个词，或把筛选放回“全部”。"))}</p>
+                <button class="btn btn--ink error-empty__reset" id="resetFilters" type="button">${h(t("清空筛选"))}</button>
               </div>
-              <aside class="error-preview" aria-label="错题预览">
+              <aside class="error-preview" aria-label="${h(t("错题预览"))}">
                 <div id="errorPreview" aria-live="polite"></div>
               </aside>
             </div>` : `<div class="error-layout is-empty">
               <div class="error-empty">
-                <p class="zj-kicker">尚未收错</p>
-                <h3>这一卷，暂无可校。</h3>
-                <p>答错或标记为没记住的题目，会自动收进这里。</p>
-                <a class="btn btn--ink error-empty__reset" href="#home">去我的资料</a>
+                <p class="zj-kicker">${h(t("尚未收错"))}</p>
+                <h3>${h(t("这一卷，暂无可校。"))}</h3>
+                <p>${h(t("答错或标记为没记住的题目，会自动收进这里。"))}</p>
+                <a class="btn btn--ink error-empty__reset" href="#home">${h(t("去我的资料"))}</a>
               </div>
             </div>`}
 
             <section class="scribe-method" aria-labelledby="method-title">
               <div class="zj-section-head">
                 <div>
-                  <p class="zj-kicker">校书之法</p>
-                  <h2 id="method-title">先辨，再读，最后合卷。</h2>
+                  <p class="zj-kicker">${h(t("校书之法"))}</p>
+                  <h2 id="method-title">${h(t("先辨，再读，最后合卷。"))}</h2>
                 </div>
-                <p class="zj-section-note">不是把答案多抄一遍，<br>而是把错的那一步找出来。</p>
+                <p class="zj-section-note">${h(t("不是把答案多抄一遍，"))}<br>${h(t("而是把错的那一步找出来。"))}</p>
               </div>
               <ol class="method-list">
                 <li>
-                  <span class="method-num" aria-hidden="true">一</span>
-                  <h4>辨误</h4>
-                  <p>看回题干与上次作答，找出没答对的那一步。</p>
+                  <span class="method-num" aria-hidden="true">${h(t("一"))}</span>
+                  <h4>${h(t("辨误"))}</h4>
+                  <p>${h(t("看回题干与上次作答，找出没答对的那一步。"))}</p>
                 </li>
                 <li>
-                  <span class="method-num" aria-hidden="true">二</span>
-                  <h4>对读</h4>
-                  <p>翻回原文，找到出处，把正确的那句话读完整。</p>
+                  <span class="method-num" aria-hidden="true">${h(t("二"))}</span>
+                  <h4>${h(t("对读"))}</h4>
+                  <p>${h(t("翻回原文，找到出处，把正确的那句话读完整。"))}</p>
                 </li>
                 <li>
-                  <span class="method-num" aria-hidden="true">三</span>
-                  <h4>复验</h4>
-                  <p>合上答案，再选一次。练对，才让这一则从记里移走。</p>
+                  <span class="method-num" aria-hidden="true">${h(t("三"))}</span>
+                  <h4>${h(t("复验"))}</h4>
+                  <p>${h(t("合上答案，再选一次。练对，才让这一则从记里移走。"))}</p>
                 </li>
               </ol>
             </section>
 
             <footer class="zj-paper__foot">
-              <p>错处不必藏，<br>逐条校过去，卷面自然清。</p>
-              <span class="zj-seal" aria-hidden="true">朱卷</span>
+              <p>${h(t("错处不必藏，"))}<br>${h(t("逐条校过去，卷面自然清。"))}</p>
+              <span class="zj-seal" aria-hidden="true">${h(t("朱卷"))}</span>
             </footer>
           </article>
         </div>
@@ -397,14 +397,14 @@
 
   function studyHeadMarkup(initial, total) {
     const index = initial ? initial.index + 1 : 1;
-    const courseName = initial ? initial.c.name : "错题";
-    const section = initial ? sectionOf(initial.p) : "未分章";
-    const position = `第 ${index} 则 / 共 ${total} 则`;
+    const courseName = initial ? initial.c.name : t("错题");
+    const section = initial ? sectionOf(initial.p) : t("未分章");
+    const position = t("第 {index} 则 / 共 {total} 则", { index, total });
     return `<section class="zj-studyhead" aria-labelledby="study-title">
       <div class="wrap zj-studyhead__inner">
         <div class="zj-studyhead__copy">
-          <nav class="zj-crumbs" aria-label="位置">
-            <a href="#wrong">错题本 · 勘误录</a>
+          <nav class="zj-crumbs" aria-label="${h(t("位置"))}">
+            <a href="#wrong">${h(t("错题本 · 勘误录"))}</a>
             <span class="zj-crumbs__sep" aria-hidden="true">/</span>
             <span data-study-course>${h(courseName)}</span>
             <span class="zj-crumbs__sep" aria-hidden="true">/</span>
@@ -412,17 +412,17 @@
             <span class="zj-crumbs__sep" aria-hidden="true">/</span>
             <span id="studyIndex">${position}</span>
           </nav>
-          <p class="zj-kicker">错题本 · 校记</p>
-          <h1 id="study-title">校记</h1>
-          <p class="zj-studyhead__lede">一处错，不急着翻篇。先看上次作答，再对读原文，最后合卷重做。</p>
+          <p class="zj-kicker">${h(t("错题本 · 校记"))}</p>
+          <h1 id="study-title">${h(t("校记"))}</h1>
+          <p class="zj-studyhead__lede">${h(t("一处错，不急着翻篇。先看上次作答，再对读原文，最后合卷重做。"))}</p>
           <div class="zj-studyhead__meta">
-            <span><em>课程</em><b data-study-course>${h(courseName)}</b></span>
-            <span><em>章节</em><b data-study-chapter>${h(section)}</b></span>
-            <span><em>本轮</em><b data-study-index>${position}</b></span>
+            <span><em>${h(t("课程"))}</em><b data-study-course>${h(courseName)}</b></span>
+            <span><em>${h(t("章节"))}</em><b data-study-chapter>${h(section)}</b></span>
+            <span><em>${h(t("本轮"))}</em><b data-study-index>${position}</b></span>
           </div>
         </div>
         <div class="zj-studyhead__mark" aria-hidden="true">
-          <span class="zj-big-seal">校</span>
+          <span class="zj-big-seal">${h(t("校"))}</span>
         </div>
       </div>
     </section>`;
@@ -434,40 +434,40 @@
     return `<div id="zhujuan" data-page="study">
       ${headerMarkup()}
       ${studyHeadMarkup(initial, rows.length)}
-      <section class="zj-archive" aria-label="校记正文">
+      <section class="zj-archive" aria-label="${h(t("校记正文"))}">
         <div class="wrap">
           <article class="zj-paper zj-paper--study">
             <header class="zj-paper__head">
               <div class="zj-paper__label">
-                <span class="zj-seal-mark" aria-hidden="true">校</span>
+                <span class="zj-seal-mark" aria-hidden="true">${h(t("校"))}</span>
                 <div>
-                  <p class="zj-kicker">合卷复校</p>
-                  <h2>把这一处，<br>重新校一遍。</h2>
+                  <p class="zj-kicker">${h(t("合卷复校"))}</p>
+                  <h2>${h(t("把这一处，"))}<br>${h(t("重新校一遍。"))}</h2>
                 </div>
               </div>
-              <p class="zj-paper__meta">先看上次作答，<br>再合上答案，自己重走一遍。</p>
+              <p class="zj-paper__meta">${h(t("先看上次作答，"))}<br>${h(t("再合上答案，自己重走一遍。"))}</p>
             </header>
 
-            <ol class="study-steps" id="studySteps" aria-label="校书步骤">
+            <ol class="study-steps" id="studySteps" aria-label="${h(t("校书步骤"))}">
               <li class="study-step">
-                <span class="study-step__no" aria-hidden="true">一</span>
-                <span class="study-step__copy"><b>辨误</b><small>看上次作答</small></span>
+                <span class="study-step__no" aria-hidden="true">${h(t("一"))}</span>
+                <span class="study-step__copy"><b>${h(t("辨误"))}</b><small>${h(t("看上次作答"))}</small></span>
               </li>
               <li class="study-step">
-                <span class="study-step__no" aria-hidden="true">二</span>
-                <span class="study-step__copy"><b>对读</b><small>查原文出处</small></span>
+                <span class="study-step__no" aria-hidden="true">${h(t("二"))}</span>
+                <span class="study-step__copy"><b>${h(t("对读"))}</b><small>${h(t("查原文出处"))}</small></span>
               </li>
               <li class="study-step is-current" aria-current="step">
-                <span class="study-step__no" aria-hidden="true">三</span>
-                <span class="study-step__copy"><b>重做</b><small>合卷再答</small></span>
+                <span class="study-step__no" aria-hidden="true">${h(t("三"))}</span>
+                <span class="study-step__copy"><b>${h(t("重做"))}</b><small>${h(t("合卷再答"))}</small></span>
               </li>
             </ol>
 
             <div class="zj-study-work">${practice}</div>
 
             <footer class="zj-paper__foot zj-paper__foot--nav">
-              <a class="text-link" href="#wrong">← 回到勘误录</a>
-              <span class="zj-seal" aria-hidden="true">朱卷</span>
+              <a class="text-link" href="#wrong">${h(t("← 回到勘误录"))}</a>
+              <span class="zj-seal" aria-hidden="true">${h(t("朱卷"))}</span>
             </footer>
           </article>
         </div>
@@ -535,7 +535,7 @@
 
     function renderTabs() {
       tabsHost.innerHTML = [
-        `<button class="course-tab" type="button" data-filter="all" aria-pressed="${activeCourse === "all"}" aria-controls="errorList">全部<span class="course-tab__count">${rows.length}</span></button>`,
+        `<button class="course-tab" type="button" data-filter="all" aria-pressed="${activeCourse === "all"}" aria-controls="errorList">${h(t("全部"))}<span class="course-tab__count">${rows.length}</span></button>`,
         ...tabs.map((tab) => `<button class="course-tab" type="button" data-filter="${h(tab.id)}" aria-pressed="${activeCourse === tab.id}" aria-controls="errorList">${h(tab.c.name)}<span class="course-tab__count">${tab.count}</span></button>`),
       ].join("");
     }
@@ -552,16 +552,16 @@
         const age = ageInfo(row.p);
         const tags = [
           `<span class="due-chip${due.due ? " due-chip--today" : ""}">${h(due.label)}</span>`,
-          `<span>错 ${missTimes(row.p)} 次</span>`,
+          `<span>${h(t("错 {n} 次", { n: missTimes(row.p) }))}</span>`,
         ];
-        if (age.label) tags.push(`<span>上次 ${h(age.label)}</span>`);
+        if (age.label) tags.push(`<span>${h(t("上次 {when}", { when: age.label }))}</span>`);
         const blocked = !!pickCourse && pickCourse !== row.c.id;
         const checked = picked.has(row.index);
         const pickLabel = blocked
-          ? `选择「${titleOf(row.p)}」（一次重练只能选同一门课）`
-          : `选择「${titleOf(row.p)}」用于批量重练`;
+          ? t("选择「{title}」（一次重练只能选同一门课）", { title: titleOf(row.p) })
+          : t("选择「{title}」用于批量重练", { title: titleOf(row.p) });
         return `<li class="error-item${checked ? " is-picked" : ""}">
-          <label class="error-item__pick"${blocked ? ` title="一次批量重练只能选同一门课的错题"` : ""}>
+          <label class="error-item__pick"${blocked ? ` title="${h(t("一次批量重练只能选同一门课的错题"))}"` : ""}>
             <input type="checkbox" data-pick="${row.index}"${checked ? " checked" : ""}${blocked ? " disabled" : ""} aria-label="${h(pickLabel)}">
             <span class="error-item__pickmark" aria-hidden="true"></span>
           </label>
@@ -569,7 +569,7 @@
             <span class="error-item__no">${pad2(row.index + 1)}</span>
             <span class="error-item__body">
               <span class="error-item__title">${h(titleOf(row.p))}</span>
-              <span class="error-item__meta">${h(row.c.name)} · ${h(sectionOf(row.p))} · ${h(pointKpId(row.p))} · 掌握度 ${pointMastery(row.p)}%</span>
+              <span class="error-item__meta">${h(row.c.name)} · ${h(sectionOf(row.p))} · ${h(pointKpId(row.p))} · ${h(t("掌握度 {n}%", { n: pointMastery(row.p) }))}</span>
               <span class="error-item__tags">${tags.join("")}</span>
             </span>
             <span class="error-item__arrow" aria-hidden="true">→</span>
@@ -589,13 +589,13 @@
       const visibleTarget = target ? visible.filter((row) => row.c.id === target) : [];
       const allPicked = visibleTarget.length > 0 && visibleTarget.every((row) => picked.has(row.index));
       batchInfo.textContent = count && course
-        ? `已选「${course.name}」${count} 道；一次批量重练仅限同一门课。`
-        : "勾选同一门课的错题，可一次进练习室重练。";
+        ? t("已选「{course}」{n} 道；一次批量重练仅限同一门课。", { course: course.name, n: count })
+        : t("勾选同一门课的错题，可一次进练习室重练。");
       pickAllBtn.disabled = batchBusy || !visibleTarget.length || allPicked;
-      pickAllBtn.textContent = allPicked ? "已全选本课" : "全选本课";
+      pickAllBtn.textContent = allPicked ? t("已全选本课") : t("全选本课");
       pickClearBtn.disabled = batchBusy || count === 0;
       pickGoBtn.disabled = batchBusy || count === 0;
-      pickGoBtn.textContent = batchBusy ? "正在组卷…" : count ? `重练所选（${count}）` : "重练所选";
+      pickGoBtn.textContent = batchBusy ? t("正在组卷…") : count ? t("重练所选（{n}）", { n: count }) : t("重练所选");
     }
 
     function syncPickUi(visible) {
@@ -610,12 +610,12 @@
         if (item) item.classList.toggle("is-picked", picked.has(index));
         const label = box.closest(".error-item__pick");
         if (label) {
-          if (blocked) label.title = "一次批量重练只能选同一门课的错题";
+          if (blocked) label.title = t("一次批量重练只能选同一门课的错题");
           else label.removeAttribute("title");
         }
         const text = blocked
-          ? `选择「${titleOf(row.p)}」（一次重练只能选同一门课）`
-          : `选择「${titleOf(row.p)}」用于批量重练`;
+          ? t("选择「{title}」（一次重练只能选同一门课）", { title: titleOf(row.p) })
+          : t("选择「{title}」用于批量重练", { title: titleOf(row.p) });
         box.setAttribute("aria-label", text);
       }
       paintBatch(visible);
@@ -789,7 +789,7 @@
       if (position) {
         const match = position.textContent.match(/(\d+)\s*\/\s*(\d+)/);
         if (match) {
-          const label = `第 ${match[1]} 则 / 共 ${match[2]} 则`;
+          const label = t("第 {index} 则 / 共 {total} 则", { index: match[1], total: match[2] });
           for (const node of indexNodes) node.textContent = label;
         }
       }

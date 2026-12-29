@@ -73,7 +73,7 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v34';/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v35';/);
   for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'focus.js'",
     "'sea.css'", "'constellation.css'", "'debate.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
@@ -143,7 +143,7 @@ test('首屏第五轮：focus 整组与 outbox.js 懒加载，补传延迟到模
   assert.ok(!/async function outboxPush\(/.test(core) && !/async function outboxBoot\(/.test(core) && !/function askPendingOutbox\(/.test(core), 'outbox 已从 core.js 拆出');
   assert.match(core, /async function ensureOutboxReady\(\)\{[\s\S]*?ensureRouteAssets\('outbox'\)[\s\S]*?typeof outboxPush==='function'/);
   assert.match(core, /if\(!\(await ensureOutboxReady\(\)\)\)throw e;/);
-  assert.match(core, /if\(!\(await ensureOutboxReady\(\)\)\)\{const e=Error\('离线队列尚未就绪，请稍后重试。'\)/);
+  assert.match(core, /if\(!\(await ensureOutboxReady\(\)\)\)\{const e=Error\(t\('离线队列尚未就绪，请稍后重试。'\)\)/);
   assert.match(core, /if\(typeof ensureOutboxReady==='function'\)await ensureOutboxReady\(\);/);
   assert.match(app, /function ensureOutboxLazy\(\)\{[\s\S]*?ensureRouteAssets\('outbox'\)[\s\S]*?typeof outboxBoot==='function'/);
   assert.match(app, /function bootOutbox\(\)\{[\s\S]*?ensureOutboxLazy\(\)\.then\(ok=>\{if\(ok&&typeof outboxBoot==='function'\)try\{outboxBoot\(\)\}catch\{\}\}\)/);

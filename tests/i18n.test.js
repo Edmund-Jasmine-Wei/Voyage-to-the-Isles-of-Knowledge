@@ -3,7 +3,9 @@
    —— t() 恒等（zh 直通、红线：中文零行为变化）、命名占位填充、en 缺失原样回落；
    —— LANG 三态解析矩阵（pref zhiyu.lang > navigator 保守判定 > 恒 zh 兜底）；
    —— registerLang 幂等合表；core.js 出口（notify/btn/iconBtn/pop/empty/confirmBox/pick）套 t 生效；
-   —— public/lang/en.core.js 词表质量（值无中文、占位对称）与 docs/i18n-glossary.md 术语对照锁；
+   —— public/lang/en.*.js 全部按组词表合并校验（core 先载、每文件恰一次 registerLang）：
+      词表质量（值无中文、占位对称）、key 源码在场、docs/i18n-glossary.md 术语对照锁；
+      上下文键 `ctx|中文原句`（t 第三参，同字异义）按中文部分核源码与术语；
    —— route-assets.js 语言预载：仅 en 态页面发请求注入（中文态零注入零执行；词表在 SW PRECACHE
       的装机期预取是 spec 钉死「断网切英」的既定代价，非页面载荷）、失败静默回中文且提示只发一次、
       core 表缺失时由 core.js LANG_BOOTSTRAP 兜底译文（评审 i18n-8）、
@@ -13,7 +15,8 @@
       白名单外置于 tests/untranslated.allowlist.json（JSON 不支持注释，批注走 _meta），只减不增——
       ceiling 机器锁 + git HEAD 基线逐条比对（基线在场时任何新增条目即红灯）；
       模板字面量（含 ${} 拼接）与顶层 const 烧文案点不在本扫描面——债务账本见 docs/i18n-roadmap.md；
-   —— sw v9 + PRECACHE 语言文件。
+   —— 内页批覆盖门禁：已迁移 UI 文件的中文字符串字面量必须全部入合并词表（有意不译逐条登记）；
+   —— sw v9 + PRECACHE 语言文件（全部 en.*.js）。
    沙箱取法仿 tests/frontend.test.js：vm 逐字跑同一份实现，两头不许漂。 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -145,15 +148,23 @@ test('en 态六出口全链路：按钮/弹层标题/空态/下拉选项经 t() 
 function loadEnTable() {
   // 评审 i18n-6：桩必须与 core.js registerLang 同款「合表」语义——同文件多次
   // registerLang('en',…) 时前几张表不得蒸发（否则词表质量/术语对照/门禁三测同瞎）。
+  // 内页批次起词表按组拆分（public/lang/en.<group>.js，route-assets LANG_GROUPS 按页注入）：
+  // 质量/术语对照/覆盖门禁一律按「全量合表」校验（与运行时 registerLang 合表语义一致；core 恒先载）。
   let table = null;
   const ctx = { registerLang: (c, t) => { if (c === 'en') table = Object.assign(table || {}, t); } };
   vm.createContext(ctx);
-  const src = read('lang/en.core.js');
-  vm.runInContext(src, ctx);
-  assert.ok(table && Object.keys(table).length > 100, 'en.core.js 必须登记成表且 P0 首批成规模');
-  // 评审 i18n-6：en.core.js 单次 registerLang 是 D3 文件形态的钉——分段多次调用必须拆文件，
-  // 否则桩合表与运行时合表都可能让"同名覆盖"悄悄改语义。
-  assert.equal((src.match(/registerLang\(/g) || []).length, 1, 'en.core.js 必须恰好一次 registerLang（分批按文件拆，不按调用拆）');
+  const dir = path.join(__dirname, '..', 'public', 'lang');
+  const files = fs.readdirSync(dir).filter(f => /^en\..+\.js$/.test(f))
+    .sort((a, b) => (a === 'en.core.js' ? -1 : b === 'en.core.js' ? 1 : a.localeCompare(b)));
+  assert.ok(files.includes('en.core.js'), 'en.core.js 必须在场');
+  for (const f of files) {
+    const src = fs.readFileSync(path.join(dir, f), 'utf8');
+    vm.runInContext(src, ctx);
+    // 评审 i18n-6：单次 registerLang 是 D3 文件形态的钉——分段多次调用必须拆文件，
+    // 否则桩合表与运行时合表都可能让"同名覆盖"悄悄改语义（每个词表文件同规）。
+    assert.equal((src.match(/registerLang\(/g) || []).length, 1, f + ' 必须恰好一次 registerLang（分批按文件拆，不按调用拆）');
+  }
+  assert.ok(table && Object.keys(table).length > 100, '词表必须登记成表且 P0 首批成规模');
   return table;
 }
 
@@ -174,15 +185,17 @@ test('en 表 key 在中文源码里真实存在（防"编出来的词条"——z
   const table = loadEnTable();
   // 只扫 public 根目录（lang/ 子目录自身不算出处）
   const sources = fs.readdirSync(path.join(__dirname, '..', 'public'))
-    .filter(f => f.endsWith('.js')).map(f => read(f)).join('\n');
+    .filter(f => f.endsWith('.js')).map(f => read(f)).join('\n') + '\n' + read('index.html'); // 含静态壳（.skip-link 文案）
   for (const k of Object.keys(table)) {
-    if (k.includes('{')) {
+    // 上下文键 `ctx|中文原句`（core.js t(s,vars,ctx) 第三参查表，解同字异义）：按中文部分核源码
+    const srcKey = k.includes('|') ? k.slice(k.indexOf('|') + 1) : k;
+    if (srcKey.includes('{')) {
       // 命名占位模板：源码以 `${expr}` 形态存在，按占位两侧的字面片段核实在场（接线批次再收紧为整串锁定）
-      const frags = k.split(/\{\w+\}/).filter(s => s.length >= 2);
+      const frags = srcKey.split(/\{\w+\}/).filter(s => s.length >= 2);
       assert.ok(frags.length && frags.every(frag => sources.includes(frag)),
         '占位模板两侧字面须能在源码找到：' + JSON.stringify(k));
     } else {
-      assert.ok(sources.includes(k), '词条 key 未在任何 public JS 出现：' + JSON.stringify(k));
+      assert.ok(sources.includes(srcKey), '词条 key 未在任何 public JS 出现：' + JSON.stringify(k));
     }
   }
 });
@@ -208,16 +221,17 @@ test('一词一译：en 词条命中定稿术语→值必含官方英译；key �
   for (const r of rows) for (const alias of r.zh.split('/').map(s => s.trim()).filter(Boolean)) pairs.push({ term: alias, en: r.en });
   const table = loadEnTable();
   for (const [k, v] of Object.entries(table)) {
+    const zhKey = k.includes('|') ? k.slice(k.indexOf('|') + 1) : k; // 上下文键 `ctx|中文原句` 按中文部分锁术语
     const spans = [];
     for (const p of pairs) {
-      let i = k.indexOf(p.term);
-      while (i >= 0) { spans.push({ start: i, end: i + p.term.length, term: p.term, en: p.en }); i = k.indexOf(p.term, i + 1); }
+      let i = zhKey.indexOf(p.term);
+      while (i >= 0) { spans.push({ start: i, end: i + p.term.length, term: p.term, en: p.en }); i = zhKey.indexOf(p.term, i + 1); }
     }
     for (const s of spans) {
       // 长术语优先：被更长术语完整覆盖的命中跳过（知屿行舟≠知屿的译名要求）
       if (spans.some(o => o !== s && o.term.length > s.term.length && o.start <= s.start && o.end >= s.end)) continue;
       assert.ok(norm(v).includes(norm(s.en)), `词条 ${JSON.stringify(k)}→${JSON.stringify(v)} 须含术语「${s.term}=${s.en}」`);
-      if (k === s.term) {
+      if (zhKey === s.term) {
         const ok = norm(v) === norm(s.en) || norm(v) === norm(s.en) + 's';
         assert.ok(ok, `术语恰为 key 时值必须等于官方英译（允许复数 s）：${s.term}→${v} vs ${s.en}`);
       }
@@ -284,7 +298,7 @@ test('en 态注入与静默回落：core 词表最先注入；失败=保持中�
   assert.equal(ok.appended.length, 1, '首个注入必须是 core 词表（先于一切组脚本）');
   assert.equal(ok.appended[0].src, 'lang/en.core.js');
   await p;
-  assert.deepEqual(ok.appended.map(s => s.src), ['lang/en.core.js', 'ae-kit.js', 'atlas.js']);
+  assert.deepEqual(ok.appended.map(s => s.src), ['lang/en.core.js', 'lang/en.atlas.js', 'ae-kit.js', 'atlas.js']);
   assert.equal(notes.length, 0, '成功不提示');
   await ok.context.ensureRouteAssets('home');
   assert.equal(ok.appended.filter(s => s.src === 'lang/en.core.js').length, 1, 'jsCache 去重，导航不重翻词表');
@@ -466,6 +480,44 @@ test('i18n-batch2 覆盖门禁：auth.js / views.js / imports.js / workspace.js 
   assert.deepEqual(whitelisted, [], '三面已接线，不得再靠 untranslated.allowlist.json 兜底（请提表并删白名单条目）：\n  ' + whitelisted.join('\n  '));
 });
 
+// 内页批（P1d/P1e + 全站内页组词表化）覆盖门禁：已迁移的 UI 文件里，任何含中文字符串字面量都必须能在
+// 合并词表（lang/en.*.js）里查到；例外只许是以下逐条登记的「有意不译」（本机中文文件名 / 非文案数据）。
+// 不在名单里的文件（admin/debate/boost/engine/ai-client/tutor）属于显式债务，见 docs/i18n-roadmap.md。
+test('内页批覆盖门禁：已迁移 UI 文件的中文字面量全部入合并词表（例外逐条登记、不许新增）', () => {
+  const table = loadEnTable();
+  const has = k => Object.prototype.hasOwnProperty.call(table, k);
+  const EXEMPT = {
+    // 本机中文文件名：英译=坏译（roadmap 债务 #6）
+    'core.js': ['请使用「启动知屿行舟.cmd」打开完整版。', '启动知屿行舟.cmd'],
+    'app.js': ['接入模型.cmd', '启动知屿行舟.cmd'],
+    'generate.js': ['请使用「启动知屿行舟.cmd」打开完整版。',
+      '</li><li>双击项目目录下的「接入模型.cmd」，按提示选择 DeepSeek、本机 Ollama 或兼容服务并填写密钥。</li><li>'],
+    // 数据而非文案：fragments.js maskSpot 的虚词字符集
+    'fragments.js': ['的了在有和与就都还也只'],
+    // 内部加载错误（只用于 reject/重试判断，从不渲染给用户）
+    'route-assets.js': ['样式加载失败：', '脚本加载失败：'],
+  };
+  const MIGRATED = [
+    'ae-kit.js', 'app.js', 'atlas.js', 'auth.js', 'compass.js', 'constellation.js', 'core.js',
+    'darkroom.js', 'focus.js', 'folio.js', 'fragments.js', 'generate.js', 'hub.js', 'imports.js',
+    'methods.js', 'outbox.js', 'practice-room.js', 'practice-templates.js', 'practice.js', 'prism.js',
+    'qingdeng.js', 'route.js', 'sea.js', 'tide.js', 'tidepost-pages.js', 'tidepost.js', 'transfer.js',
+    'views.js', 'weekly.js', 'workbook.js', 'workspace.js', 'zhujuan.js',
+  ];
+  const leak = [];
+  let scanned = 0;
+  for (const f of MIGRATED) {
+    const exempt = new Set(EXEMPT[f] || []);
+    for (const { val, line } of scanCjkLiterals(read(f))) {
+      scanned++;
+      if (has(val) || exempt.has(val)) continue;
+      leak.push(f + ':' + line + ' ' + JSON.stringify(val));
+    }
+  }
+  assert.ok(scanned >= 2000, '扫描器必须真的扫到内页文案（防空跑），实际 ' + scanned);
+  assert.deepEqual(leak, [], '已迁移内页文件存在未入表的中文可见串（补进对应 en.<组>.js；新增有意不译须改本测试并记入 roadmap）：\n  ' + leak.join('\n  '));
+});
+
 function loadErrMap() {
   const ctx = { registerLang: () => {} };
   vm.createContext(ctx);
@@ -530,11 +582,25 @@ test('评审 i18n-7 续：四文件已接线文件禁止把 t 用作局部变量
 
 // ============ D6 发版联动 ============
 
+test('上下文键（t 第三参 ctx）：同字异义按场景取译、查不到回退普通键、zh 态恒等忽略 ctx', () => {
+  const { run } = coreApp({ navigator: { language: 'en-US' } });
+  run(`registerLang('en',{'解析':'Explanation','route|解析':'Parse'})`);
+  assert.equal(run(`t('解析')`), 'Explanation', '题目解析标题：普通键');
+  assert.equal(run(`t('解析',null,'route')`), 'Parse', '航线导入按钮：route|解析 上下文键');
+  assert.equal(run(`t('其他',null,'route')`), '其他', '上下文未登记的键回退普通查表/原文');
+  const zh = coreApp(); // zh 态
+  zh.run(`registerLang('en',{'解析':'Explanation','route|解析':'Parse'})`);
+  assert.equal(zh.run(`t('解析',null,'route')`), '解析', 'zh 态 ctx 被忽略，恒等直通');
+});
+
 test('sw：CACHE v9、PRECACHE 收录 lang/en.core.js、不留 v8 旧号', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v34'/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v35'/);
   assert.doesNotMatch(sw, /zhiyu-static-v8/);
   assert.ok(sw.includes("'lang/en.core.js'"), '词表进预缓存（离线切英文不至于两手空空）');
+  // 内页批：全部按组词表都要进 PRECACHE（en 态按需注入，断网时缺表=静默回中文）
+  const langFiles = fs.readdirSync(path.join(__dirname, '..', 'public', 'lang')).filter(f => /^en\..+\.js$/.test(f)).sort();
+  for (const f of langFiles) assert.ok(sw.includes(`'lang/${f}'`), `PRECACHE 缺词表 ${f}`);
 });
 
 // ============ 接线钉（app.js 设置页 + 标题） ============

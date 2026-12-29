@@ -28,10 +28,16 @@ function lang(){
  LANG_RESOLVED=nav&&!/^zh([-_]|$)/i.test(nav)?'en':'zh';
  return LANG_RESOLVED;
 }
-function t(s,vars){
+function t(s,vars,ctx){
  let out=String(s??'');
  const table=lang()==='en'?LANGS.en:null;
- if(table&&Object.prototype.hasOwnProperty.call(table,out))out=table[out];
+ if(table){
+  // 上下文键 `ctx|中文原句`（第三参 ctx）：同字异义按场景取译（如 route|解析=Parse 与 study 的 解析=Explanation
+  // 共存时互不覆盖），未登记上下文键则回退普通键。zh 态恒等直通，ctx 被忽略。
+  const ck=ctx?ctx+'|'+out:null;
+  if(ck&&Object.prototype.hasOwnProperty.call(table,ck))out=table[ck];
+  else if(Object.prototype.hasOwnProperty.call(table,out))out=table[out];
+ }
  if(vars)out=out.replace(/\{(\w+)\}/g,(m0,k)=>Object.prototype.hasOwnProperty.call(vars,k)?String(vars[k]):m0);
  return out;
 }
@@ -46,7 +52,7 @@ const dateKey=(n=0)=>{let d=new Date(); d.setDate(d.getDate()+n);return [d.getFu
 const remaining=c=>c.exam?Math.round((Date.parse(c.exam)-Date.parse(dateKey()))/86400000):99999;
 // 日期串 i18n（债务账 #9）：zh 维持「M 月 D 日」原样；en 用短月名与提表模板，不再拼中文。
 const monthShortEn=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const shortDate=s=>{if(!s)return t('未设置');const m=Number(s.slice(5,7)),d=Number(s.slice(-2));if(lang()==='en')return m>=1&&m<=12&&d>=1&&d<=31?monthShortEn[m-1]+' '+d:String(s);return m+' 月 '+d+' 日'};
+const shortDate=s=>{if(!s)return t('未设置');const m=Number(s.slice(5,7)),d=Number(s.slice(-2));if(lang()==='en')return m>=1&&m<=12&&d>=1&&d<=31?monthShortEn[m-1]+' '+d:String(s);return t('{m} 月 {d} 日',{m,d})};
 const deadline=c=>{if(!c.exam)return t('未设考期');const n=remaining(c);if(n<0)return t('考试已结束');if(n===0)return '<b class="urgent">'+t('今天考试')+'</b>';if(n<=3)return '<b class="urgent">'+t('临考 · 距考试 {n} 天',{n})+'</b>';return t('距考试 {n} 天',{n})};
 // 选项文字经 t()（i18n P0）：下拉/单选标签随词表切换；value 恒为原始中文键不动数据。
 const pick=(items,value)=>items.map(([k,v])=>`<option value="${h(k)}" ${String(k)===String(value)?'selected':''}>${h(t(v))}</option>`).join('');
@@ -139,7 +145,7 @@ async function request(method,url,body,raw=false,opId){
  // 离线禁用面（offline-mode D4）：快照态下非白名单、非 GET 的写一律不发请求，入口级给中文原因。
  // 白名单写应由 apiWrite 走队列，不经这里裸打网络。
  if(offlineSnapshot&&method!=='GET'&&!outboxRoute(method,url)){
-  const e=Error('该功能离线时不可用，联网后重试。');e.offline=true;e.disabled=true;throw e;
+  const e=Error(t('该功能离线时不可用，联网后重试。'));e.offline=true;e.disabled=true;throw e;
  }
  const opts={method,headers:{}};
  if(opId)opts.headers['X-Op-Id']=String(opId);
@@ -148,7 +154,8 @@ async function request(method,url,body,raw=false,opId){
  let r;
  try{r=await fetch(url,opts)}
  catch(e){
-  const err=Error(localRuntime()?'连不上本机服务。请双击「启动知屿行舟.cmd」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。':'连不上服务器。请检查网络连接后重试。');
+  const launcherFile='启动知屿行舟.cmd';
+  const err=Error(localRuntime()?t('连不上本机服务。请双击「{file}」启动，并保持那个黑色窗口开着（关闭窗口服务就停了），然后刷新页面重试。',{file:launcherFile}):'连不上服务器。请检查网络连接后重试。');
   err.offline=true;err.cause=e;throw err;
  }
  if(!r.ok){
@@ -156,13 +163,13 @@ async function request(method,url,body,raw=false,opId){
   let reason='',login=false,mail=false;
   try{const j=await r.json();reason=j&&j.error?String(j.error):'';login=!!(j&&j.login===true);mail=!!(j&&j.mail===true)}catch{}
   if(reason&&lang()==='en'&&typeof ERR_MAP!=='undefined')reason=errLang(reason);
-  const err=Error(reason||'服务返回了错误（'+r.status+'）。');
+  const err=Error(reason||t('服务返回了错误（{status}）。',{status:r.status}));
   err.offline=false;err.status=r.status;if(login){err.login=true;err.mail=mail}throw err;
  }
  let json;
  try{json=await r.json()}
  catch(e){
-  const err=Error('服务返回的内容无法解析（'+r.status+'）。');
+  const err=Error(t('服务返回的内容无法解析（{status}）。',{status:r.status}));
   err.offline=false;err.status=r.status;err.cause=e;throw err;
  }
  // 镜像写入点（offline-mode D3）：GET 成功路径按 URL 形状沉淀到 zhiyu-offline——summary 落工作区快照，
@@ -206,7 +213,7 @@ function ensureSourceText(courseId,sourceId){
  if(volatile)return Promise.resolve(s.pages||[]);
  if(sourceHasText(s))return Promise.resolve(s.pages);
  // 离线快照态不发必败请求：boot 已把镜像过的正文灌进 s.pages，走到这里就是未缓存——给精确中文提示（D2）。
- if(offlineSnapshot){const e=Error('这份资料的正文尚未缓存，联网打开一次即可离线使用。');e.offline=true;return Promise.reject(e)}
+ if(offlineSnapshot){const e=Error(t('这份资料的正文尚未缓存，联网打开一次即可离线使用。'));e.offline=true;return Promise.reject(e)}
  const key=courseId+':'+sourceId;
  let job=sourceTextCache.get(key);
  if(!job){
@@ -235,7 +242,7 @@ function ensurePointStudy(courseId,pointId){
  if(volatile)return Promise.resolve(p);
  if(pointHasStudy(p))return Promise.resolve(p);
  // 离线快照态不发必败请求：boot 已把镜像过的题库灌进考点对象，走到这里就是未缓存——精确中文提示（D2/D9）。
- if(offlineSnapshot){const e=Error('本考点的题目尚未缓存，联网打开一次即可离线使用。');e.offline=true;return Promise.reject(e)}
+ if(offlineSnapshot){const e=Error(t('本考点的题目尚未缓存，联网打开一次即可离线使用。'));e.offline=true;return Promise.reject(e)}
  const key=courseId+':'+pointId;
  let job=pointStudyCache.get(key);
  if(!job){
@@ -252,7 +259,7 @@ function ensurePointStudy(courseId,pointId){
 }
 // 装载反馈壳（与 showSource 同纪律）：准备题目期间禁用按钮并挂中文进度文案，按钮已随页面
 // 销毁就不动它；作业本身负责失败时的中文 notify 与原地停留（不弹半道题面）。
-function withStudyLoad(el,job,text='正在准备题目…'){
+function withStudyLoad(el,job,text=t('正在准备题目…')){
  if(!el)return Promise.resolve().then(job);
  const label=el.innerHTML;
  el.disabled=true;el.textContent=text;
@@ -390,7 +397,7 @@ function longestOkRun(results){
 function streakLineHtml(results,cls){
  const n=longestOkRun(results);
  if(n<1)return '';
- return `<p class="${cls}">本轮最长连对 ${n} 题</p>`;
+ return `<p class="${cls}">${h(t('本轮最长连对 {n} 题',{n}))}</p>`;
 }
 function offlineAllowed(){
  if(guestMode)return false;
@@ -539,8 +546,8 @@ async function downloadCourseOffline(c){
   kb=Math.max(1,Math.round(bytes/1024));
  }catch{}
  notify(failed
-  ?`已缓存本课 ${ptReady} 个考点题库、${srcReady} 份资料正文（约 ${kb} KB）；${failed} 项失败，联网后可重试。`
-  :`离线内容已就绪：${ptReady} 个考点题库、${srcReady} 份资料正文，约 ${kb} KB。断网也能练习。`,6500);
+  ?t('已缓存本课 {points} 个考点题库、{sources} 份资料正文（约 {kb} KB）；{failed} 项失败，联网后可重试。',{points:ptReady,sources:srcReady,kb,failed})
+  :t('离线内容已就绪：{points} 个考点题库、{sources} 份资料正文，约 {kb} KB。断网也能练习。',{points:ptReady,sources:srcReady,kb}),6500);
 }
 // —— 离线写队列 outbox（offline-mode 组 3，design D4/D5/D7/D11）——
 // 白名单小 JSON 写离线入队、write-through 即时落盘；联网后"打开即补"：全局 FIFO 单条串行重放，
@@ -601,14 +608,14 @@ async function apiWrite(method,url,body,echo){
    return done();
   }
  }
- if(!outboxRoute(M,url)){const e=Error('该功能离线时不可用，联网后重试。');e.offline=true;e.disabled=true;throw e}
- if(!(await ensureOutboxReady())){const e=Error('离线队列尚未就绪，请稍后重试。');e.offline=true;throw e}
+ if(!outboxRoute(M,url)){const e=Error(t('该功能离线时不可用，联网后重试。'));e.offline=true;e.disabled=true;throw e}
+ if(!(await ensureOutboxReady())){const e=Error(t('离线队列尚未就绪，请稍后重试。'));e.offline=true;throw e}
  await outboxPush(M,url,body,opId);
  return done();
 }
 // 禁用面入口级置灰（tasks 3.4）：渲染后统一扫一遍 data-do，命中的按钮 disabled+中文 title，不发请求。
 const OFFLINE_BLOCKED={import:'上传资料',paste:'粘贴文本导入',add:'添加资料',ai:'AI 答疑',generate:'AI 生成',backup:'导出备份',restore:'导入备份'};
-function offlineBlockReason(label){return (label||'该功能')+'离线时不可用，联网后重试。'}
+function offlineBlockReason(label){return t('{feature}离线时不可用，联网后重试。',{feature:t(label||'该功能')})}
 function applyOfflineGate(){
  try{
   if(!offlineSnapshot||typeof document==='undefined'||!document.querySelectorAll)return;
@@ -686,7 +693,7 @@ async function authLogout(){
   const n=await offlineOutboxCount();
   if(n){
    if(typeof askPendingOutbox==='function'){if(!(await askPendingOutbox(n)))return}
-   else notify('有 '+n+' 条记录未同步，联网后会自动补传。',6000);
+   else notify(t('有 {n} 条记录未同步，联网后会自动补传。',{n}),6000);
   }
  }catch{}
  try{await apiSend('POST','/api/auth/logout',{})}catch{}// 服务端清 Cookie；即便报错也照样退回登录页
@@ -715,7 +722,7 @@ async function hydrateWorkspace(ws){
  if(!ws.courses.length&&!ws.initialized){
   const legacy=await readLegacy();
   if(legacy){
-   try{download('知屿行舟-迁移前备份-'+dateKey(),{kind:'zhiyu-backup',version:1,data:legacy})}catch{}
+   try{download(t('知屿行舟-迁移前备份-')+dateKey(),{kind:'zhiyu-backup',version:1,data:legacy})}catch{}
    ws=await api('/api/migrate',legacy);
   }else ws=await api('/api/migrate',initial());
  }
@@ -779,7 +786,7 @@ async function swrRevalidateWork(){
    return false;
   }
   // 服务端错误：保留上次缓存并如实提示，绝不假装刷新成功
-  try{notify(err&&err.message?`刷新最新数据失败：${err.message} 当前显示的是上次缓存的内容。`:`刷新最新数据失败，当前显示的是上次缓存的内容。`,6000)}catch{}
+  try{notify(err&&err.message?t('刷新最新数据失败：{msg} 当前显示的是上次缓存的内容。',{msg:err.message}):t('刷新最新数据失败，当前显示的是上次缓存的内容。'),6000)}catch{}
   return false;
  }
  if(swrEpoch!==epochAt){
@@ -815,7 +822,7 @@ async function initDB(opts){
     accountMode=true;accountAdmin=false;
     authMail=e.mail===true;   // 登录页据此显隐“发送重置邮件”（默认模式走不到这里）
     await showAuthGate();
-    const stop=Error('请先登录。');stop.login=true;throw stop;
+    const stop=Error(t('请先登录。'));stop.login=true;throw stop;
    }
   }
   if(me){
@@ -836,7 +843,7 @@ async function initDB(opts){
      await ensureAuthScript().catch(()=>{});
      if(typeof authResetToken==='function'&&authResetToken()){
       await authLogout();
-      const stop=Error('请先登录。');stop.login=true;throw stop;
+      const stop=Error(t('请先登录。'));stop.login=true;throw stop;
      }
     }
     ensureAuthScript().catch(()=>{});// 预载 auth.js 的样式依赖与后续扩展，失败静默（退出逻辑在 core 内，不依赖它）
@@ -872,7 +879,7 @@ async function initDB(opts){
    }
    volatile=true;offlineSnapshot=false;
   }
-  else{volatile=false;offlineSnapshot=false;bootError=(e&&e.message)||'服务未能返回工作区数据。'}
+  else{volatile=false;offlineSnapshot=false;bootError=(e&&e.message)||t('服务未能返回工作区数据。')}
   state=initial();
  }
 }
@@ -952,9 +959,9 @@ async function mark(c,p,ok,attempt,mode,questionId){
   // msSuppressed（本机已见证过，覆盖 state 被 outboxSyncUi 整体换回旧快照的窗口）。
   if(ok&&r&&r.track&&!hadRevival&&!msNoField&&!msSuppressed('first-revival')){
    await syncMilestones();
-   if(msFresh('first-revival'))announceMilestone('first-revival','有考点重新练稳了，潮汐为你让路。');
+   if(msFresh('first-revival'))announceMilestone('first-revival',t('有考点重新练稳了，潮汐为你让路。'));
   }
- }catch(e){notify(e&&e.message||'练习记录未能记入离线队列，请重试。',6000)}
+ }catch(e){notify(e&&e.message||t('练习记录未能记入离线队列，请重试。'),6000)}
 }
 function navigate(to){
  closeModal();
@@ -963,13 +970,13 @@ function navigate(to){
 function sourceOf(c,p){return c.sources.find(s=>s.id===p.sourceId)}
 function reference(c,p){
  const s=sourceOf(c,p);
- return `<button class="source-link" data-do="source" data-c="${c.id}" data-p="${p.id}" aria-label="${h('查看原文：'+(s?.name||'资料节选')+' '+(s?.pages[p.page]?.label||''))}">${ico('file',15)}<span>${h(s?.name||'资料节选')}　${h(s?.pages[p.page]?.label||'')}</span>${ico('right',14)}</button>`
+ return `<button class="source-link" data-do="source" data-c="${c.id}" data-p="${p.id}" aria-label="${h(t('查看原文：{name} {page}',{name:s?.name||t('资料节选'),page:s?.pages[p.page]?.label||''}))}">${ico('file',15)}<span>${h(s?.name||t('资料节选'))}　${h(s?.pages[p.page]?.label||'')}</span>${ico('right',14)}</button>`
 }
 async function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start=null){
  if(!s)return;
  // 懒加载：先补齐该资料正文再弹窗；失败只提示，绝不弹出没有正文的空窗（翻页失败时停留在当前页）。
  try{await ensureSourceText(c.id,s.id)}
- catch(e){notify((e&&e.message)||'原文加载失败，请稍后重试。',5000);return}
+ catch(e){notify((e&&e.message)||t('原文加载失败，请稍后重试。'),5000);return}
  const pg=s.pages?.[page];
  if(!pg||typeof pg.text!=='string'){notify('这一页的原文缺失。',5000);return}
  const q=p?.quote||highlight;
@@ -979,16 +986,16 @@ async function showSource(c,p,s=sourceOf(c,p),page=p?.page||0,highlight='',start
  if(q&&Number.isInteger(start)&&start>=0&&pg.text.slice(start,start+q.length)===q)idx=start;
  const text=idx<0?h(pg.text):h(pg.text.slice(0,idx))+'<mark>'+h(q)+'</mark>'+h(pg.text.slice(idx+q.length));
  const canAI=sourceCanAI();
- const pagePicker=s.pages.length>1?`<select id="source-page" aria-label="选择原文页码">${s.pages.map((x,i)=>`<option value="${i}"${i===page?' selected':''}>${h(x.label)}</option>`).join('')}</select>`:`<strong>${h(pg.label)}</strong>`;
+ const pagePicker=s.pages.length>1?`<select id="source-page" aria-label="${h(t('选择原文页码'))}">${s.pages.map((x,i)=>`<option value="${i}"${i===page?' selected':''}>${h(x.label)}</option>`).join('')}</select>`:`<strong>${h(pg.label)}</strong>`;
  fragmentDraft=null;fragmentContext={c,s,page};
- pop(s.name,`<div class="between"><span class="chip">${h(types[s.type])}</span><div class="inline source-nav">
+ pop(s.name,`<div class="between"><span class="chip">${h(t(types[s.type]))}</span><div class="inline source-nav">
  ${iconBtn('prev-page','left','上一页',page?'':'disabled')}${pagePicker}${iconBtn('next-page','right','下一页',page>=s.pages.length-1?'disabled':'')}</div></div>
- <p class="dim fragment-hint">${typeof guestLocked==='function'&&guestLocked()?'示例课原文可以随便读——<b>登录后</b>就能把划选的句子收进知屿。':'划选一句，或<b>双击任意一句</b>——立刻收进知屿；也可以让助手结合本页上下文解读。'}</p>
- <div class="source-tools"><button type="button" class="btn soft" id="source-explain">${ico('ai',17)}${canAI?'解读本页':'导读本页'}</button><span class="dim">${canAI?'会把本页文本发送给当前模型，可能产生费用。':'当前未接入模型：可查看本页关联考点；接入模型后可用 AI 解读。'}</span></div>
+ <p class="dim fragment-hint">${typeof guestLocked==='function'&&guestLocked()?`${h(t('示例课原文可以随便读——'))}<b>${h(t('登录后'))}</b>${h(t('就能把划选的句子收进知屿。'))}`:`${h(t('划选一句，或'))}<b>${h(t('双击任意一句'))}</b>${h(t('——立刻收进知屿；也可以让助手结合本页上下文解读。'))}`}</p>
+ <div class="source-tools"><button type="button" class="btn soft" id="source-explain">${ico('ai',17)}${canAI?h(t('解读本页')):h(t('导读本页'))}</button><span class="dim">${canAI?h(t('会把本页文本发送给当前模型，可能产生费用。')):h(t('当前未接入模型：可查看本页关联考点；接入模型后可用 AI 解读。'))}</span></div>
  <section class="source-reading" id="source-reading" hidden aria-live="polite"></section>
- <article class="original">${text}</article>${q&&idx<0&&(!p||page===p.page)?`<div class="note">摘录<br>${h(q)}</div>`:''}
- <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn soft small" id="explain-selection">${ico('ai',15)}解读选段</button>${typeof guestLock==='function'?guestLock(`<button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button>`):`<button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}拾为碎片</button>`}</div>
- ${typeof guestLock==='function'?guestLock(`<button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}拾为碎片</button>`):`<button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}拾为碎片</button>`}`,'wide');
+ <article class="original">${text}</article>${q&&idx<0&&(!p||page===p.page)?`<div class="note">${h(t('摘录'))}<br>${h(q)}</div>`:''}
+ <div class="selection-bar" id="fragment-draft" hidden><span class="selection-preview"></span><button type="button" class="btn soft small" id="explain-selection">${ico('ai',15)}${h(t('解读选段'))}</button>${typeof guestLock==='function'?guestLock(`<button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}${h(t('拾为碎片'))}</button>`):`<button type="button" class="btn primary small" data-do="capture-fragment">${ico('plus',16)}${h(t('拾为碎片'))}</button>`}</div>
+ ${typeof guestLock==='function'?guestLock(`<button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}${h(t('拾为碎片'))}</button>`):`<button type="button" class="btn primary capture-cta" data-do="capture-fragment">${ico('plus',18)}${h(t('拾为碎片'))}</button>`}`,'wide');
  $('[data-do="prev-page"]').onclick=()=>showSource(c,p,s,page-1);
  $('[data-do="next-page"]').onclick=()=>showSource(c,p,s,page+1);
  const pageSelect=$('#source-page');if(pageSelect)pageSelect.onchange=()=>showSource(c,p,s,Number(pageSelect.value));
@@ -1017,31 +1024,31 @@ async function explainSource(c,s,page,quote,scroll=false){
  const pg=s.pages?.[page];if(!pg)return;
  const seq=++sourceExplainSeq,text=String(pg.text||'');
  const related=(c.points||[]).filter(pt=>pt.sourceId===s.id&&pt.page===page);
- const points=related.length?`<p class="dim">本页关联考点（点开可继续在知屿学习）：</p><div class="source-reading-points">${related.map(pt=>`<a class="chip" href="#atlas/${h(c.id)}/${h(pt.id)}">${h(pt.title)}</a>`).join('')}</div>`:'<p class="dim source-reading-foot">这一页还没有对应的考点。</p>';
+ const points=related.length?`<p class="dim">${h(t('本页关联考点（点开可继续在知屿学习）：'))}</p><div class="source-reading-points">${related.map(pt=>`<a class="chip" href="#atlas/${h(c.id)}/${h(pt.id)}">${h(pt.title)}</a>`).join('')}</div>`:`<p class="dim source-reading-foot">${h(t('这一页还没有对应的考点。'))}</p>`;
  panel.hidden=false;
- panel.innerHTML=`<div class="source-reading-head"><div><p class="source-reading-kicker">${quote?'选段解读':'本页解读'}</p><h3>${h(s.name)} · ${h(pg.label)}</h3></div><button type="button" class="textlink" id="source-reading-close">收起</button></div>
-  <p class="source-reading-meta"><span>${h(pg.label)}</span><span>${text.length} 字</span>${quote?'<span>已选段</span>':''}</p>
+ panel.innerHTML=`<div class="source-reading-head"><div><p class="source-reading-kicker">${quote?h(t('选段解读')):h(t('本页解读'))}</p><h3>${h(s.name)} · ${h(pg.label)}</h3></div><button type="button" class="textlink" id="source-reading-close">${h(t('收起'))}</button></div>
+  <p class="source-reading-meta"><span>${h(pg.label)}</span><span>${h(t('{n} 字',{n:text.length}))}</span>${quote?`<span>${h(t('已选段'))}</span>`:''}</p>
   ${quote?`<blockquote class="source-reading-quote">${h(quote)}</blockquote>`:''}
-  <p class="source-reading-lead">${quote?'已选中本页的一段文字，解读会尽量放回本页上下文中。':'先抓住这一页的主干，再决定哪些地方需要回到原文精读。'}</p>
+  <p class="source-reading-lead">${quote?h(t('已选中本页的一段文字，解读会尽量放回本页上下文中。')):h(t('先抓住这一页的主干，再决定哪些地方需要回到原文精读。'))}</p>
   ${points}
   <div class="source-reading-model" id="source-reading-model"></div>`;
  $('#source-reading-close').onclick=()=>{panel.hidden=true;panel.innerHTML='';};
  if(scroll)panel.scrollIntoView({block:'nearest'});
  const model=$('#source-reading-model');
  if(!sourceCanAI()){
-  model.innerHTML=`<p class="dim">${typeof guestMode!=='undefined'&&guestMode?'游客模式不调用模型。':'当前未接入模型。'}接入模型后，这里会给出结合原文的解读。</p>`;
+  model.innerHTML=`<p class="dim">${typeof guestMode!=='undefined'&&guestMode?h(t('游客模式不调用模型。')):h(t('当前未接入模型。'))}${h(t('接入模型后，这里会给出结合原文的解读。'))}</p>`;
   return;
  }
- if(typeof globalThis.aiInterpretSource!=='function'){model.innerHTML='<p class="dim">AI 解读组件尚未加载。</p>';return}
- model.innerHTML='<p class="dim">正在读取本页并生成解读…</p>';
+ if(typeof globalThis.aiInterpretSource!=='function'){model.innerHTML='<p class="dim">'+h(t('AI 解读组件尚未加载。'))+'</p>';return}
+ model.innerHTML='<p class="dim">'+h(t('正在读取本页并生成解读…'))+'</p>';
  const triggers=[$('#source-explain'),$('#explain-selection')].filter(Boolean);triggers.forEach(b=>b.disabled=true);
  try{
   const reply=await globalThis.aiInterpretSource(c,s,pg,quote);
   if(seq!==sourceExplainSeq||!panel.isConnected)return;
-  model.innerHTML=`<p class="source-reading-answer">${h(reply)}</p><p class="source-reading-foot">AI 解读只依据本页文本，可能出错，请以原文为准。</p>`;
+  model.innerHTML=`<p class="source-reading-answer">${h(reply)}</p><p class="source-reading-foot">${h(t('AI 解读只依据本页文本，可能出错，请以原文为准。'))}</p>`;
  }catch(err){
   if(seq!==sourceExplainSeq||!panel.isConnected)return;
-  model.innerHTML=`<p class="dim source-reading-error">${h((err&&err.message)||'解读失败，请稍后重试。')}</p>`;
+  model.innerHTML=`<p class="dim source-reading-error">${h((err&&err.message)||t('解读失败，请稍后重试。'))}</p>`;
  }finally{
   triggers.forEach(b=>{if(seq===sourceExplainSeq&&b.isConnected)b.disabled=false});
  }

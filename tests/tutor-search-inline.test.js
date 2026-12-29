@@ -12,6 +12,12 @@ const vm = require('node:vm');
 
 const pub = n => fs.readFileSync(path.join(__dirname, '../public/' + n), 'utf8');
 const tutor = pub('tutor.js');
+// i18n 内页批：tutor.js 文案已接 t()（core.js t 的 zh 恒等直通语义）；裸 vm 沙箱按同款补恒等桩。
+const tStub = (s, vars) => {
+  let out = String(s == null ? '' : s);
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m0, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m0);
+  return out;
+};
 
 function sliceIndented(src, name) {
   const m = src.match(new RegExp('(?:async )?function ' + name + '\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n  \\}'));
@@ -41,6 +47,7 @@ function env() {
     calls, submits,
     h: v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     shortTitle: s => String(s || '').split(' · ')[0].slice(0, 22),
+    t: tStub,
     dctx: { course: { id: 'c1', name: '基础会计', points: pts }, busy: false, last: null },
     planWritable: c => !!c && c.sample == null,
     guestMode: false,
@@ -274,7 +281,7 @@ test('接线：行内动作按钮/委托/样式与共享卡片种子在位', () 
     'function inlineKpOpen(btn, kind) {', 'function inlineAskHit(btn) {', 'function inlineCardFromHit(c, hit) {',
     'const seed = cardSeed(x);', "r.name === 'get_wrong_book' || r.name === 'search_kp' ? res.rows : r.name === 'search_source' ? res.hits : null",
     "const slot = slotEl && slotEl.dataset ? slotEl.dataset.asSlot : '';",
-    "dSubmit(`解释一下「${shortTitle(hit.row.title || '')}」的这段原文：${quote}`, 'explain');",
+    "dSubmit(t('解释一下「{title}」的这段原文：{quote}',{title:shortTitle(hit.row.title || ''),quote}), 'explain');",
   ]) {
     assert.ok(tutor.includes(token), 'tutor.js 缺少 ' + token);
   }

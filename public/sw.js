@@ -6,8 +6,8 @@
       改走 network-first，避免「新壳 + 旧缓存脚本」混搭；新 SW 激活后自带新桶、标志归零。
    —— 未列入 PRECACHE 的同源 GET 仍 network-first（成功顺手影子缓存、断网回退缓存）。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
-   缓存名随发版滚动（v3→…→v34：知屿课程页恢复 sea.css 样式（route-assets 补 course 组），修复封面/标题元信息重叠，英文页头/模式按钮/操作区可折行），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v34';
+   缓存名随发版滚动（v3→…→v35：英文文案迁移覆盖全站内页——按路由组词表 en.<group>.js 懒加载，PRECACHE 收录全部 17 份词表），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
+const CACHE = 'zhiyu-static-v35';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。
@@ -28,7 +28,11 @@ const PRECACHE = [
   // 英文叠加词表（i18n-foundation D6）：仅 en 态由页面注入执行，但必须预缓存（spec 钉死）——
   // 离线快照态切英文时词表拿不到就静默回中文。口径：中文态=页面零注入零执行，装机期 SW 会后台
   // 预取这一份 ~15KB（「断网切英」的既定代价）。改语言文件必随本清单滚号。
-  'lang/en.core.js',
+  // 内页批（P1d/P1e）词表按组全集：core 恒载 + 16 个路由/弹层组表（route-assets LANG_GROUPS 全覆盖）。
+  'lang/en.core.js', 'lang/en.plan.js', 'lang/en.wrong.js', 'lang/en.shelf.js', 'lang/en.catalog.js',
+  'lang/en.atlas.js', 'lang/en.darkroom.js', 'lang/en.sea.js', 'lang/en.methods.js', 'lang/en.study.js',
+  'lang/en.hub.js', 'lang/en.weekly.js', 'lang/en.transfer.js', 'lang/en.tutor.js', 'lang/en.route.js',
+  'lang/en.focus.js', 'lang/en.outbox.js',
   // 按需路由组 CSS（含 shadowCss 文件）
   'qingdeng.css', 'workbook.css', 'zhujuan.css', 'tidepost.css', 'hub.css', 'methods.css',
   'atlas.css', 'darkroom.css', 'practice-mix.css', 'practice-mock.css', 'practice-wrong.css',

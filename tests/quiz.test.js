@@ -17,7 +17,9 @@ const fnSlice = name => {
   return m[0];
 };
 const streak = vm.runInNewContext(
-  fnSlice('longestOkRun') + '\n' + fnSlice('streakLineHtml') + '\n({longestOkRun, streakLineHtml})');
+  fnSlice('longestOkRun') + '\n' + fnSlice('streakLineHtml') + '\n({longestOkRun, streakLineHtml})',
+  // 中文态桩：t 恒等 + 占位替换（与 core.js 中文态逐字一致），h 最小转义
+  { h: v => String(v ?? ''), t: (s, vars) => { let out = String(s ?? ''); if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m)); return out; } });
 
 // All course data is synthetic. Keep time, dialogs and the review API local
 // so the deadline can be tested without sleeping or touching a database.
@@ -337,6 +339,7 @@ test('cdEnd 结算卡挂连对行：同一措辞、N=0 撤行', () => {
   const end = results => vm.runInNewContext(compassSrc + '\ncdEnd()', {
     practice: {c: {name: '基础会计'}, results, returnTo: 'sea/c1/p1'},
     h: v => String(v ?? ''),
+    t: (s, vars) => { let out = String(s ?? ''); if (vars) out = out.replace(/\{(\w+)\}/g, (m, k) => (Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m)); return out; },
     btn: (a, l) => '<button data-do="' + a + '">' + l + '</button>',
     longestOkRun: streak.longestOkRun,
     streakLineHtml: streak.streakLineHtml,
@@ -358,6 +361,6 @@ test('五处收束出口全部经 streakLineHtml；措辞只在 core.js 拼出�
   for (const f of ['practice.js', 'compass.js', 'practice-room.js', 'sea.js', 'weekly.js', 'debate.js']) {
     assert.doesNotMatch(read(f), /本轮最长连对/, f + '：收束句只许由 core.js 单点拼出，防五处漂移');
   }
-  assert.equal((coreSource.match(/本轮最长连对 \$\{n\} 题/g) || []).length, 1);
-  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v34'/); // 全站体检：知屿课程页恢复 sea.css 样式（route-assets.js/sea.css），滚号 v33→v34
+  assert.equal((coreSource.match(/本轮最长连对 \{n\} 题/g) || []).length, 1);
+  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v35'/); // 内页批：全站内页英文文案迁移（17 份按组词表入 PRECACHE），滚号 v34→v35
 });

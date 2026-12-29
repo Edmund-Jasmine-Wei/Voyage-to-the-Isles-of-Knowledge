@@ -21,19 +21,19 @@ function darkroomMount(){
   <dialog id="kt" aria-labelledby="kt-title"></dialog><div id="kt-alert" role="status"></div>
   <div id="darkroom">
    <header><div class="limit top">
-    <a class="identity" href="#threads" title="回到线索工坊"><b>${BRAND}知屿行舟</b><i>/</i>线索 · 证据暗房</a>
-    <div class="tools"><span class="lamp">暗房灯亮</span><button class="library" id="library" type="button"></button></div>
+    <a class="identity" href="#threads" title="${h(t('回到线索工坊'))}"><b>${BRAND}${h(t('知屿行舟'))}</b><i>/</i>${h(t('线索 · 证据暗房'))}</a>
+    <div class="tools"><span class="lamp">${h(t('暗房灯亮'))}</span><button class="library" id="library" type="button"></button></div>
    </div></header>
    <div class="limit dr-main">
     <div class="decktop"><div class="headcopy"><div class="eyebrow" id="subject"></div><div class="editline" id="heading"></div></div>
      <div class="tools"><button class="btn" id="shuffle" type="button"></button><button class="btn flash" id="test" type="button"></button></div></div>
-    <div class="darkroom-empty" id="dr-empty" hidden><h1 id="dr-empty-title"></h1><p id="dr-empty-copy"></p><button type="button" class="btn" data-go="atlas">${ico('book',16)} 去群屿图志拾取碎片</button></div>
-    <section class="reel" aria-label="原文对照"><div class="shots" id="shots"></div><i class="neg"></i><span class="tick a">01 A ▸</span><span class="tick b">02 B ▸</span></section>
+    <div class="darkroom-empty" id="dr-empty" hidden><h1 id="dr-empty-title"></h1><p id="dr-empty-copy"></p><button type="button" class="btn" data-go="atlas">${ico('book',16)} ${h(t('去群屿图志拾取碎片'))}</button></div>
+    <section class="reel" aria-label="${h(t('原文对照'))}"><div class="shots" id="shots"></div><i class="neg"></i><span class="tick a">01 A ▸</span><span class="tick b">02 B ▸</span></section>
     <section class="bench"><div id="pad"></div>
      <aside><div class="striphead"><h2 id="roll"></h2><button id="all" type="button"></button></div><div id="shelf"></div></aside></section>
    </div>
-   <dialog id="drawer" aria-label="选择对照碎片"><div class="striphead"><h2>挑选对照碎片</h2><button class="square" id="quit" type="button" aria-label="关闭"></button></div>
-    <div class="tools"><button id="seta" type="button">替换 A</button><button id="setb" type="button">替换 B</button><input type="search" placeholder="搜课程或关键词" id="query" aria-label="搜索碎片"></div>
+   <dialog id="drawer" aria-label="${h(t('选择对照碎片'))}"><div class="striphead"><h2>${h(t('挑选对照碎片'))}</h2><button class="square" id="quit" type="button" aria-label="${h(t('关闭'))}"></button></div>
+    <div class="tools"><button id="seta" type="button">${h(t('替换 A'))}</button><button id="setb" type="button">${h(t('替换 B'))}</button><input type="search" placeholder="${h(t('搜课程或关键词'))}" id="query" aria-label="${h(t('搜索碎片'))}"></div>
     <div id="picks"></div></dialog>
   </div>`;
  window.RouteAssets?.styleShadow(host,shadow,'darkroom.css');
@@ -75,7 +75,7 @@ function darkroomMount(){
  }
  function partsOf(item){
   const parts=String(item&&item.title||'').split(' · ');
-  return {name:parts[0]||'未命名碎片',en:parts.length>1?parts.slice(1).join(' · '):''};
+  return {name:parts[0]||t('未命名碎片'),en:parts.length>1?parts.slice(1).join(' · '):''};
  }
  function bareTitle(item){return partsOf(item).name;}
  function readRack(){return AE.fragments().map(makeItem).filter(Boolean);}
@@ -107,8 +107,8 @@ function darkroomMount(){
 
  function questionFor(a,b){
   const ta=bareTitle(a),tb=bareTitle(b);
-  if(ta===tb)return `「${ta}」在两处证据里，说法有什么不同？`;
-  return `「${ta}」和「${tb}」有什么联系？`;
+  if(ta===tb)return t('「{a}」在两处证据里，说法有什么不同？',{a:ta});
+  return t('「{a}」和「{b}」有什么联系？',{a:ta,b:tb});
  }
  function ensureDraft(){
   const key=pairKeyOf(pair);
@@ -134,12 +134,12 @@ function darkroomMount(){
   ensureDraft();
   const names=[];pair.forEach(v=>{if(!names.includes(v.courseLabel))names.push(v.courseLabel);});
   q('#subject').textContent=names.join(' × ');
-  q('#heading').innerHTML=`<h1>${h(draft.question)}</h1>${testing?'':`<button type="button" class="square" id="rename" aria-label="编辑问题" title="编辑问题">${ico('edit',16)}</button>`}`;
+  q('#heading').innerHTML=`<h1>${h(draft.question)}</h1>${testing?'':`<button type="button" class="square" id="rename" aria-label="${h(t('编辑问题'))}" title="${h(t('编辑问题'))}">${ico('edit',16)}</button>`}`;
   if(testing)return;
   const rename=q('#rename');
   if(!rename)return;
   rename.onclick=()=>{
-   q('#heading').innerHTML=`<input aria-label="编辑问题" maxlength="100" id="question" value="${h(draft.question)}"><button type="button" class="square" id="done" aria-label="保存问题">${ico('check',18)}</button>`;
+   q('#heading').innerHTML=`<input aria-label="${h(t('编辑问题'))}" maxlength="100" id="question" value="${h(draft.question)}"><button type="button" class="square" id="done" aria-label="${h(t('保存问题'))}">${ico('check',18)}</button>`;
    const input=q('#question');
    const save=()=>{const next=input.value.trim();if(next)draft.question=next;storeDraft();heading();};
    q('#done').onclick=save;
@@ -189,33 +189,33 @@ function darkroomMount(){
  function frame(item,i){
   const shut=testing&&!seen[i];
   const {name,en}=partsOf(item);
-  const head=`<div class="caption"><span><b>${'AB'[i]}</b>${h(item.section)}</span>${testing?'':`<button type="button" data-change="${i}" title="更换碎片 ${'AB'[i]}" aria-label="更换碎片 ${'AB'[i]}">${ico('flip',16)}换片</button>`}</div>`;
-  if(shut)return `<article class="frame shut">${head}<div class="shutter"><h2>${h(name)}</h2><button type="button" class="btn" data-show="${i}">${ico('book',16)} 显示原文</button></div></article>`;
+  const head=`<div class="caption"><span><b>${'AB'[i]}</b>${h(item.section)}</span>${testing?'':`<button type="button" data-change="${i}" title="${h(t('更换碎片 {slot}',{slot:'AB'[i]}))}" aria-label="${h(t('更换碎片 {slot}',{slot:'AB'[i]}))}">${ico('flip',16)}${h(t('换片'))}</button>`}</div>`;
+  if(shut)return `<article class="frame shut">${head}<div class="shutter"><h2>${h(name)}</h2><button type="button" class="btn" data-show="${i}">${ico('book',16)} ${h(t('显示原文'))}</button></div></article>`;
   const origin=item.source?`<button type="button" class="origin" data-read="${i}">${ico('file',15)}${h(item.source.name)}　${h(item.pageLabel)}${ico('right',15)}</button>`:'';
   return `<article class="frame">${head}<div class="print">${engraving(item,i)}</div>
    <div class="photo"><h2>${h(name)}${en?`<em>${h(en)}</em>`:''}</h2><blockquote>${h(item.text)}</blockquote></div>
    ${origin}</article>`;
  }
  function photos(){
-  q('#shots').innerHTML=pair.map(frame).join('')+(testing?'':`<button type="button" class="swap" data-swap title="交换左右两张" aria-label="交换左右两张">${SWAP}</button>`);
+  q('#shots').innerHTML=pair.map(frame).join('')+(testing?'':`<button type="button" class="swap" data-swap title="${h(t('交换左右两张'))}" aria-label="${h(t('交换左右两张'))}">${SWAP}</button>`);
  }
 
  function pad(){
   ensureDraft();
   const d=draft, memo=d.notes[mode]||'', written=memo.trim();
-  const send=testing?(checked?'重新自测':'核对笔记'):'保存笔记';
-  const status=testing?(checked?'原文已展开，可以对照笔记检查回答。':'先凭记忆作答，再展开原文。'):'笔记保存在本机浏览器中。';
-  q('#pad').innerHTML=`<div class="boxhead"><h2>${ico(testing?'flash':'edit',18)}${testing?'我的回答':'对照笔记'}</h2>
-   <div class="bookhead" role="tablist" aria-label="对照角度">${TABS.map((tab,i)=>`<button type="button" role="tab" aria-selected="${i===mode}" data-tab="${i}">${tab}</button>`).join('')}</div></div><!-- 参数不叫 t：全局 t()（i18n）不得被局部遮蔽 -->
-   <textarea aria-label="${testing?'自测回答':'对照笔记'}" rows="2" id="${testing?'answer':'notes'}" placeholder="${h(PROMPTS[mode])}">${h(testing?d.answers[mode]||'':memo)}</textarea>
-   <div class="testline"><span id="status">${status}</span><button type="button" id="apply">${ico(testing?'flip':'check',15)}${send}</button></div>
-   ${testing&&checked?`<div class="testcopy">${written?h(written):'还没有笔记，可对照原文检查答案。'}</div>`:''}
-   ${testing?'':`<a class="dr-next" href="#threads">写完这页，去线索工坊串成线索${ico('right',15)}</a>`}`;
+  const send=testing?(checked?t('重新自测'):t('核对笔记')):t('保存笔记');
+  const status=testing?(checked?t('原文已展开，可以对照笔记检查回答。'):t('先凭记忆作答，再展开原文。')):t('笔记保存在本机浏览器中。');
+  q('#pad').innerHTML=`<div class="boxhead"><h2>${ico(testing?'flash':'edit',18)}${h(t(testing?'我的回答':'对照笔记'))}</h2>
+   <div class="bookhead" role="tablist" aria-label="${h(t('对照角度'))}">${TABS.map((tab,i)=>`<button type="button" role="tab" aria-selected="${i===mode}" data-tab="${i}">${h(t(tab))}</button>`).join('')}</div></div>
+   <textarea aria-label="${h(t(testing?'自测回答':'对照笔记'))}" rows="2" id="${testing?'answer':'notes'}" placeholder="${h(t(PROMPTS[mode]))}">${h(testing?d.answers[mode]||'':memo)}</textarea>
+   <div class="testline"><span id="status">${h(status)}</span><button type="button" id="apply">${ico(testing?'flip':'check',15)}${h(send)}</button></div>
+   ${testing&&checked?`<div class="testcopy">${written?h(written):h(t('还没有笔记，可对照原文检查答案。'))}</div>`:''}
+   ${testing?'':`<a class="dr-next" href="#threads">${h(t('写完这页，去线索工坊串成线索'))}${ico('right',15)}</a>`}`;
   const input=q(testing?'#answer':'#notes');
   if(input){
    input.oninput=()=>{
     if(testing)d.answers[mode]=input.value;
-    else{d.notes[mode]=input.value;const st=q('#status');if(st)st.textContent='草稿已保存在本机。';}
+    else{d.notes[mode]=input.value;const st=q('#status');if(st)st.textContent=t('草稿已保存在本机。');}
     storeDraft();
    };
   }
@@ -226,24 +226,24 @@ function darkroomMount(){
     if(!checked)d.answers[mode]='';
     storeDraft();photos();pad();return;
    }
-   if(!input||!input.value.trim()){flash('先写下你对这组碎片的理解。');if(input)input.focus();return;}
+   if(!input||!input.value.trim()){flash(t('先写下你对这组碎片的理解。'));if(input)input.focus();return;}
    d.notes[mode]=input.value;storeDraft();
-   const st=q('#status');if(st)st.textContent='已保存在本机浏览器。';
-   flash('已保存到这组碎片的「'+TABS[mode]+'」。');
+   const st=q('#status');if(st)st.textContent=t('已保存在本机浏览器。');
+   flash(t('已保存到这组碎片的「{tab}」。',{tab:t(TABS[mode])}));
   };
  }
 
  function headCount(){
-  const lib=q('#library');if(lib)lib.innerHTML=ico('layers',17)+'我的碎片 <span>'+rack.length+'</span>';
+  const lib=q('#library');if(lib)lib.innerHTML=ico('layers',17)+h(t('我的碎片'))+' <span>'+rack.length+'</span>';
  }
 
  function shelf(){
   headCount();
-  q('#roll').innerHTML=ico('grid',17)+'碎片底片';
-  q('#all').innerHTML='全部 '+rack.length+' 张 '+ico('right',15);
+  q('#roll').innerHTML=ico('grid',17)+h(t('碎片底片'));
+  q('#all').innerHTML=h(t('全部 {n} 张',{n:rack.length}))+' '+ico('right',15);
   const entry=pairIds(pair);
   const previews=[...pair,...rack.filter(v=>!entry.has(v.id))].slice(0,4);
-  q('#shelf').innerHTML=previews.map((v,i)=>`<button type="button" class="tile" data-thumb="${rack.indexOf(v)}" aria-pressed="${i<2}" title="${i<2?'替换 '+('AB'[i])+' 中的碎片':'放入 B 对照'}">
+  q('#shelf').innerHTML=previews.map((v,i)=>`<button type="button" class="tile" data-thumb="${rack.indexOf(v)}" aria-pressed="${i<2}" title="${i<2?h(t('替换 {slot} 中的碎片',{slot:'AB'[i]})):h(t('放入 B 对照'))}">
    <span class="thumb">${engraving(v,'t'+i)}<i>${i<2?'AB'[i]:'+'}</i></span><span>${h(bareTitle(v))}</span></button>`).join('');
  }
 
@@ -258,8 +258,8 @@ function darkroomMount(){
   dr.classList.remove('is-empty');
   q('.reel').hidden=false;q('.bench').hidden=false;q('#dr-empty').hidden=true;deckTools.hidden=false;
   q('#shuffle').disabled=false;q('#test').disabled=false;
-  q('#shuffle').innerHTML=ico('flip',16)+'换一组';
-  q('#test').innerHTML=testing?ico('close',16)+'结束自测':EYE+'遮住自测';
+  q('#shuffle').innerHTML=ico('flip',16)+h(t('换一组'));
+  q('#test').innerHTML=testing?ico('close',16)+h(t('结束自测')):EYE+h(t('遮住自测'));
   heading();photos();pad();shelf();
  }
 
@@ -268,11 +268,11 @@ function darkroomMount(){
   dr.classList.add('is-empty');
   q('.reel').hidden=true;q('.bench').hidden=true;q('#dr-empty').hidden=false;
   q('#shuffle').disabled=true;q('#test').disabled=true;
-  q('#shuffle').innerHTML=ico('flip',16)+'换一组';q('#test').innerHTML=EYE+'遮住自测';
-  q('#subject').textContent='线索 · 证据暗房';
-  q('#heading').innerHTML='<h1>先把证据收进暗房。</h1>';
-  q('#dr-empty-title').textContent=rack.length?'还差一片碎片。':'暗房里还没有碎片。';
-  q('#dr-empty-copy').textContent=rack.length?'至少要有两片，才能把证据并排放在灯下。':'先去群屿图志，打开一条原文，划选一句收进碎片夹。';
+  q('#shuffle').innerHTML=ico('flip',16)+h(t('换一组'));q('#test').innerHTML=EYE+h(t('遮住自测'));
+  q('#subject').textContent=t('线索 · 证据暗房');
+  q('#heading').innerHTML='<h1>'+h(t('先把证据收进暗房。'))+'</h1>';
+  q('#dr-empty-title').textContent=rack.length?t('还差一片碎片。'):t('暗房里还没有碎片。');
+  q('#dr-empty-copy').textContent=rack.length?t('至少要有两片，才能把证据并排放在灯下。'):t('先去群屿图志，打开一条原文，划选一句收进碎片夹。');
   q('#shots').innerHTML='';q('#pad').innerHTML='';q('#shelf').innerHTML='';headCount();
  }
 
@@ -304,9 +304,9 @@ function darkroomMount(){
    const hay=[v.courseName,bareTitle(v),v.title,v.text,v.section,v.f&&v.f.note||''].join(' ').toLowerCase();
    if(!hay.includes(needle))return '';
    const inPair=pair.findIndex(x=>x.id===v.id),lock=pair[slot]&&pair[slot].id===v.id;
-   return `<button type="button" data-pick="${i}" ${lock?'disabled':''}><small>${h(v.courseLabel)}　${h(v.section)} ${inPair>=0?' · 已放入 '+('AB'[inPair]):''}</small><b>${h(v.title)}</b><span>${h(v.text)}</span></button>`;
+   return `<button type="button" data-pick="${i}" ${lock?'disabled':''}><small>${h(v.courseLabel)}　${h(v.section)} ${inPair>=0?h(t(' · 已放入 {slot}',{slot:'AB'[inPair]})):''}</small><b>${h(v.title)}</b><span>${h(v.text)}</span></button>`;
   }).filter(Boolean);
-  q('#picks').innerHTML=rows.join('')+(rows.length?'':`<p class="dr-pick-empty">${needle?'没有找到匹配的碎片。':'还没有碎片。'}</p>`)+`<button type="button" data-go="atlas" class="dr-pick-go">${ico('plus',16)}去群屿图志拾取更多碎片</button>`;
+  q('#picks').innerHTML=rows.join('')+(rows.length?'':`<p class="dr-pick-empty">${h(t(needle?'没有找到匹配的碎片。':'还没有碎片。'))}</p>`)+`<button type="button" data-go="atlas" class="dr-pick-go">${ico('plus',16)}${h(t('去群屿图志拾取更多碎片'))}</button>`;
  }
  function openDrawer(i){
   slot=i;q('#query').value='';listDrawer();
@@ -318,7 +318,7 @@ function darkroomMount(){
   return 'atlas'+(cid?'/'+encodeURIComponent(cid):'');
  }
  function openLibrary(){
-  AE.openFragments(kt,{title:'我的碎片',actions:true,atlasHref:atlasHref()});
+  AE.openFragments(kt,{title:t('我的碎片'),actions:true,atlasHref:atlasHref()});
  }
  function openOriginal(item){
   if(!item)return;

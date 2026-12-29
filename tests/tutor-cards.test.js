@@ -13,6 +13,12 @@ const vm = require('node:vm');
 
 const pub = n => fs.readFileSync(path.join(__dirname, '../public/' + n), 'utf8');
 const tutor = pub('tutor.js');
+// i18n 内页批：tutor.js 文案已接 t()（core.js t 的 zh 恒等直通语义）；裸 vm 沙箱按同款补恒等桩。
+const tStub = (s, vars) => {
+  let out = String(s == null ? '' : s);
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m0, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m0);
+  return out;
+};
 
 function sliceIndented(src, name) {
   const m = src.match(new RegExp('(?:async )?function ' + name + '\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n  \\}'));
@@ -25,6 +31,7 @@ function cardEnv() {
   const code = PURE.map(n => sliceIndented(tutor, n)).join('\n') + '\n({' + PURE.join(',') + '})';
   return vm.runInNewContext(code, {
     h: v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    t: tStub,
     shortTitle: s => String(s || '').split(' · ')[0].slice(0, 22),
     dctx: {
       course: {
@@ -131,6 +138,7 @@ test('本地追问「再来一张」：识别为 more 并按张数出 1 张闪�
 test('今日课业卡每项直接跳转对应行海练习，并保留写入课业按钮', () => {
   const S = vm.runInNewContext([sliceIndented(tutor, 'renderToolCard'), '({renderToolCard})'].join('\n'), {
     h: v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    t: tStub,
     shortTitle: s => String(s || '').split(' · ')[0].slice(0, 22),
   });
   const result = {

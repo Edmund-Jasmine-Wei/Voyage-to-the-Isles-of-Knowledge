@@ -5,23 +5,25 @@
 let compassTimer;
 const CD_NUM = '①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮⑯⑰⑱⑲⑳';
 const CD_CX = 450, CD_CY = 400, CD_R = 312;
-const cdLabel = t => {
-  const s = String(t || '考点').replace(/\s+/g, ' ').trim();
+const cdLabel = raw => {
+  const s = String(raw || t('考点')).replace(/\s+/g, ' ').trim();
   return s.length > 10 ? s.slice(0, 9) + '…' : s;
 };
+// cdEnd runs inside a bare vm sandbox in tests (no core.js): go through t() only when it exists.
+const cdT = (s, v) => typeof t === 'function' ? t(s, v) : s;
 function cdPoint(k, n, r = CD_R) {
   const a = (k * 360 / n) * Math.PI / 180;
   return [CD_CX + Math.sin(a) * r, CD_CY - Math.cos(a) * r];
 }
 function cdTicks() {
-  let t = '';
+  let out = '';
   for (let i = 0; i < 360; i++) {
     const m30 = i % 30 === 0, m10 = i % 10 === 0, a = i * Math.PI / 180;
     const s = Math.sin(a), c = Math.cos(a), r2 = m30 ? 343 : m10 ? 338 : 334;
-    t += `<line class="${m30 ? 'cd-tm' : m10 ? 'cd-td' : 'cd-tl'}" x1="${(CD_CX + s * 330).toFixed(1)}" y1="${(CD_CY - c * 330).toFixed(1)}" x2="${(CD_CX + s * r2).toFixed(1)}" y2="${(CD_CY - c * r2).toFixed(1)}"/>`;
-    if (m30) t += `<line class="cd-sp" x1="${(CD_CX + s * 268).toFixed(1)}" y1="${(CD_CY - c * 268).toFixed(1)}" x2="${(CD_CX + s * 326).toFixed(1)}" y2="${(CD_CY - c * 326).toFixed(1)}"/>`;
+    out += `<line class="${m30 ? 'cd-tm' : m10 ? 'cd-td' : 'cd-tl'}" x1="${(CD_CX + s * 330).toFixed(1)}" y1="${(CD_CY - c * 330).toFixed(1)}" x2="${(CD_CX + s * r2).toFixed(1)}" y2="${(CD_CY - c * r2).toFixed(1)}"/>`;
+    if (m30) out += `<line class="cd-sp" x1="${(CD_CX + s * 268).toFixed(1)}" y1="${(CD_CY - c * 268).toFixed(1)}" x2="${(CD_CX + s * 326).toFixed(1)}" y2="${(CD_CY - c * 326).toFixed(1)}"/>`;
   }
-  return t;
+  return out;
 }
 function cdBeacon(x, y) {
   return `<svg class="cd-beacon" x="${(x - 42).toFixed(1)}" y="${(y - 42).toFixed(1)}" width="84" height="84" viewBox="0 0 90 90" aria-hidden="true">
@@ -43,13 +45,13 @@ function cdDial(items, results, i, end) {
     const [x, y] = P[k], r = s.p ? s.p.title : '';
     if (k < results.length) {
       const ok = results[k].ok;
-      nodes += `<g class="cd-node"><title>${h(`${CD_NUM[k] || k + 1} ${r} · ${ok ? '已答对' : '答错，见偏航记录'}`)}</title>
+      nodes += `<g class="cd-node"><title>${h(`${CD_NUM[k] || k + 1} ${r} · ${ok ? t('已答对') : t('答错，见偏航记录')}`)}</title>
        <circle class="${ok ? 'cd-halo-g' : 'cd-halo-r'}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="14"/>
        <circle class="${ok ? 'cd-good' : 'cd-bad'}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8"/></g>`;
     } else if (!end && k === i) {
-      nodes += `<g class="cd-node"><title>${h(`${CD_NUM[k] || k + 1} ${r} · 当前题`)}</title>${cdBeacon(x, y)}</g>`;
+      nodes += `<g class="cd-node"><title>${h(`${CD_NUM[k] || k + 1} ${r}` + t(' · 当前题'))}</title>${cdBeacon(x, y)}</g>`;
     } else {
-      nodes += `<g class="cd-node"><title>${h(`${CD_NUM[k] || k + 1} ${r} · 未答`)}</title>
+      nodes += `<g class="cd-node"><title>${h(`${CD_NUM[k] || k + 1} ${r}` + t(' · 未答'))}</title>
        <circle class="cd-todo" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7"/></g>`;
     }
     const [lx, ly] = cdPoint(k, n, CD_R + 48);
@@ -59,7 +61,7 @@ function cdDial(items, results, i, end) {
   });
   const band = done > 0
     ? `<circle class="cd-band" cx="${CD_CX}" cy="${CD_CY}" r="${CD_R}" transform="rotate(-90 ${CD_CX} ${CD_CY})" stroke-dasharray="${(done / n * C).toFixed(1)} ${(C - done / n * C).toFixed(1)}"/>` : '';
-  return `<svg class="cd-dial" viewBox="-80 -10 1060 820" role="img" aria-label="${h(`本组进度罗盘：${n} 颗题星，已答 ${done} 题${end ? '' : `，当前第 ${i + 1} 题`}`)}">
+  return `<svg class="cd-dial" viewBox="-80 -10 1060 820" role="img" aria-label="${h(t('本组进度罗盘：{n} 颗题星，已答 {done} 题', {n, done}) + (end ? '' : t('，当前第 {index} 题', {index: i + 1})))}">
    <g class="cd-ticks">${cdTicks()}</g>
    <circle class="cd-ring" cx="${CD_CX}" cy="${CD_CY}" r="330"/>
    <circle class="cd-ring2" cx="${CD_CX}" cy="${CD_CY}" r="258"/>
@@ -83,17 +85,17 @@ function cdQuestion() {
   let body;
   if (flash) body = quizFlash(s, c);
   else if (open) body = s.flipped ? `<div class="feedback" tabindex="-1">${quizAnswer(s)}${reference(c, s.p)}</div>`
-    : '<p class="q-instruction">请先在纸上作答，再对照参考答案与得分要点自评。</p>';
+    : `<p class="q-instruction">${h(t('请先在纸上作答，再对照参考答案与得分要点自评。'))}</p>`;
   else if (s.choices) body = quizOptions(s, result);
-  else body = `<input id="fill" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="输入你的答案" aria-label="填写答案" value="${h(result?.attempt || s.selected || '')}" ${result ? 'disabled' : ''}>`;
+  else body = `<input id="fill" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="${h(t('输入你的答案'))}" aria-label="${h(t('填写答案'))}" value="${h(result?.attempt || s.selected || '')}" ${result ? 'disabled' : ''}>`;
   const stem = flash ? '' : `<h1 class="qtext pre" tabindex="-1" id="cd-qtext">${h(questionWord(s)).replace(/_{3,}/g, '<span class="q-gap">____</span>')}</h1>`;
-  return `<section class="cd-card${result ? ' recorded' : ''}" aria-label="当前题目">
-   ${result ? '<span class="cd-seal" aria-hidden="true"><svg viewBox="0 0 90 90" fill="currentColor"><path d="M45 17Q46 44 73 45 46 46 45 73 44 46 17 45 44 44 45 17Z"/></svg>已记录</span>' : ''}
+  return `<section class="cd-card${result ? ' recorded' : ''}" aria-label="${h(t('当前题目'))}">
+   ${result ? `<span class="cd-seal" aria-hidden="true"><svg viewBox="0 0 90 90" fill="currentColor"><path d="M45 17Q46 44 73 45 46 46 45 73 44 46 17 45 44 44 45 17Z"/></svg>${h(t('已记录'))}</span>` : ''}
    <div class="cd-qhead">
     <span class="cd-qno"><b>${String(i + 1).padStart(2, '0')}</b> / ${String(items.length).padStart(2, '0')}</span>
-    <span class="cd-qpoint">${h(formatName(s))} · 考点 ${h(cdLabel(s.p.title))}</span>
+    <span class="cd-qpoint">${h(t(formatName(s)))} · ${h(t('考点'))} ${h(cdLabel(s.p.title))}</span>
    </div>
-   ${stem}${s.format === 'multi' ? '<p class="cd-multi">多选题 · 选出所有正确项</p>' : ''}
+   ${stem}${s.format === 'multi' ? `<p class="cd-multi">${h(t('多选题 · 选出所有正确项'))}</p>` : ''}
    ${body}${result && !flash && !open ? quizFeedback(s, c, result) : ''}
    ${!result ? `<div class="cd-src">${reference(c, s.p)}</div>` : ''}
    <div class="actions cd-actions">${quizControls(s, c, result, false, last)}</div>
@@ -104,8 +106,8 @@ function cdEnd() {
   const ok = results.filter(r => r.ok).length, pct = Math.round(ok / n * 100);
   return `<section class="cd-card cd-endcard">
    <div class="cd-score" style="--percent:${pct}%"><b>${pct}<small>%</small></b></div>
-   <h1 class="cd-outcome" tabindex="-1">本轮答对 ${ok} / ${n} 题</h1>
-   <p class="cd-endnote">${n - ok ? `还有 ${n - ok} 道题偏航，可重练或回行海星图查看。` : '全组航线走通，下一次复习会按间隔安排。'}</p>
+   <h1 class="cd-outcome" tabindex="-1">${h(cdT('本轮答对 {right} / {total} 题', {right: ok, total: n}))}</h1>
+   <p class="cd-endnote">${n - ok ? h(cdT('还有 {n} 道题偏航，可重练或回行海星图查看。', {n: n - ok})) : h(cdT('全组航线走通，下一次复习会按间隔安排。'))}</p>
    ${streakLineHtml(results, 'cd-endnote')/* 行海·罗盘结算（D6）：sea.js 串联组卷经 studyPath 走的就是这张 cd-endcard */}
    <div class="actions cd-actions">${btn('exit', practice.returnTo ? '返回行海' : '返回课程', 'book', 'white')}${n - ok ? btn('retry', '重练本轮错题', 'flip') : btn('study', '再来一组', 'flip', '', `data-mode="mix"`)}</div>
   </section>`;
@@ -115,14 +117,14 @@ function cdDrawer() {
   const wrong = results.map((r, k) => ({ r, k })).filter(x => !x.r.ok);
   if (!wrong.length) return '';
   const rows = wrong.map(({ r, k }) => `<div class="cd-dw-item">
-    <span class="cd-dw-no">第 ${k + 1} 题 · ${h(formatName(r))}</span>
+    <span class="cd-dw-no">${h(t('第 {n} 题 · ', {n: k + 1}) + t(formatName(r)))}</span>
     <h3 class="pre">${h(cdLabel(r.p.title))}</h3>
-    <div class="cd-dw-row"><span>你的答案</span><b class="cd-miss">${h(r.attempt || '未作答')}</b></div>
-    <div class="cd-dw-row"><span>参考答案</span><b class="cd-hit">${h(keyOf(r))}</b></div>
+    <div class="cd-dw-row"><span>${h(t('你的答案'))}</span><b class="cd-miss">${h(r.attempt || t('未作答'))}</b></div>
+    <div class="cd-dw-row"><span>${h(t('参考答案'))}</span><b class="cd-hit">${h(keyOf(r))}</b></div>
     ${r.q && r.q.explanation ? `<p class="cd-dw-exp pre">${h(r.q.explanation)}</p>`
       : r.p && r.p.body ? `<p class="cd-dw-exp pre">${h(String(r.p.body).slice(0, 150))}</p>` : ''}
-    <a class="cd-dw-link" href="#sea/${h(c.id)}/${h(r.p.id)}">重看这个考点 →</a></div>`).join('');
-  return `<p class="cd-dw-note">偏航 = 本次串联答错的题。回到行海后，该考点会以待复习状态留在星图上。</p>${rows}`;
+    <a class="cd-dw-link" href="#sea/${h(c.id)}/${h(r.p.id)}">${h(t('重看这个考点 →'))}</a></div>`).join('');
+  return `<p class="cd-dw-note">${h(t('偏航 = 本次串联答错的题。回到行海后，该考点会以待复习状态留在星图上。'))}</p>${rows}`;
 }
 function compassView() {
   const { c, items, results, end, i } = practice;
@@ -134,29 +136,29 @@ function compassView() {
    <header class="cd-bar">
     <button type="button" class="cd-back" data-do="exit">
      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5.5 16H12z" fill="#dbeafe"/><path d="M13.5 7.5 19 16h-5.5z" fill="#91b4da"/><path d="M4 17.5h16l-2.4 3.5H6.4z" fill="#c9b083"/></svg>
-     ${practice.returnTo ? '返回行海' : '返回课程'}</button>
+     ${h(t(practice.returnTo ? '返回行海' : '返回课程'))}</button>
     <span class="cd-sep" aria-hidden="true">|</span>
     <span class="cd-crs">${h(c.name)}</span>
     <span class="cd-sep" aria-hidden="true">·</span>
-    <span class="cd-grp">串联练习 · 共 ${items.length} 题</span>
+    <span class="cd-grp">${h(t('串联练习 · 共 {n} 题', {n: items.length}))}</span>
     <div class="cd-stat">
-     <span>已答 <b>${Math.min(results.length, items.length)}</b> / ${items.length}</span>
-     ${end ? '' : '<span class="cd-time" id="cd-time" role="timer" aria-label="已用时间">--:--</span>'}
-     <span class="cd-keys"><kbd>1-4</kbd>选项<kbd>Enter</kbd>提交</span>
+     <span>${h(t('已答'))} <b>${Math.min(results.length, items.length)}</b> / ${items.length}</span>
+     ${end ? '' : `<span class="cd-time" id="cd-time" role="timer" aria-label="${h(t('已用时间'))}">--:--</span>`}
+     <span class="cd-keys">${t('{k1}选项{k2}提交', {k1: '<kbd>1-4</kbd>', k2: '<kbd>Enter</kbd>'})}</span>
     </div>
    </header>
    <div class="cd-main">
     <div class="cd-dialwrap">${dial}${card}</div>
     ${wrong ? `<button type="button" class="cd-drift" id="cd-drift-btn" aria-expanded="false" aria-controls="cd-drift">
      <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2.6 2.2" aria-hidden="true"><circle cx="7" cy="7" r="5.6"/></svg>
-     ${wrong} 处偏航 · 回看错题</button>` : ''}
+     ${wrong}${h(t(' 处偏航 · 回看错题'))}</button>` : ''}
    </div>
    ${wrong ? `<div class="cd-veil" id="cd-veil"></div>
-   <aside class="cd-drawer" id="cd-drift" role="dialog" aria-modal="true" aria-label="偏航记录" aria-hidden="true">
-    <div class="cd-dw-head"><span class="cd-dw-eyebrow">DRIFT LOG · 偏航记录</span>
-     <button type="button" class="cd-dw-close" id="cd-drift-close" aria-label="关闭偏航记录">
+   <aside class="cd-drawer" id="cd-drift" role="dialog" aria-modal="true" aria-label="${h(t('偏航记录'))}" aria-hidden="true">
+    <div class="cd-dw-head"><span class="cd-dw-eyebrow">${h(t('DRIFT LOG · 偏航记录'))}</span>
+     <button type="button" class="cd-dw-close" id="cd-drift-close" aria-label="${h(t('关闭偏航记录'))}">
       <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2 2 12"/></svg></button></div>
-    <h2>答错的 ${wrong} 颗航星</h2>
+    <h2>${h(t('答错的 {n} 颗航星', {n: wrong}))}</h2>
     ${cdDrawer()}
    </aside>` : ''}
   </div>`;
@@ -166,8 +168,8 @@ function bindCompass() {
   const clock = typeof $ === 'function' ? $('#cd-time') : null;
   if (clock && practice && !practice.end) {
     const fmt = () => {
-      const t = Math.max(0, Math.floor((Date.now() - (practice.start || Date.now())) / 1000));
-      clock.textContent = [Math.floor(t / 60), t % 60].map(x => String(x).padStart(2, '0')).join(':');
+      const elapsed = Math.max(0, Math.floor((Date.now() - (practice.start || Date.now())) / 1000));
+      clock.textContent = [Math.floor(elapsed / 60), elapsed % 60].map(x => String(x).padStart(2, '0')).join(':');
     };
     fmt();
     compassTimer = setInterval(() => {

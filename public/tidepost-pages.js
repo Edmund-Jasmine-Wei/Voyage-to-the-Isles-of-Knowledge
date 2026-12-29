@@ -97,10 +97,10 @@
   }
 
   function optionLabel(c, list) {
-    var name = c.name || '未命名课程';
+    var name = c.name || t('未命名课程');
     var dup = list.filter(function (x) { return x && x.name === c.name; }).length > 1;
     if (dup) name += ' · ' + shortId(c);
-    if (sampleCourse(c)) name += ' · 示例';
+    if (sampleCourse(c)) name += ' · ' + t('示例');
     return name;
   }
 
@@ -126,8 +126,8 @@
     var name = cleanText(source && source.name);
     var m = name.match(/\.([a-zA-Z0-9]{1,8})$/);
     if (m) return m[1].toUpperCase();
-    var t = cleanText(source && source.type);
-    return t || '资料';
+    var tp = cleanText(source && source.type);
+    return tp || t('资料');
   }
 
   function pointSearchText(c, p) {
@@ -154,12 +154,12 @@
     if (defText && (defText === quoteText || defText === cleanText(p.body))) defText = '';
     var sourceText = sourcePageLabel(c, p);
     return {
-      label: cleanText(p.quote) ? '原文摘录' : '考点要点',
+      label: cleanText(p.quote) ? t('原文摘录') : t('考点要点'),
       no: pad2(index + 1) + ' / ' + pad2(total),
-      title: cleanText(p.title) || '未命名考点',
-      role: cleanText(p.reason) || '考点',
+      title: cleanText(p.title) || t('未命名考点'),
+      role: cleanText(p.reason) || t('考点'),
       quote: quoteText,
-      source: sourceText || '未标原文出处',
+      source: sourceText || t('未标原文出处'),
       def: defText
     };
   }
@@ -167,8 +167,8 @@
   function rowHtml(p, index, selected) {
     return '<button type="button" class="ledger-row" data-zp-index="' + index + '" aria-pressed="' + (selected ? 'true' : 'false') + '">' +
       '<span class="ledger-row__no">' + pad2(index + 1) + '</span>' +
-      '<span class="ledger-row__main"><strong>' + esc(cleanText(p.title) || '未命名考点') + '</strong><small>' + esc(cleanText(p.section) || '未分章节') + '</small></span>' +
-      '<span class="ledger-row__role">' + esc(cleanText(p.reason) || '考点') + '</span>' +
+      '<span class="ledger-row__main"><strong>' + esc(cleanText(p.title) || t('未命名考点')) + '</strong><small>' + esc(cleanText(p.section) || t('未分章节')) + '</small></span>' +
+      '<span class="ledger-row__role">' + esc(cleanText(p.reason) || t('考点')) + '</span>' +
       '</button>';
   }
 
@@ -185,36 +185,36 @@
     ];
     return items.map(function (item) {
       var current = !footer && active === item[2] ? ' aria-current="page"' : '';
-      return '<a href="' + item[1] + '"' + current + '>' + item[0] + '</a>';
+      return '<a href="' + item[1] + '"' + current + '>' + h(t(item[0])) + '</a>';
     }).join('');
   }
 
   function headerHtml(active, c) {
-    var sub = active === 'inbox' ? '潮信邮局 · 我的资料' : '潮信邮局 · 编目室';
+    var sub = active === 'inbox' ? t('潮信邮局 · 我的资料') : t('潮信邮局 · 编目室');
     return '<header class="post-header">' +
       '<div class="wrap post-header__inner">' +
-      '<a class="brand" href="#shelf" aria-label="知屿行舟 · 潮信邮局">' +
+      '<a class="brand" href="#shelf" aria-label="' + h(t('知屿行舟 · 潮信邮局')) + '">' +
       '<img class="brand__logo" src="assets/logo-mark.png" alt="" width="38" height="38">' +
-      '<span class="brand__copy"><span class="brand__name">知屿行舟</span><span class="brand__sub">' + esc(sub) + '</span></span>' +
+      '<span class="brand__copy"><span class="brand__name">' + h(t('知屿行舟')) + '</span><span class="brand__sub">' + esc(sub) + '</span></span>' +
       '</a>' +
-      '<nav class="post-nav" aria-label="主导航">' + navLinks(c, active, false) + '</nav>' +
+      '<nav class="post-nav" aria-label="' + h(t('主导航')) + '">' + navLinks(c, active, false) + '</nav>' +
       '<div class="post-header__actions">' +
-      '<button type="button" class="btn btn--seal btn--small" data-do="import" aria-label="上传资料">' + UPLOAD_ICON + '<span>上传资料</span></button>' +
+      '<button type="button" class="btn btn--seal btn--small" data-do="import" aria-label="' + h(t('上传资料')) + '">' + UPLOAD_ICON + '<span>' + h(t('上传资料')) + '</span></button>' +
       '</div>' +
       '</div>' +
       '</header>';
   }
 
   function footerHtml(c) {
-    var note = '资料与考点来自' + mineZone() + '；示例课程由知屿内置，导入与导出均为课程包文件。';
+    var note = t('资料与考点来自{zone}；示例课程由知屿内置，导入与导出均为课程包文件。', { zone: t(mineZone()) });
     return '<footer class="site-footer">' +
       '<div class="wrap site-footer__inner">' +
       '<div class="site-footer__brand">' +
       '<img src="assets/logo-mark.png" alt="" width="28" height="28">' +
-      '<div><strong>知屿行舟</strong><span>潮信邮局 · 日间海图 × 纸质邮局<br>' + esc(note) + '</span></div>' +
+      '<div><strong>' + h(t('知屿行舟')) + '</strong><span>' + h(t('潮信邮局 · 日间海图 × 纸质邮局')) + '<br>' + esc(note) + '</span></div>' +
       '</div>' +
-      '<p class="site-footer__meta">TIDE POST / DAYLIGHT EDITION<br>日间海图 × 纸质邮局</p>' +
-      '<nav class="site-footer__nav" aria-label="页脚导航">' + navLinks(c, '', true) + '</nav>' +
+      '<p class="site-footer__meta">TIDE POST / DAYLIGHT EDITION<br>' + h(t('日间海图 × 纸质邮局')) + '</p>' +
+      '<nav class="site-footer__nav" aria-label="' + h(t('页脚导航')) + '">' + navLinks(c, '', true) + '</nav>' +
       '</div>' +
       '</footer>';
   }
@@ -236,21 +236,21 @@
     var totalPages = files.reduce(function (n, entry) { return n + asArray(entry.s.pages).length; }, 0);
     var selected = chosenCourse() || firstUsefulCourse();
     var c = selected && files.some(function (entry) { return entry.c === selected; }) ? selected : (files[0] ? files[0].c : selected);
-    document.title = '我的资料 · 知屿行舟';
+    document.title = t('我的资料 · 知屿行舟');
 
     var rows = files.map(function (entry, index) {
       var coursePoints = pointsOf(entry.c).length;
       var ready = coursePoints > 0;
-      var meta = [fileKindOf(entry.s), asArray(entry.s.pages).length + ' 处原文', listLabel(entry.c, courses), coursePoints + ' 个考点'].filter(Boolean).join(' · ');
+      var meta = [fileKindOf(entry.s), t('{n} 处原文', { n: asArray(entry.s.pages).length }), listLabel(entry.c, courses), t('{n} 个考点', { n: coursePoints })].filter(Boolean).join(' · ');
       var action = ready
-        ? '<span class="file-status is-ready">可寄出</span>' +
-          '<button class="btn btn--small btn--ghost shareBtn" type="button" data-do="share" data-c="' + esc(entry.c.id) + '" aria-label="封成潮信：分享「' + esc(entry.c.name) + '」课程包">封成潮信</button>'
-        : '<span class="file-status">待编目</span>' +
-          '<a class="btn btn--small btn--ghost" href="#catalog/' + esc(entry.c.id) + '">去编目</a>';
+        ? '<span class="file-status is-ready">' + h(t('可寄出')) + '</span>' +
+          '<button class="btn btn--small btn--ghost shareBtn" type="button" data-do="share" data-c="' + esc(entry.c.id) + '" aria-label="' + h(t('封成潮信：分享「{name}」课程包', { name: entry.c.name })) + '">' + h(t('封成潮信')) + '</button>'
+        : '<span class="file-status">' + h(t('待编目')) + '</span>' +
+          '<a class="btn btn--small btn--ghost" href="#catalog/' + esc(entry.c.id) + '">' + h(t('去编目')) + '</a>';
       return '<li class="file-row" data-ready="' + (ready ? 'true' : 'false') + '" data-pages="' + asArray(entry.s.pages).length + '">' +
         '<span class="file-row__no">' + pad2(index + 1) + '</span>' +
         '<div class="file-row__body">' +
-        '<h3 class="file-row__name">' + esc(cleanText(entry.s.name) || '未命名资料') + '</h3>' +
+        '<h3 class="file-row__name">' + esc(cleanText(entry.s.name) || t('未命名资料')) + '</h3>' +
         '<p class="file-row__meta">' + esc(meta) + '</p>' +
         '</div>' +
         '<div class="file-row__side">' + action + '</div>' +
@@ -259,50 +259,50 @@
 
     var fileList = rows
       ? '<ul class="file-list" id="fileList">' + rows + '</ul>'
-      : '<p class="zp-empty">收信台里还没有资料。<br>从「上传资料」开始，把第一份课件或笔记放进来。</p>';
+      : '<p class="zp-empty">' + h(t('收信台里还没有资料。')) + '<br>' + h(t('从「上传资料」开始，把第一份课件或笔记放进来。')) + '</p>';
 
-    var stats = '<dl class="inbox-stats" aria-label="收信台概况">' +
-      '<div class="inbox-stat"><dt>收信台里的资料</dt><dd><span id="statReceived">' + pad2(files.length) + '</span><small>份</small></dd></div>' +
-      '<div class="inbox-stat"><dt>可以封成潮信</dt><dd><span id="statReady">' + pad2(readyCourses) + '</span><small>门</small></dd></div>' +
-      '<div class="inbox-stat"><dt>可回到的原文处</dt><dd><span id="statPages">' + pad2(totalPages) + '</span><small>处</small></dd></div>' +
+    var stats = '<dl class="inbox-stats" aria-label="' + h(t('收信台概况')) + '">' +
+      '<div class="inbox-stat"><dt>' + h(t('收信台里的资料')) + '</dt><dd><span id="statReceived">' + pad2(files.length) + '</span><small>' + h(t('份')) + '</small></dd></div>' +
+      '<div class="inbox-stat"><dt>' + h(t('可以封成潮信')) + '</dt><dd><span id="statReady">' + pad2(readyCourses) + '</span><small>' + h(t('门')) + '</small></dd></div>' +
+      '<div class="inbox-stat"><dt>' + h(t('可回到的原文处')) + '</dt><dd><span id="statPages">' + pad2(totalPages) + '</span><small>' + h(t('处')) + '</small></dd></div>' +
       '</dl>';
 
     var inner = '<section class="inbox-page" aria-labelledby="inbox-title">' +
       '<section class="wrap inbox-hero">' +
       '<div>' +
-      '<p class="eyebrow">我的资料 · 收信台</p>' +
-      '<h1 id="inbox-title">先收信，<br>再<em>寄信</em>。</h1>' +
-      '<p class="lede">上传不是终点。每一份资料都会先在这里落位，再被拆成碎片、编成考点，最后才成为一封可以寄出的潮信。</p>' +
+      '<p class="eyebrow">' + h(t('我的资料 · 收信台')) + '</p>' +
+      '<h1 id="inbox-title">' + h(t('先收信，')) + '<br>' + h(t('再')) + '<em>' + h(t('寄信')) + '</em>' + h(t('。')) + '</h1>' +
+      '<p class="lede">' + h(t('上传不是终点。每一份资料都会先在这里落位，再被拆成碎片、编成考点，最后才成为一封可以寄出的潮信。')) + '</p>' +
       stats +
       '</div>' +
-      '<div class="inbox-hero__scene" role="img" aria-label="一只绿色的邮筒，里面露出一封潮信">' +
+      '<div class="inbox-hero__scene" role="img" aria-label="' + h(t('一只绿色的邮筒，里面露出一封潮信')) + '">' +
       '<div class="mailbox" aria-hidden="true">' +
       '<span class="mailbox__post"></span><span class="mailbox__letter"></span>' +
-      '<span class="mailbox__box"><span class="mailbox__label">收 信 台</span></span><span class="mailbox__flag"></span>' +
+      '<span class="mailbox__box"><span class="mailbox__label">' + h(t('收 信 台')) + '</span></span><span class="mailbox__flag"></span>' +
       '</div>' +
       '</div>' +
       '</section>' +
-      '<section class="wrap inbox-grid" id="uploadPanel" aria-label="收信台上传与资料清单">' +
+      '<section class="wrap inbox-grid" id="uploadPanel" aria-label="' + h(t('收信台上传与资料清单')) + '">' +
       '<div class="upload-panel">' +
-      '<p class="eyebrow">投信 · 上传资料</p>' +
-      '<h2>把资料投进来，<br>让潮水替你翻到<br>那一处。</h2>' +
-      '<p class="upload-panel__sub">资料上岸后，会被拾成碎片、编进考点，再让观澜替你寄给下一位赶潮的人。</p>' +
+      '<p class="eyebrow">' + h(t('投信 · 上传资料')) + '</p>' +
+      '<h2>' + h(t('把资料投进来，')) + '<br>' + h(t('让潮水替你翻到')) + '<br>' + h(t('那一处。')) + '</h2>' +
+      '<p class="upload-panel__sub">' + h(t('资料上岸后，会被拾成碎片、编进考点，再让观澜替你寄给下一位赶潮的人。')) + '</p>' +
       '<button class="mail-slot" type="button" data-do="import">' +
       '<span class="mail-slot__slot" aria-hidden="true"></span>' +
-      '<strong>点一下，把资料投进来</strong>' +
-      '<span>PDF / DOCX / PPTX / TXT / MD · 可一次放多份</span>' +
+      '<strong>' + h(t('点一下，把资料投进来')) + '</strong>' +
+      '<span>PDF / DOCX / PPTX / TXT / MD · ' + h(t('可一次放多份')) + '</span>' +
       '</button>' +
-      '<p class="upload-panel__hint">会打开现有的导入窗口；资料保存在' + mineZone() + '。</p>' +
-      '<div class="inbox-rules"><strong>入站规则</strong>资料上传后归属到所选课程；同一门课可以有多份资料。</div>' +
-      '<p class="zp-more"><a class="text-link" href="#home">打开学习总览 →</a></p>' +
+      '<p class="upload-panel__hint">' + h(t('会打开现有的导入窗口；资料保存在{zone}。', { zone: t(mineZone()) })) + '</p>' +
+      '<div class="inbox-rules"><strong>' + h(t('入站规则')) + '</strong>' + h(t('资料上传后归属到所选课程；同一门课可以有多份资料。')) + '</div>' +
+      '<p class="zp-more"><a class="text-link" href="#home">' + h(t('打开学习总览 →')) + '</a></p>' +
       '</div>' +
       '<div class="files-panel">' +
       '<div class="files-panel__head">' +
-      '<div><p class="eyebrow">收信簿 · 已上岸</p><h2>已经寄到岸边的资料</h2></div>' +
-      '<span class="files-panel__count" id="filesCount" aria-live="polite">' + files.length + ' 份</span>' +
+      '<div><p class="eyebrow">' + h(t('收信簿 · 已上岸')) + '</p><h2>' + h(t('已经寄到岸边的资料')) + '</h2></div>' +
+      '<span class="files-panel__count" id="filesCount" aria-live="polite">' + h(t('{n} 份', { n: files.length })) + '</span>' +
       '</div>' +
       fileList +
-      '<p class="files-panel__foot">「封成潮信」按整门课程打包，会带上本课程全部考点；分享前可逐条检查，原始文件名不会随课程包外传。</p>' +
+      '<p class="files-panel__foot">' + h(t('「封成潮信」按整门课程打包，会带上本课程全部考点；分享前可逐条检查，原始文件名不会随课程包外传。')) + '</p>' +
       '</div>' +
       '</section>' +
       '</section>';
@@ -320,10 +320,10 @@
     return '<section class="zhiyu-page" aria-labelledby="zhiyu-title">' +
       '<div class="wrap">' +
       '<section class="zhiyu-hero">' +
-      '<div><p class="eyebrow">知屿 · 编目室</p><h1 id="zhiyu-title">把散落的考点，<em>编成一册。</em></h1>' +
-      '<p class="lede">这里是资料上岸后的第一站：先按课程归位，再把原文里真正值得留下的句子，一条一条编成考点。</p></div>' +
+      '<div><p class="eyebrow">' + h(t('知屿 · 编目室')) + '</p><h1 id="zhiyu-title">' + h(t('把散落的考点，')) + '<em>' + h(t('编成一册。')) + '</em></h1>' +
+      '<p class="lede">' + h(t('这里是资料上岸后的第一站：先按课程归位，再把原文里真正值得留下的句子，一条一条编成考点。')) + '</p></div>' +
       '</section>' +
-      '<p class="zp-empty">工作区里还没有课程。先去收信台导入资料，再回来编目。<br><a class="btn btn--seal btn--small" href="#inbox">去收信台 →</a></p>' +
+      '<p class="zp-empty">' + h(t('工作区里还没有课程。先去收信台导入资料，再回来编目。')) + '<br><a class="btn btn--seal btn--small" href="#inbox">' + h(t('去收信台 →')) + '</a></p>' +
       '</div>' +
       '</section>';
   }
@@ -332,10 +332,10 @@
     var courses = allCourses();
     var c = resolveCatalogCourse(cArg);
     if (!c) {
-      document.title = '知屿 · 知屿行舟';
+      document.title = t('知屿 · 知屿行舟');
       return renderPage('catalog', null, emptyCatalog(null));
     }
-    document.title = (c.name ? c.name + ' · ' : '') + '知屿 · 知屿行舟';
+    document.title = (c.name ? c.name + ' · ' : '') + t('知屿 · 知屿行舟');
 
     var points = pointsOf(c);
     var sources = sourcesOf(c);
@@ -353,12 +353,12 @@
     var options = courses.map(function (x) {
       return '<option value="' + esc(x.id) + '"' + (String(x.id) === String(c.id) ? ' selected' : '') + '>' + esc(optionLabel(x, courses)) + '</option>';
     }).join('');
-    var sectionOptions = '<option value="">全部章节</option>' + sections.map(function (s) {
+    var sectionOptions = '<option value="">' + h(t('全部章节')) + '</option>' + sections.map(function (s) {
       return '<option value="' + esc(s) + '">' + esc(s) + '</option>';
     }).join('');
     var rows = points.length ? points.map(function (p, index) {
       return rowHtml(p, index, index === initialIndex);
-    }).join('') : '<p class="zp-empty">这门课程还没有考点。先去完整知屿添加资料或生成考点。</p>';
+    }).join('') : '<p class="zp-empty">' + h(t('这门课程还没有考点。先去完整知屿添加资料或生成考点。')) + '</p>';
     var quoteHtml = fields
       ? '<blockquote data-zhiyu="quote"' + (fields.quote ? '' : ' hidden') + '>' + esc(fields.quote) + '</blockquote>'
       : '<blockquote data-zhiyu="quote" hidden></blockquote>';
@@ -369,57 +369,57 @@
       ? '<p class="excerpt-panel__source" data-zhiyu="source">' + esc(fields.source) + '</p>'
       : '<p class="excerpt-panel__source" data-zhiyu="source" hidden></p>';
     var packCta = points.length
-      ? '<a class="btn btn--cream btn--small" id="sendPack" href="#pack/' + esc(packIdFor(c)) + '">' + PACK_ICON + '带着这封去观澜</a>'
+      ? '<a class="btn btn--cream btn--small" id="sendPack" href="#pack/' + esc(packIdFor(c)) + '">' + PACK_ICON + h(t('带着这封去观澜')) + '</a>'
       : '';
-    var hint = duplicate ? '<p class="zp-course-hint">同名课程以短编号区分；当前编号：' + esc(shortId(c)) + '。</p>' : '';
-    var note = '本课程有 <b>' + points.length + '</b> 个考点、<b>' + sources.length + '</b> 份原文资料。' +
-      (sampleCourse(c) ? '这是知屿内置示例课程。' : '数据来自当前工作区。');
+    var hint = duplicate ? '<p class="zp-course-hint">' + h(t('同名课程以短编号区分；当前编号：{id}。', { id: shortId(c) })) + '</p>' : '';
+    var note = h(t('本课程有')) + ' <b>' + points.length + '</b> ' + h(t('个考点、')) + '<b>' + sources.length + '</b> ' + h(t('份原文资料。')) +
+      (sampleCourse(c) ? h(t('这是知屿内置示例课程。')) : h(t('数据来自当前工作区。')));
 
     var inner = '<section class="zhiyu-page" aria-labelledby="zhiyu-title">' +
       '<div class="wrap">' +
       '<section class="zhiyu-hero">' +
       '<div>' +
-      '<p class="eyebrow">知屿 · 编目室</p>' +
-      '<h1 id="zhiyu-title">把散落的考点，<em>编成一册。</em></h1>' +
-      '<p class="lede">这里是资料上岸后的第一站：先按课程归位，再把原文里真正值得留下的句子，一条一条编成考点。</p>' +
+      '<p class="eyebrow">' + h(t('知屿 · 编目室')) + '</p>' +
+      '<h1 id="zhiyu-title">' + h(t('把散落的考点，')) + '<em>' + h(t('编成一册。')) + '</em></h1>' +
+      '<p class="lede">' + h(t('这里是资料上岸后的第一站：先按课程归位，再把原文里真正值得留下的句子，一条一条编成考点。')) + '</p>' +
       '</div>' +
       '<div class="zhiyu-hero__aside">' +
       '<label class="course-picker" for="courseSelect">' +
-      '<span>正在编目 · 选择课程</span>' +
+      '<span>' + h(t('正在编目 · 选择课程')) + '</span>' +
       '<select id="courseSelect">' + options + '</select>' +
       '</label>' +
       '<p class="zhiyu-hero__note">' + note + '</p>' +
-      '<a class="text-link zp-full-link" href="#course/' + esc(c.id) + '">打开完整知屿 →</a>' +
+      '<a class="text-link zp-full-link" href="#course/' + esc(c.id) + '">' + h(t('打开完整知屿 →')) + '</a>' +
       hint +
       '</div>' +
       '</section>' +
       '<div class="zhiyu-layout">' +
       '<section class="ledger" aria-labelledby="ledgerTitle">' +
       '<div class="ledger__head">' +
-      '<div><p class="eyebrow">编目册 · 考点</p><h2 id="ledgerTitle">' + esc(c.name || '未命名课程') + ' · 编目册</h2></div>' +
-      '<span class="ledger__count" id="ledgerCount" aria-live="polite">' + points.length + ' 条</span>' +
+      '<div><p class="eyebrow">' + h(t('编目册 · 考点')) + '</p><h2 id="ledgerTitle">' + esc(c.name || t('未命名课程')) + ' · ' + h(t('编目册')) + '</h2></div>' +
+      '<span class="ledger__count" id="ledgerCount" aria-live="polite">' + h(t('{n} 条', { n: points.length })) + '</span>' +
       '</div>' +
       '<div class="zp-ledger-tools">' +
-      '<label class="search">' + SEARCH_ICON + '<input type="search" id="ledgerSearch" aria-label="搜索考点" placeholder="搜考点、章节或原文…"></label>' +
-      '<select id="ledgerSection" aria-label="按章节筛选">' + sectionOptions + '</select>' +
+      '<label class="search">' + SEARCH_ICON + '<input type="search" id="ledgerSearch" aria-label="' + h(t('搜索考点')) + '" placeholder="' + h(t('搜考点、章节或原文…')) + '"></label>' +
+      '<select id="ledgerSection" aria-label="' + h(t('按章节筛选')) + '">' + sectionOptions + '</select>' +
       '</div>' +
-      '<div class="ledger__list" id="ledgerRows" role="group" aria-label="课程考点">' + rows + '</div>' +
+      '<div class="ledger__list" id="ledgerRows" role="group" aria-label="' + h(t('课程考点')) + '">' + rows + '</div>' +
       '</section>' +
-      '<aside class="excerpt-panel" aria-label="选中的原文摘录">' +
-      '<p class="eyebrow" data-zhiyu="label">' + esc(fields ? fields.label : '原文摘录') + '</p>' +
+      '<aside class="excerpt-panel" aria-label="' + h(t('选中的原文摘录')) + '">' +
+      '<p class="eyebrow" data-zhiyu="label">' + esc(fields ? fields.label : t('原文摘录')) + '</p>' +
       '<p class="excerpt-panel__no" data-zhiyu="no">' + esc(fields ? fields.no : '— / —') + '</p>' +
-      '<h2 data-zhiyu="title">' + esc(fields ? fields.title : '这门课程还没有考点') + '</h2>' +
-      '<p class="excerpt-panel__role" data-zhiyu="role">' + esc(fields ? fields.role : '先去完整知屿添加资料或生成考点。') + '</p>' +
+      '<h2 data-zhiyu="title">' + esc(fields ? fields.title : t('这门课程还没有考点')) + '</h2>' +
+      '<p class="excerpt-panel__role" data-zhiyu="role">' + esc(fields ? fields.role : t('先去完整知屿添加资料或生成考点。')) + '</p>' +
       quoteHtml +
       sourceHtml +
       defHtml +
       '<div class="excerpt-panel__foot">' +
-      '<span class="excerpt-panel__stamp">知屿已阅</span>' +
+      '<span class="excerpt-panel__stamp">' + h(t('知屿已阅')) + '</span>' +
       packCta +
       '</div>' +
       '</aside>' +
       '</div>' +
-      '<p class="zhiyu-note">编目只负责把原文对齐；是否值得记住，仍由你决定。 <a class="text-link" href="#course/' + esc(c.id) + '">打开完整知屿 →</a></p>' +
+      '<p class="zhiyu-note">' + h(t('编目只负责把原文对齐；是否值得记住，仍由你决定。')) + ' <a class="text-link" href="#course/' + esc(c.id) + '">' + h(t('打开完整知屿 →')) + '</a></p>' +
       '</div>' +
       '</section>';
 
@@ -460,10 +460,10 @@
     function paint(entry) {
       if (!preview) return;
       if (!entry) {
-        setText('[data-zhiyu="label"]', '原文摘录');
+        setText('[data-zhiyu="label"]', t('原文摘录'));
         setText('[data-zhiyu="no"]', '— / —');
-        setText('[data-zhiyu="title"]', '没有匹配的考点');
-        setText('[data-zhiyu="role"]', '换一个关键词或章节再试。');
+        setText('[data-zhiyu="title"]', t('没有匹配的考点'));
+        setText('[data-zhiyu="role"]', t('换一个关键词或章节再试。'));
         setHidden('[data-zhiyu="quote"]', true);
         setHidden('[data-zhiyu="source"]', true);
         setHidden('[data-zhiyu="def"]', true);
@@ -484,7 +484,7 @@
     function renderRows(shown) {
       rowsBox.innerHTML = shown.length ? shown.map(function (x) {
         return rowHtml(x.p, x.index, x.index === selectedIndex);
-      }).join('') : '<p class="zp-empty">没有符合条件的考点。换个关键词或章节试试。</p>';
+      }).join('') : '<p class="zp-empty">' + h(t('没有符合条件的考点。换个关键词或章节试试。')) + '</p>';
     }
     function applyFilters() {
       var q = cleanText(search && search.value).toLowerCase();
@@ -501,7 +501,7 @@
         current = shown.length ? shown[0] : null;
       }
       renderRows(shown);
-      if (countEl) countEl.textContent = (q || section) ? (shown.length + ' / ' + points.length + ' 条') : (points.length + ' 条');
+      if (countEl) countEl.textContent = (q || section) ? t('{n} / {m} 条', { n: shown.length, m: points.length }) : t('{n} 条', { n: points.length });
       paint(current);
     }
 

@@ -7,18 +7,18 @@
 // 入队即落盘（write-through）。超限/超体/白名单外一律抛中文错误——写点据此中止本地演算，绝不假装已存。
 // opId 由调用方在【操作发起时】生成传入（FE-2）；缺省时现场生成仅兼容手动入队（如设置页重试路径）。
 async function outboxPush(method,url,body,opId){
- if(!offlineAllowed())throw Error('离线队列需要已登录的账号，游客与本机模式不排队。');
+ if(!offlineAllowed())throw Error(t('离线队列需要已登录的账号，游客与本机模式不排队。'));
  const kind=outboxRoute(method,url);
- if(!kind)throw Error('该操作不在离线同步白名单内，请联网后重试。');
+ if(!kind)throw Error(t('该操作不在离线同步白名单内，请联网后重试。'));
  const payload=body===undefined?{}:body;
  let size;
- try{size=JSON.stringify(payload).length}catch{throw Error('这条记录无法离线保存，请联网后重试。')}
- if(size>OUTBOX_BODY_MAX)throw Error('这条记录超过 '+(OUTBOX_BODY_MAX/1024)+' KB，离线不排队，请联网后重试。');
+ try{size=JSON.stringify(payload).length}catch{throw Error(t('这条记录无法离线保存，请联网后重试。'))}
+ if(size>OUTBOX_BODY_MAX)throw Error(t('这条记录超过 {n} KB，离线不排队，请联网后重试。',{n:OUTBOX_BODY_MAX/1024}));
  const count=await offlineOutboxCount();
- if(count>=OUTBOX_MAX)throw Error('离线队列已满（上限 '+OUTBOX_MAX+' 条），请先联网同步，再继续写入。');
+ if(count>=OUTBOX_MAX)throw Error(t('离线队列已满（上限 {n} 条），请先联网同步，再继续写入。',{n:OUTBOX_MAX}));
  const row={opId:opId||uid(),ak:currentAccountKey(),method:String(method).toUpperCase(),url:String(url),body:payload,status:'pending',kind,queued:Date.now()};
  const seq=await idbRun('outbox','readwrite',o=>o.add(row));
- if(seq===null||seq===undefined)throw Error('离线队列写入本地存储失败，这条记录未保存，请重试。');
+ if(seq===null||seq===undefined)throw Error(t('离线队列写入本地存储失败，这条记录未保存，请重试。'));
  swrEpoch++; // 本地队列新增写入：在途的后台刷新不得用旧摘要覆盖本地回显
  outboxBadgeChanged();
  return{...row,seq};
@@ -146,7 +146,7 @@ async function outboxDrain(){
   }
   const reason=await outboxReason(res);
   if(claimed.method==='POST'&&(status===400||status===409)&&/已存在/.test(reason)){await idbRun('outbox','readwrite',o=>o.delete(row.seq));sent++;continue} // create 撞已存在视同成功，对账以服务端为准
-  await idbRun('outbox','readwrite',o=>o.put({...claimed,status:'quarantine',reason:reason||('服务器返回了状态 '+status+'。')})); // 403/409/其余 4xx 显式出队到"待处理"，绝不静默丢
+  await idbRun('outbox','readwrite',o=>o.put({...claimed,status:'quarantine',reason:reason||t('服务器返回了状态 {n}。',{n:status})})); // 403/409/其余 4xx 显式出队到"待处理"，绝不静默丢
  }
  return{sent,stopped:null};
 }
@@ -210,8 +210,8 @@ async function outboxSummary(){
 }
 const outboxIsConflict=r=>/别处被修改|冲突|已被修改/.test(String((r&&r.reason)||''));
 function outboxQuarantineHtml(rows){
- if(!rows||!rows.length)return '<p class="dim">没有待处理的记录。</p>';
- return `<ul class="outbox-list">${rows.map(r=>`<li class="outbox-row"><div class="flex"><b>${h((OUTBOX_KINDS[r.kind]||'记录')+' · '+String(r.reason||'补传失败。'))}</b><small class="dim">${h(String(r.url||''))}${r.queued?' · '+h(String(new Date(r.queued).toLocaleString())):''}</small></div>${
+ if(!rows||!rows.length)return `<p class="dim">${h(t('没有待处理的记录。'))}</p>`;
+ return `<ul class="outbox-list">${rows.map(r=>`<li class="outbox-row"><div class="flex"><b>${h(t(OUTBOX_KINDS[r.kind]||'记录')+' · '+String(r.reason||t('补传失败。')))}</b><small class="dim">${h(String(r.url||''))}${r.queued?' · '+h(String(new Date(r.queued).toLocaleString())):''}</small></div>${
   outboxIsConflict(r)
    ?btn('outbox-mine','用我的','check','small',`data-seq="${r.seq}"`)+btn('outbox-server','用服务器版本','book','white small',`data-seq="${r.seq}"`)
    :btn('outbox-retry','重试','flash','small',`data-seq="${r.seq}"`)+btn('outbox-drop','丢弃','close','white small',`data-seq="${r.seq}"`)}
@@ -251,7 +251,7 @@ function askPendingOutbox(n){
  return new Promise(resolve=>{
   let settled=false;
   const finish=v=>{if(settled)return;settled=true;resolve(v)};
-  pop('有未同步的记录',`<div class="prose">本机还有 <b>${n}</b> 条记录未同步到服务器。退出登录不会删除它们（保存在本机浏览器里），联网后会自动补传；<br>如果想先同步干净，请等待联网同步后再退出。</div><div class="actions"><button type="button" class="btn soft" id="ob-wait">等待同步</button><button type="button" class="btn primary" id="ob-go">仍要退出</button></div>`,'compact');
+  pop('有未同步的记录',`<div class="prose">${h(t('本机还有'))} <b>${n}</b> ${h(t('条记录未同步到服务器。退出登录不会删除它们（保存在本机浏览器里），联网后会自动补传；'))}<br>${h(t('如果想先同步干净，请等待联网同步后再退出。'))}</div><div class="actions"><button type="button" class="btn soft" id="ob-wait">${h(t('等待同步'))}</button><button type="button" class="btn primary" id="ob-go">${h(t('仍要退出'))}</button></div>`,'compact');
   $('#ob-wait').onclick=()=>{closeModal();finish(false)};
   $('#ob-go').onclick=()=>{closeModal();finish(true)};
   try{modal.addEventListener('close',()=>finish(false),{once:true})}catch{}

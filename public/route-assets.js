@@ -36,8 +36,8 @@
   review:{css:['hub.css'],js:['hub.js']}
  };
  // i18n-foundation D3：语言包组表独立于 GROUPS（features/weekly 的号钉只认 GROUPS 行，语言表旁路不并入）。
- // 本批只挂 core；后续每批为某组加一行 'lang/en.<组>.js'——只随批次增行、改语言文件必随 sw 滚号（D6）。
- const LANG_GROUPS={core:'lang/en.core.js'};
+ // 内页批起词表按组注入：core 恒载（首屏常驻脚本），其余组随页面/懒加载对话框按需追加（zh 态零请求）。
+ const LANG_GROUPS={core:'lang/en.core.js',plan:'lang/en.plan.js',wrong:'lang/en.wrong.js',shelf:'lang/en.shelf.js',pack:'lang/en.shelf.js',inbox:'lang/en.catalog.js',catalog:'lang/en.catalog.js',atlas:'lang/en.atlas.js',darkroom:'lang/en.darkroom.js',sea:'lang/en.sea.js',methods:'lang/en.methods.js',study:'lang/en.study.js',learn:'lang/en.hub.js',review:'lang/en.hub.js',weekly:'lang/en.weekly.js',transfer:'lang/en.transfer.js',tutor:'lang/en.tutor.js',route:'lang/en.route.js',prism:'lang/en.route.js',focus:'lang/en.focus.js',outbox:'lang/en.outbox.js'};
  const cssCache=new Map(),jsCache=new Map(),shadowCssCache=new Map(),shadowCssText=new Map();
  // 语言预载：仅 en 态发起请求——中文态这里一步不进（spec「切回中文零成本」=页面态零注入零执行；
  // 词表在 sw.js PRECACHE 的装机期预取是「断网切英」的既定代价，中文页面从不执行它）。

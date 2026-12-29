@@ -35,21 +35,21 @@ function hubResumeHTML(){
     return `<div class="hub-empty-day">
       ${HUB_EMPTY_ART}
       <div class="hub-empty-copy">
-        <h3>海面还空着。</h3>
-        <p>放一份资料进来，从第一门课开始。</p>
-        <button type="button" class="hub-text-action" data-do="import">上传一份资料${ico('arrow',16)}</button>
+        <h3>${h(t('海面还空着。'))}</h3>
+        <p>${h(t('放一份资料进来，从第一门课开始。'))}</p>
+        <button type="button" class="hub-text-action" data-do="import">${h(t('上传一份资料'))}${ico('arrow',16)}</button>
       </div>
     </div>`;
   }
   const bits=[];
-  if(c.sources?.length)bits.push(`${c.sources.length} 份资料`);
-  if(c.points?.length)bits.push(`${c.points.length} 个考点`);
+  if(c.sources?.length)bits.push(t('{n} 份资料',{n:c.sources.length}));
+  if(c.points?.length)bits.push(t('{n} 个考点',{n:c.points.length}));
   return `<a class="hub-resume" href="#course/${h(c.id)}/files">
-    <span class="hub-resume-seal" aria-hidden="true">读</span>
+    <span class="hub-resume-seal" aria-hidden="true">${h(t('读'))}</span>
     <span class="hub-resume-copy">
-      <span class="hub-resume-eyebrow">接着读</span>
+      <span class="hub-resume-eyebrow">${h(t('接着读'))}</span>
       <span class="hub-resume-title">${h(c.name)}</span>
-      <span class="hub-resume-meta">${bits.length?bits.join(' · '):'还没有资料'}</span>
+      <span class="hub-resume-meta">${bits.length?bits.join(' · '):h(t('还没有资料'))}</span>
     </span>
     <span class="hub-resume-go" aria-hidden="true">${ico('arrow',18)}</span>
   </a>`;
@@ -57,8 +57,8 @@ function hubResumeHTML(){
 
 function learnHub(){
   const places=HUB_PLACES.map(p=>`<a class="hub-place" href="#${h(navTarget(p.key))}">
-    <span class="hub-place-no" aria-hidden="true">${p.no}</span>
-    <span class="hub-place-copy"><span class="hub-place-name">${p.name}</span><span class="hub-place-note">${p.note}</span></span>
+    <span class="hub-place-no" aria-hidden="true">${h(t(p.no))}</span>
+    <span class="hub-place-copy"><span class="hub-place-name">${h(t(p.name))}</span><span class="hub-place-note">${h(t(p.note))}</span></span>
     <span class="hub-place-go" aria-hidden="true">${ico('right',18)}</span>
   </a>`).join('');
   return `<div class="hub-page hub-page--day">
@@ -66,16 +66,16 @@ function learnHub(){
       <img class="hub-coast" src="assets/coast.webp" width="2172" height="724" alt="" aria-hidden="true" decoding="async">
       <div class="hub-veil" aria-hidden="true"></div>
       <div class="hub-hero-copy">
-        <p class="hub-kicker">卷一 · 晨岸</p>
-        <h1 class="hub-title" id="hub-learn-title">知新</h1>
-        <p class="hub-line">读一点新的，就好。</p>
+        <p class="hub-kicker">${h(t('卷一 · 晨岸'))}</p>
+        <h1 class="hub-title" id="hub-learn-title">${h(t('知新'))}</h1>
+        <p class="hub-line">${h(t('读一点新的，就好。'))}</p>
       </div>
     </header>
     <div class="hub-body">
       ${hubResumeHTML()}
       <section class="hub-contents" aria-labelledby="hub-learn-places">
-        <div class="hub-contents-head"><h3 id="hub-learn-places">四处可去</h3><span>按你此刻想做的事</span></div>
-        <nav class="hub-place-list" aria-label="知新去处">${places}</nav>
+        <div class="hub-contents-head"><h3 id="hub-learn-places">${h(t('四处可去'))}</h3><span>${h(t('按你此刻想做的事'))}</span></div>
+        <nav class="hub-place-list" aria-label="${h(t('知新去处'))}">${places}</nav>
       </section>
     </div>
   </div>`;
@@ -85,7 +85,7 @@ function reviewHub(){
   const empty=!state.courses.length;
   const rows=HUB_REVIEW_ROWS.map(r=>`<a class="hub-night-row" href="#${h(navTarget(r.key))}">
     <span class="hub-star hub-star--${r.tone}" aria-hidden="true">${HUB_STAR}</span>
-    <span class="hub-night-copy"><span class="hub-night-name">${r.name}</span><span class="hub-night-note">${r.note}</span></span>
+    <span class="hub-night-copy"><span class="hub-night-name">${h(t(r.name))}</span><span class="hub-night-note">${h(t(r.note))}</span></span>
     <span class="hub-night-side" aria-hidden="true">${ico('right',18)}</span>
   </a>`).join('');
   return `<div class="hub-page hub-page--night">
@@ -93,18 +93,18 @@ function reviewHub(){
       <canvas class="hub-sky" aria-hidden="true"></canvas>
       <div class="hub-night-veil" aria-hidden="true"></div>
       <div class="hub-hero-copy">
-        <p class="hub-kicker">卷二 · 夜航</p>
-        <h1 class="hub-title" id="hub-review-title">温故</h1>
-        <p class="hub-line">今晚，只看一处也好。</p>
+        <p class="hub-kicker">${h(t('卷二 · 夜航'))}</p>
+        <h1 class="hub-title" id="hub-review-title">${h(t('温故'))}</h1>
+        <p class="hub-line">${h(t('今晚，只看一处也好。'))}</p>
       </div>
     </header>
     <div class="hub-body hub-body--night">
-      ${empty?`<div class="hub-night-empty"><p>没有要回看的。今晚很静，也很好。</p><a class="hub-text-action" href="#learn">去知新${ico('arrow',16)}</a></div>`:''}
+      ${empty?`<div class="hub-night-empty"><p>${h(t('没有要回看的。今晚很静，也很好。'))}</p><a class="hub-text-action" href="#learn">${h(t('去知新'))}${ico('arrow',16)}</a></div>`:''}
       <section aria-labelledby="hub-review-places">
-        <div class="hub-night-head"><h3 id="hub-review-places">${empty?'三处都在':'今夜可去'}</h3><span>${empty?'可以慢慢来':'挑一处就好'}</span></div>
-        <nav class="hub-night-list" aria-label="温故去处">${rows}</nav>
+        <div class="hub-night-head"><h3 id="hub-review-places">${h(t(empty?'三处都在':'今夜可去'))}</h3><span>${h(t(empty?'可以慢慢来':'挑一处就好'))}</span></div>
+        <nav class="hub-night-list" aria-label="${h(t('温故去处'))}">${rows}</nav>
       </section>
-      <p class="hub-night-quiet">潮水会记得你停在哪里。</p>
+      <p class="hub-night-quiet">${h(t('潮水会记得你停在哪里。'))}</p>
     </div>
   </div>`;
 }
@@ -128,7 +128,7 @@ function hubDrawSky(canvas){
   function nebula(){
     const randomValue=random(431);
     const values=Float32Array.from({length:65536},randomValue);
-    const mix=(x,y,t)=>x+(y-x)*t;
+    const mix=(x,y,u)=>x+(y-x)*u;
     function fog(x,y){
       const a=Math.floor(x),b=Math.floor(y),i=(a&255)+((b&255)<<8);
       const f=x-a,g=y-b,u=f*f*(3-2*f),v=g*g*(3-2*g);
@@ -213,9 +213,9 @@ function hubDrawSky(canvas){
     for(let k=0;k<2;k++){
       ctx.beginPath();ctx.moveTo(0,line);
       for(let i=0,extra=0;i<=w+2;i+=2){
-        const t=i/w,n=Math.pow(Math.abs(t-.54)*2,2.8);
+        const u=i/w,n=Math.pow(Math.abs(u-.54)*2,2.8);
         extra=extra*.79+(rng()-.5)*1.6;
-        ctx.lineTo(i,line-Math.max(0,(Math.sin(27*t+4*k)*.34+Math.sin(t*93)*.09+.89)*n*h*(.073-k*.035)+extra*.6));
+        ctx.lineTo(i,line-Math.max(0,(Math.sin(27*u+4*k)*.34+Math.sin(u*93)*.09+.89)*n*h*(.073-k*.035)+extra*.6));
       }
       ctx.lineTo(w,line+1);ctx.lineTo(0,line+1);ctx.closePath();ctx.fillStyle=k?'#0b192c':'#20334b';ctx.fill();
     }
@@ -223,9 +223,9 @@ function hubDrawSky(canvas){
     seaColor.addColorStop(0,'#1e344d');seaColor.addColorStop(.33,'#102139');seaColor.addColorStop(1,'#091526');
     ctx.fillStyle=seaColor;ctx.fillRect(0,line,w,h-line);
     for(let i=0;i<w*.91;i++){
-      const x=rng()*w,t=rng()**2;
-      ctx.fillStyle='rgba(153,195,221,'+(rng()*.2*(1-t))+')';
-      ctx.fillRect(x,line+t*h*.07,1+rng()*(4+12*t),.55+rng()*.48);
+      const x=rng()*w,u=rng()**2;
+      ctx.fillStyle='rgba(153,195,221,'+(rng()*.2*(1-u))+')';
+      ctx.fillRect(x,line+u*h*.07,1+rng()*(4+12*u),.55+rng()*.48);
     }
     const sail=w<520?.58:.92;
     ctx.save();ctx.translate(w*.745,line+1);ctx.scale(sail,sail);

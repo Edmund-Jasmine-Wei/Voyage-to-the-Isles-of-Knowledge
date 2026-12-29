@@ -82,7 +82,7 @@ test('skip link and route focus hooks are wired', () => {
 
 test('boot error banner offers a retry wired to the reload flow', () => {
   const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'app.js'), 'utf8');
-  assert.match(app, /data-do="retry-boot">重试连接<\/button>/);
+  assert.match(app, /data-do="retry-boot">'\+h\(txt\('重试连接'\)\)\+'<\/button>/);
   assert.match(app, /case 'retry-boot':return retryBoot\(\)/);
   assert.match(app, /async function retryBoot\(\)/);
 });

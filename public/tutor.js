@@ -21,13 +21,13 @@
         for(let i=0;i<part.length-1;i++) tokens.add(part.slice(i,i+2));
       }
     }
-    for (const t of ['的','是','在','有','了','吗','呢','与','和','请','我','解释','理解','如何','哪些','一下','the','is','of']) tokens.delete(t);
+    for (const tk of ['的','是','在','有','了','吗','呢','与','和','请','我','解释','理解','如何','哪些','一下','the','is','of']) tokens.delete(tk);
     return points.map(p=>{
       const title=tidy(p.title), section=tidy(p.section), text=tidy(excerpt(p));
       let score=0;
-      for(const t of tokens) {
-        const weight=Math.min(t.length,6);
-        score+=weight*(title.includes(t)?6:text.includes(t)?2:section.includes(t)?1:0);
+      for(const tk of tokens) {
+        const weight=Math.min(tk.length,6);
+        score+=weight*(title.includes(tk)?6:text.includes(tk)?2:section.includes(tk)?1:0);
       }
       return {p,score};
     }).filter(r=>r.score).sort((a,b)=>b.score-a.score || b.p.priority-a.p.priority)
@@ -69,10 +69,10 @@
     if (saved >= AS_W_MIN) d.style.setProperty('--as-w', clampDrawerWidth(saved) + 'px');
     const btn = d.querySelector('[data-as-size]');
     if (btn) {
-      btn.textContent = full ? '还原' : '全屏';
+      btn.textContent = full ? t('还原') : t('全屏');
       btn.setAttribute('aria-pressed', full ? 'true' : 'false');
-      btn.setAttribute('aria-label', full ? '还原学习助手宽度' : '全屏展开学习助手');
-      btn.title = full ? '还原学习助手宽度' : '全屏展开学习助手';
+      btn.setAttribute('aria-label', full ? t('还原学习助手宽度') : t('全屏展开学习助手'));
+      btn.title = full ? t('还原学习助手宽度') : t('全屏展开学习助手');
     }
     const grip = d.querySelector('[data-as-grip]');
     if (grip) { grip.disabled = full; grip.setAttribute('aria-disabled', full ? 'true' : 'false'); }
@@ -145,12 +145,12 @@
         ta.remove();
       } catch {}
     }
-    btn.textContent = ok ? '已复制' : '复制失败';
+    btn.textContent = ok ? t('已复制') : t('复制失败');
     btn.classList.toggle('done', ok);
     if (!ok) notify(`复制失败，请长按回答文字手动复制。`, 4000);
     clearTimeout(btn._t);
     btn._t = setTimeout(() => {
-      if (btn.isConnected) { btn.textContent = '复制回答'; btn.classList.remove('done'); }
+      if (btn.isConnected) { btn.textContent = t('复制回答'); btn.classList.remove('done'); }
     }, 1800);
   }
   // 引用回跳：把工具结果里的考点/原文/错题/题目汇总为可点击回链（最多 4 条，去重，按结果顺序）。
@@ -165,14 +165,14 @@
       const cid = res.courseId || '';
       if (!cid) continue;
       if (r.name === 'search_kp') {
-        for (const x of (res.rows || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, `考点 · ${shortTitle(x.title)}`);
+        for (const x of (res.rows || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, t('考点 · {title}',{title:shortTitle(x.title)}));
       } else if (r.name === 'search_source') {
-        for (const x of (res.hits || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, `原文 · ${shortTitle(x.title) || x.source || '出处'}`);
+        for (const x of (res.hits || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, t('原文 · {title}',{title:shortTitle(x.title) || x.source || t('出处')}));
       } else if (r.name === 'get_wrong_book') {
-        for (const x of (res.rows || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, `错题 · ${shortTitle(x.title)}`);
+        for (const x of (res.rows || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, t('错题 · {title}',{title:shortTitle(x.title)}));
       } else if (r.name === 'create_quiz') {
         const first = (res.items || [])[0];
-        if (first && first.id) add(`#sea/${cid}/${first.id}`, `题目 · ${shortTitle(first.title || first.kp || '行海')}`);
+        if (first && first.id) add(`#sea/${cid}/${first.id}`, t('题目 · {title}',{title:shortTitle(first.title || first.kp || t('行海'))}));
       }
     }
     return out;
@@ -192,7 +192,7 @@
   const shortTitle = s => String(s || '').split(' · ')[0].slice(0, 22);
   const sourceLabel = (c, pt) => {
     const s = sourceOf(c, pt);
-    return [s && s.name || '考点摘录', s && s.pages && s.pages[pt.page] && s.pages[pt.page].label].filter(Boolean).join('　');
+    return [s && s.name || t('考点摘录'), s && s.pages && s.pages[pt.page] && s.pages[pt.page].label].filter(Boolean).join('　');
   };
   const kpOf = pt => typeof pointKpId === 'function' ? pointKpId(pt) : 'kp-none';
   const masteryOf = pt => typeof pointMastery === 'function' ? pointMastery(pt) : 0;
@@ -384,13 +384,13 @@
     const reply = await ask(ctx.target, system, payload);
     const data = parseJsonObject(reply);
     const rawCalls = data && Array.isArray(data.tool_calls) ? data.tool_calls : null;
-    if (!rawCalls || !rawCalls.length) throw Error('工具规划格式不可用');
+    if (!rawCalls || !rawCalls.length) throw Error(t('工具规划格式不可用'));
     const calls = [];
     for (const item of rawCalls.slice(0, 3)) {
       if (!item || typeof item !== 'object' || !TOOL_SET.has(String(item.name || ''))) continue;
       calls.push({name:String(item.name), args:normalizeArgs(item.args)});
     }
-    if (!calls.length) throw Error('工具规划未命中可用工具');
+    if (!calls.length) throw Error(t('工具规划未命中可用工具'));
     return calls;
   }
   async function askModelSummary(ctx, q, results, onDelta) {
@@ -419,7 +419,7 @@
     return out;
   }
   function compactResult(name, r) {
-    if (!r || r.error) return {error:(r && r.error) || '执行失败'};
+    if (!r || r.error) return {error:(r && r.error) || t('执行失败')};
     if (name === 'search_kp') return (r.rows || []).map(x => ({kp:x.kp, title:shortTitle(x.title), section:x.section, mastery:x.mastery, wrong:x.wrong}));
     if (name === 'get_wrong_book') return {total:r.total, rows:(r.rows || []).map(x => ({kp:x.kp, title:shortTitle(x.title), mastery:x.mastery, miss:x.miss, last:x.stem}))};
     if (name === 'create_quiz') return (r.items || []).map(x => ({kp:x.kp, type:x.type, stem:x.stem.slice(0, 90), answer:x.answer, source:x.source}));
@@ -602,7 +602,7 @@
           if (!txt) continue;
           const lower = txt.toLowerCase();
           let at = -1, term = '';
-          for (const t of terms) { const i = lower.indexOf(t); if (i >= 0 && (at < 0 || i < at)) { at = i; term = t; } }
+          for (const tk of terms) { const i = lower.indexOf(tk); if (i >= 0 && (at < 0 || i < at)) { at = i; term = tk; } }
           if (at < 0) continue;
           const start = Math.max(0, at - 60), end = Math.min(txt.length, at + term.length + 120);
           const snippet = (start > 0 ? '…' : '') + txt.slice(start, end).replace(/\s+/g, ' ').trim() + (end < txt.length ? '…' : '');
@@ -629,31 +629,31 @@
       if (p && !a.kp_id && sceneOf(a.query || '') === 'explain') a.kp_id = kpOf(p);
       return await toolSource(c, a);
     }
-    throw Error('未知工具');
+    throw Error(t('未知工具'));
   }
   function toolSummary(name, r) {
-    if (!r || r.error) return '执行失败：' + ((r && r.error) || '未知错误');
-    if (name === 'search_kp') return r.empty ? '未命中考点' : `命中 ${r.rows.length} 个考点：${r.rows.map(x => `${x.kp} ${shortTitle(x.title)} ${x.mastery}%`).join('，')}`;
-    if (name === 'get_wrong_book') return r.rows.length ? `待重练 ${r.total} 道：${r.rows.map(x => shortTitle(x.title)).join('，')}` : '没有错题记录';
-    if (name === 'create_quiz') return r.empty ? '没有可用题目' : `生成 ${r.items.length} 道题（带原文出处）`;
-    if (name === 'generate_flashcards') return r.empty ? '没有可用闪卡' : `整理 ${r.cards.length} 张闪卡`;
-    if (name === 'create_plan') return `今日 ${r.plan.n} 个考点，已完成 ${r.plan.done} 个`;
-    if (name === 'search_source') return r.empty ? '未命中原文' : `命中 ${r.hits.length} 条原文与出处`;
-    return '完成';
+    if (!r || r.error) return t('执行失败：{err}',{err:(r && r.error) || t('未知错误')});
+    if (name === 'search_kp') return r.empty ? t('未命中考点') : t('命中 {n} 个考点：{list}',{n:r.rows.length,list:r.rows.map(x => `${x.kp} ${shortTitle(x.title)} ${x.mastery}%`).join('，')});
+    if (name === 'get_wrong_book') return r.rows.length ? t('待重练 {n} 道：{list}',{n:r.total,list:r.rows.map(x => shortTitle(x.title)).join('，')}) : t('没有错题记录');
+    if (name === 'create_quiz') return r.empty ? t('没有可用题目') : t('生成 {n} 道题（带原文出处）',{n:r.items.length});
+    if (name === 'generate_flashcards') return r.empty ? t('没有可用闪卡') : t('整理 {n} 张闪卡',{n:r.cards.length});
+    if (name === 'create_plan') return t('今日 {n} 个考点，已完成 {done} 个',{n:r.plan.n,done:r.plan.done});
+    if (name === 'search_source') return r.empty ? t('未命中原文') : t('命中 {n} 条原文与出处',{n:r.hits.length});
+    return t('完成');
   }
   function localIntro(ctx, q, results, hint) {
-    if (!results.length) return '没有可用的本地工具结果。';
+    if (!results.length) return t('没有可用的本地工具结果。');
     const names = results.map(r => r.name);
-    if (names.includes('create_quiz')) return '已按当前薄弱考点出题，题目来自题库并附原文出处；点「去行海作答」进入自适应练习。';
-    if (names.includes('generate_flashcards')) return '已从知屿考点整理闪卡，可在温故闪卡里背诵。';
-    if (names.includes('create_plan')) return '按当前进度与错题排出了今日课业（来自真实复习计划）：';
+    if (names.includes('create_quiz')) return t('已按当前薄弱考点出题，题目来自题库并附原文出处；点「去行海作答」进入自适应练习。');
+    if (names.includes('generate_flashcards')) return t('已从知屿考点整理闪卡，可在温故闪卡里背诵。');
+    if (names.includes('create_plan')) return t('按当前进度与错题排出了今日课业（来自真实复习计划）：');
     if (names.includes('search_source')) {
       const hit = results.find(r => r.name === 'search_source' && !r.result.empty);
-      return hit ? '找到以下原文与出处，可对照理解：' : '没有在资料里找到匹配的原文，换个课程里的关键词试试。';
+      return hit ? t('找到以下原文与出处，可对照理解：') : t('没有在资料里找到匹配的原文，换个课程里的关键词试试。');
     }
     const kp = results.find(r => r.name === 'search_kp');
-    if (kp) return kp.result.empty ? '没有匹配的考点，换个关键词试试。' : `在「${ctx.course.name}」里找到了这些考点：`;
-    return '已完成。';
+    if (kp) return kp.result.empty ? t('没有匹配的考点，换个关键词试试。') : t('在「{course}」里找到了这些考点：',{course:ctx.course.name});
+    return t('已完成。');
   }
   // 记住上一轮的工具与考点：在线时进 history 给模型续接，离线/模型失败时供本地追问（再来几道/为什么）复用。
   function rememberTurn(ctx, q, results, offset) {
@@ -674,7 +674,7 @@
       try {
         const planned = await askModelPlan(ctx, q);
         if (planned && planned.length) calls = planned;
-      } catch (e) { note = '模型规划不可用，已改用本地规则调度工具。'; }
+      } catch (e) { note = t('模型规划不可用，已改用本地规则调度工具。'); }
     }
     if (!calls || !calls.length) {
       const kind = followUpKind(q, hint);
@@ -690,7 +690,7 @@
       if (args.offset != null) offset = Math.max(offset, Number(args.offset) || 0);
       let result;
       try { result = await runTool(name, args, ctx.course, ctx.point); }
-      catch (e) { result = {tool:name, args, error:(e && e.message) || '执行失败'}; }
+      catch (e) { result = {tool:name, args, error:(e && e.message) || t('执行失败')}; }
       if (result && typeof result === 'object') { result.courseId = ctx.course.id; result.courseName = ctx.course.name; }
       results.push({name, args, result, summary:toolSummary(name, result)});
     }
@@ -703,7 +703,7 @@
         intro = await askModelSummary(ctx, q, results, onPartial || undefined);
       } catch (e) {
         intro = '';
-        note = (note ? note + ' ' : '') + '模型回答未完成，已改用本地概要。';
+        note = (note ? note + ' ' : '') + t('模型回答未完成，已改用本地概要。');
       }
     }
     if (!intro) intro = localIntro(ctx, q, results, hint);
@@ -731,23 +731,23 @@
   function inlineSyncNote(ok, kp, before, after) {
     const delta = before === after ? `${after}%` : `${before}% → ${after}%`;
     return ok
-      ? `已同步：知屿 · ${kp} 掌握度 ${delta}　｜　今日课业已更新`
-      : `已同步：知屿 · ${kp} 掌握度 ${delta}　｜　错题本 +1`;
+      ? t('已同步：知屿 · {kp} 掌握度 {delta}　｜　今日课业已更新',{kp,delta})
+      : t('已同步：知屿 · {kp} 掌握度 {delta}　｜　错题本 +1',{kp,delta});
   }
   function inlinePreviewNote(reason, kp, after) {
-    return `${reason}　｜　知屿 · ${kp} 掌握度保持 ${after}%`;
+    return t('{reason}　｜　知屿 · {kp} 掌握度保持 {after}%',{reason,kp,after});
   }
   function inlineHoldNote(kp, after) {
-    return `练习记录未写入，知屿 · ${kp} 掌握度保持 ${after}%`;
+    return t('练习记录未写入，知屿 · {kp} 掌握度保持 {after}%',{kp,after});
   }
   function inlinePoint(c, id) {
     return id ? ((c && c.points) || []).find(x => x.id === id) || null : null;
   }
   function inlinePreview(c) {
-    if (!c) return '未选择课程 · 不写入记录';
-    if (c.sample != null) return '示例课仅预览 · 不写入记录';
-    if (typeof guestMode !== 'undefined' && guestMode) return '游客模式仅预览 · 不写入记录';
-    if (!planWritable(c)) return '当前模式仅预览 · 不写入记录';
+    if (!c) return t('未选择课程 · 不写入记录');
+    if (c.sample != null) return t('示例课仅预览 · 不写入记录');
+    if (typeof guestMode !== 'undefined' && guestMode) return t('游客模式仅预览 · 不写入记录');
+    if (!planWritable(c)) return t('当前模式仅预览 · 不写入记录');
     return '';
   }
   async function inlineRecord(c, pt, ok, attempt, mode) {
@@ -780,14 +780,14 @@
         }
         return `<button type="button" class="${cls.join(' ')}" data-as-opt="${k}" data-r="${ri}" data-i="${i}"${ans ? ' disabled' : ''}>${h(o)}${mark}</button>`;
       }).join('');
-      extra = `<div class="as-opts" role="group" aria-label="选项">${opts}</div>`;
+      extra = `<div class="as-opts" role="group" aria-label="${h(t('选项'))}">${opts}</div>`;
     } else if (!ans) {
-      extra = `<form class="as-fill" data-as-fill data-r="${ri}" data-i="${i}" autocomplete="off"><input type="text" maxlength="120" placeholder="输入答案，不区分大小写" aria-label="作答"><button type="submit">核对</button><small class="as-fill-hint" role="alert" hidden>先写下你的答案，再核对。</small></form>`;
+      extra = `<form class="as-fill" data-as-fill data-r="${ri}" data-i="${i}" autocomplete="off"><input type="text" maxlength="120" placeholder="${h(t('输入答案，不区分大小写'))}" aria-label="${h(t('作答'))}"><button type="submit">${h(t('核对'))}</button><small class="as-fill-hint" role="alert" hidden>${h(t('先写下你的答案，再核对。'))}</small></form>`;
     }
     let fb = '';
     if (ans) {
-      const tag = ans.ok ? '<span class="as-fb ok">✓ 回答正确</span>' : '<span class="as-fb bad">再想一想</span>';
-      const answer = ans.ok ? '' : `<p class="as-fb-line">正确答案：${h(x.answer)}</p>`;
+      const tag = ans.ok ? `<span class="as-fb ok">${h(t('✓ 回答正确'))}</span>` : `<span class="as-fb bad">${h(t('再想一想'))}</span>`;
+      const answer = ans.ok ? '' : `<p class="as-fb-line">${h(t('正确答案：{answer}',{answer:x.answer}))}</p>`;
       const pt = inlinePoint(dctx && dctx.course, x.id);
       const rawWhy = ans.ok ? '' : String((pt && (pt.explanation || pt.body || pt.quote)) || '').trim().slice(0, 140);
       const why = rawWhy ? `<p class="as-fb-why">${h(rawWhy)}</p>` : '';
@@ -797,11 +797,11 @@
     let acts = '', explain = '';
     if (ans) {
       const explainBtn = ans.ok ? ''
-        : `<button type="button" class="as-fb-act" data-as-explain data-r="${ri}" data-i="${i}" aria-expanded="${x._explain ? 'true' : 'false'}">${x._explain ? '收起讲解' : '讲这道题'}</button>`;
-      acts = `<div class="as-fb-acts">${explainBtn}<button type="button" class="as-fb-act" data-as-more data-r="${ri}" data-i="${i}">再来一道</button></div>`;
+        : `<button type="button" class="as-fb-act" data-as-explain data-r="${ri}" data-i="${i}" aria-expanded="${x._explain ? 'true' : 'false'}">${x._explain ? t('收起讲解') : t('讲这道题')}</button>`;
+      acts = `<div class="as-fb-acts">${explainBtn}<button type="button" class="as-fb-act" data-as-more data-r="${ri}" data-i="${i}">${h(t('再来一道'))}</button></div>`;
       if (x._explain && !ans.ok) explain = renderInlineExplain(x);
     }
-    return `<div class="as-qitem"><span class="as-qn">Q${i + 1}</span><div class="as-qbody"><p>${h(x.stem)}</p><small>${x.type === 'choice' ? '单选' : '填空'} · ${h(x.kp)} · ${h(x.source)}</small>${extra}${fb}${acts}${explain}</div></div>`;
+    return `<div class="as-qitem"><span class="as-qn">Q${i + 1}</span><div class="as-qbody"><p>${h(x.stem)}</p><small>${x.type === 'choice' ? t('单选') : t('填空')} · ${h(x.kp)} · ${h(x.source)}</small>${extra}${fb}${acts}${explain}</div></div>`;
   }
   function renderInlineExplain(x) {
     const pt = inlinePoint(dctx && dctx.course, x.id);
@@ -813,9 +813,9 @@
     if (body) parts.push(`<p>${h(body)}</p>`);
     if (note && note !== body) parts.push(`<p>${h(note)}</p>`);
     if (quote && !rawBody.includes(rawQuote) && !rawNote.includes(rawQuote)) parts.push(`<p class="as-explain-q">“${h(quote)}”</p>`);
-    const empty = parts.length ? '' : '<p>这个考点暂无更多讲解，请对照原文出处核查。</p>';
+    const empty = parts.length ? '' : `<p>${h(t('这个考点暂无更多讲解，请对照原文出处核查。'))}</p>`;
     const src = x.source ? `<small>${h(x.source)}</small>` : '';
-    return `<div class="as-explain"><em>考点讲解 · ${h(shortTitle(x.title || ''))}</em>${parts.join('')}${empty}${src}</div>`;
+    return `<div class="as-explain"><em>${h(t('考点讲解 · {title}',{title:shortTitle(x.title || '')}))}</em>${parts.join('')}${empty}${src}</div>`;
   }
   function renderFlashCard(x, i, ri) {
     const rated = x._rate || null;
@@ -823,17 +823,17 @@
     const back = flipped ? `<p class="as-fc-back">${h(x.back)}</p>` : '';
     let acts = '';
     if (!flipped) {
-      acts = `<div class="as-fc-acts"><button type="button" class="as-fc-btn" data-as-flip data-r="${ri}" data-i="${i}" aria-expanded="false">翻面看答案</button></div>`;
+      acts = `<div class="as-fc-acts"><button type="button" class="as-fc-btn" data-as-flip data-r="${ri}" data-i="${i}" aria-expanded="false">${h(t('翻面看答案'))}</button></div>`;
     } else if (!rated) {
-      acts = `<div class="as-fc-acts"><button type="button" class="as-fc-btn ok" data-as-rate="1" data-r="${ri}" data-i="${i}">记住了</button><button type="button" class="as-fc-btn bad" data-as-rate="0" data-r="${ri}" data-i="${i}">没记住</button><button type="button" class="as-linkbtn" data-as-flip data-r="${ri}" data-i="${i}" aria-expanded="true">收起</button></div>`;
+      acts = `<div class="as-fc-acts"><button type="button" class="as-fc-btn ok" data-as-rate="1" data-r="${ri}" data-i="${i}">${h(t('记住了'))}</button><button type="button" class="as-fc-btn bad" data-as-rate="0" data-r="${ri}" data-i="${i}">${h(t('没记住'))}</button><button type="button" class="as-linkbtn" data-as-flip data-r="${ri}" data-i="${i}" aria-expanded="true">${h(t('收起'))}</button></div>`;
     }
     let fb = '', why = '', more = '';
     if (rated) {
-      const tag = rated.ok ? '<span class="as-fb ok">✓ 记住了</span>' : '<span class="as-fb bad">没记住</span>';
+      const tag = rated.ok ? `<span class="as-fb ok">${h(t('✓ 记住了'))}</span>` : `<span class="as-fb bad">${h(t('没记住'))}</span>`;
       const sync = rated.sync ? `<p class="as-fb-sync">${h(rated.sync)}</p>` : '';
       fb = `<div class="as-fb-box${rated.ok ? ' ok' : ' bad'}">${tag}${sync}</div>`;
       if (!rated.ok) why = renderInlineExplain(x);
-      more = `<div class="as-fb-acts"><button type="button" class="as-fb-act" data-as-more="card" data-r="${ri}" data-i="${i}">再来一张</button></div>`;
+      more = `<div class="as-fb-acts"><button type="button" class="as-fb-act" data-as-more="card" data-r="${ri}" data-i="${i}">${h(t('再来一张'))}</button></div>`;
     }
     return `<div class="as-fc${flipped ? ' flipped' : ''}"><small>${h(shortTitle(x.title))} · ${h(x.kp)}</small><b>${h(x.front)}</b>${back}<em>${h(x.source)}</em>${acts}${fb}${why}${more}</div>`;
   }
@@ -878,13 +878,13 @@
     const x = hit.x;
     const judged = inlineJudge(x.type, x.options, x.answer, value);
     if (!judged) return;
-    x._ans = {ok:judged.ok, attempt:judged.attempt, sync:'正在写入记录…'};
+    x._ans = {ok:judged.ok, attempt:judged.attempt, sync:t('正在写入记录…')};
     inlinePaint(hit.msgEl);
     const c = dctx && dctx.course;
     const pt = inlinePoint(c, x.id);
     const sync = pt
       ? await inlineRecord(c, pt, judged.ok, judged.attempt, 'single')
-      : inlinePreviewNote('未找到对应考点 · 不写入记录', x.kp || 'kp-none', 0);
+      : inlinePreviewNote(t('未找到对应考点 · 不写入记录'), x.kp || 'kp-none', 0);
     x._ans = {ok:judged.ok, attempt:judged.attempt, sync};
     inlineSyncRow(hit, pt);
     inlinePaint(hit.msgEl);
@@ -962,13 +962,13 @@
     const x = hit.x;
     const attempt = ok ? '记住了' : '没记住';
     x._flip = true;
-    x._rate = {ok, attempt, sync:'正在写入记录…'};
+    x._rate = {ok, attempt, sync:t('正在写入记录…')};
     inlinePaint(hit.msgEl);
     const c = dctx && dctx.course;
     const pt = inlinePoint(c, x.id);
     const sync = pt
       ? await inlineRecord(c, pt, ok, attempt, 'flash')
-      : inlinePreviewNote('未找到对应考点 · 不写入记录', x.kp || 'kp-none', 0);
+      : inlinePreviewNote(t('未找到对应考点 · 不写入记录'), x.kp || 'kp-none', 0);
     x._rate = {ok, attempt, sync};
     inlineSyncRow(hit, pt);
     inlinePaint(hit.msgEl);
@@ -985,9 +985,9 @@
     if (fromPoint) return fromPoint;
     const text = String((hit && hit.text) || '').trim();
     if (!text) return null;
-    const title = (hit && hit.title) || '原文摘录';
-    const front = hit.term ? `原文中「${hit.term}」出现在哪里？` : `原文摘录 · ${shortTitle(title)}`;
-    return {kp:(hit && hit.kp) || '原文', title, front, back:text, source:(hit && hit.source) || '资料摘录', id:(hit && hit.id) || null};
+    const title = (hit && hit.title) || t('原文摘录');
+    const front = hit.term ? t('原文中「{term}」出现在哪里？',{term:hit.term}) : t('原文摘录 · {title}',{title:shortTitle(title)});
+    return {kp:(hit && hit.kp) || '原文', title, front, back:text, source:(hit && hit.source) || t('资料摘录'), id:(hit && hit.id) || null};
   }
   function inlineKpOpen(btn, kind) {
     const hit = inlineTarget(btn, true);
@@ -1011,96 +1011,96 @@
     if (!ctx || ctx.busy) return;
     const quote = String(hit.row.text || '').replace(/\s+/g, ' ').trim().slice(0, 100);
     if (!quote) return;
-    dSubmit(`解释一下「${shortTitle(hit.row.title || '')}」的这段原文：${quote}`, 'explain');
+    dSubmit(t('解释一下「{title}」的这段原文：{quote}',{title:shortTitle(hit.row.title || ''),quote}), 'explain');
   }
 
   function renderToolCard(r, ri) {
     const cid = r.result && r.result.courseId || '';
     if (!r.result || r.result.error) {
-      return `<div class="as-card"><div class="as-card-h"><b>${h(r.name)}</b><span class="as-tag bad">失败</span></div><p class="as-empty">${h((r.result && r.result.error) || '工具执行失败，请重试。')}</p></div>`;
+      return `<div class="as-card"><div class="as-card-h"><b>${h(r.name)}</b><span class="as-tag bad">${h(t('失败'))}</span></div><p class="as-empty">${h((r.result && r.result.error) || t('工具执行失败，请重试。'))}</p></div>`;
     }
     const res = r.result;
     if (r.name === 'search_kp') {
-      if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>知屿 · 考点检索</b><span class="as-tag">未命中</span></div><p class="as-empty">没有匹配的考点，换个课程里的关键词试试。</p></div>`;
+      if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>${h(t('知屿 · 考点检索'))}</b><span class="as-tag">${h(t('未命中'))}</span></div><p class="as-empty">${h(t('没有匹配的考点，换个课程里的关键词试试。'))}</p></div>`;
       const rows = res.rows.map((x, i) => {
         let extra = '';
         if (x._extra === 'quiz') {
           extra = x._quiz
             ? `<div class="as-kp-extra" data-as-slot="quiz">${renderQuizItem(x._quiz, i, ri)}</div>`
-            : '<p class="as-empty as-kp-empty">这个考点暂时没有可用于出题的题目，可去知屿查看。</p>';
+            : `<p class="as-empty as-kp-empty">${h(t('这个考点暂时没有可用于出题的题目，可去知屿查看。'))}</p>`;
         } else if (x._extra === 'fc') {
           extra = x._fc
             ? `<div class="as-kp-extra" data-as-slot="fc">${renderFlashCard(x._fc, i, ri)}</div>`
-            : '<p class="as-empty as-kp-empty">这个考点暂时没有可用的闪卡内容，可去知屿查看。</p>';
+            : `<p class="as-empty as-kp-empty">${h(t('这个考点暂时没有可用的闪卡内容，可去知屿查看。'))}</p>`;
         }
-        const quizBtn = `<button type="button" class="as-mini" data-as-kpquiz data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'quiz' ? 'true' : 'false'}">${x._extra === 'quiz' ? '收起题目' : '出诊断题'}</button>`;
-        const fcBtn = `<button type="button" class="as-mini" data-as-kpfc data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'fc' ? 'true' : 'false'}">${x._extra === 'fc' ? '收起闪卡' : '做成闪卡'}</button>`;
-        return `<div class="as-kprow"><a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(x.title)}</b><small>${h(x.kp)} · ${h(x.section)} · ${x.ok ? '已练对' : x.wrong ? '待重练' : '未练对'}</small></span><em>${x.mastery}%</em></a><div class="as-kprow-acts">${quizBtn}${fcBtn}</div>${extra}</div>`;
+        const quizBtn = `<button type="button" class="as-mini" data-as-kpquiz data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'quiz' ? 'true' : 'false'}">${x._extra === 'quiz' ? t('收起题目') : t('出诊断题')}</button>`;
+        const fcBtn = `<button type="button" class="as-mini" data-as-kpfc data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'fc' ? 'true' : 'false'}">${x._extra === 'fc' ? t('收起闪卡') : t('做成闪卡')}</button>`;
+        return `<div class="as-kprow"><a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(x.title)}</b><small>${h(x.kp)} · ${h(t(x.section))} · ${x.ok ? t('已练对') : x.wrong ? t('待重练') : t('未练对')}</small></span><em>${x.mastery}%</em></a><div class="as-kprow-acts">${quizBtn}${fcBtn}</div>${extra}</div>`;
       }).join('');
-      return `<div class="as-card"><div class="as-card-h"><b>知屿 · 考点检索</b><span class="as-tag">命中 ${res.rows.length} 个</span></div><div class="as-list">${rows}</div><div class="as-card-f"><span>${h(r.result.courseName || '')} · 可就地出题/做闪卡</span><a href="#atlas/${h(cid)}">去知屿 →</a></div></div>`;
+      return `<div class="as-card"><div class="as-card-h"><b>${h(t('知屿 · 考点检索'))}</b><span class="as-tag">${h(t('命中 {n} 个',{n:res.rows.length}))}</span></div><div class="as-list">${rows}</div><div class="as-card-f"><span>${h(r.result.courseName || '')} · ${h(t('可就地出题/做闪卡'))}</span><a href="#atlas/${h(cid)}">${h(t('去知屿 →'))}</a></div></div>`;
     }
     if (r.name === 'get_wrong_book') {
-      if (!res.rows.length) return `<div class="as-card"><div class="as-card-h"><b>错题本 · 待重练</b><span class="as-tag">0 道</span></div><p class="as-empty">没有错题记录，保持住。</p></div>`;
+      if (!res.rows.length) return `<div class="as-card"><div class="as-card-h"><b>${h(t('错题本 · 待重练'))}</b><span class="as-tag">${h(t('0 道'))}</span></div><p class="as-empty">${h(t('没有错题记录，保持住。'))}</p></div>`;
       const pending = inlineWrongPending(res.rows, dctx && dctx.course);
       const rows = res.rows.map((x, i) => {
         const pt = inlinePoint(dctx && dctx.course, x.id);
         const known = !!(pt && pt.track && pt.track.ok === true);
         const answered = !!(x._quiz && x._quiz._ans);
-        const btn = answered ? '' : `<button type="button" class="as-mini" data-as-retry data-r="${ri}" data-i="${i}" aria-expanded="${x._retryOpen ? 'true' : 'false'}">${x._retryOpen ? '收起' : '就地重练'}</button>`;
+        const btn = answered ? '' : `<button type="button" class="as-mini" data-as-retry data-r="${ri}" data-i="${i}" aria-expanded="${x._retryOpen ? 'true' : 'false'}">${x._retryOpen ? t('收起') : t('就地重练')}</button>`;
         const sub = x._retryOpen
-          ? (x._quiz ? `<div class="as-retry">${renderQuizItem(x._quiz, i, ri)}</div>` : '<p class="as-empty as-retry-empty">这个考点暂时没有可用于重练的题目，可去知屿查看。</p>')
+          ? (x._quiz ? `<div class="as-retry">${renderQuizItem(x._quiz, i, ri)}</div>` : `<p class="as-empty as-retry-empty">${h(t('这个考点暂时没有可用于重练的题目，可去知屿查看。'))}</p>`)
           : '';
-        return `<div class="as-wrow"><div class="as-wrow-h"><a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(x.section)} · 已错 ${x.miss} 次${known ? ' · ✓ 已练对' : ''}${x.stem ? ' · 上次：' + h(x.stem) : ''}</small></span><em>${x.mastery}%</em></a>${btn}</div>${sub}</div>`;
+        return `<div class="as-wrow"><div class="as-wrow-h"><a class="as-row" href="#atlas/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(t(x.section))} · ${h(t('已错 {n} 次',{n:x.miss}))}${known ? ' · ' + h(t('✓ 已练对')) : ''}${x.stem ? ' · ' + h(t('上次：{stem}',{stem:x.stem})) : ''}</small></span><em>${x.mastery}%</em></a>${btn}</div>${sub}</div>`;
       }).join('');
-      return `<div class="as-card"><div class="as-card-h"><b>错题本 · 待重练</b><span class="as-tag">${pending} 道</span></div><div class="as-list">${rows}</div><div class="as-card-f"><span>来自错题本真实记录 · 可就地重练</span><a href="#wrong">打开错题本 →</a></div></div>`;
+      return `<div class="as-card"><div class="as-card-h"><b>${h(t('错题本 · 待重练'))}</b><span class="as-tag">${h(t('{n} 道',{n:pending}))}</span></div><div class="as-list">${rows}</div><div class="as-card-f"><span>${h(t('来自错题本真实记录 · 可就地重练'))}</span><a href="#wrong">${h(t('打开错题本 →'))}</a></div></div>`;
     }
     if (r.name === 'create_quiz') {
-      if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>行海 · 诊断题</b><span class="as-tag">0 道</span></div><p class="as-empty">这些考点暂时没有可用题目。</p></div>`;
+      if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>${h(t('行海 · 诊断题'))}</b><span class="as-tag">${h(t('0 道'))}</span></div><p class="as-empty">${h(t('这些考点暂时没有可用题目。'))}</p></div>`;
       const items = res.items.map((x, i) => renderQuizItem(x, i, ri)).join('');
       const first = res.items[0];
-      const foot = first && first.id ? `<a href="#sea/${h(cid)}/${h(first.id)}">去行海作答 →</a>` : `<a href="#sea/${h(cid)}">去行海 →</a>`;
-      return `<div class="as-card"><div class="as-card-h"><b>行海 · 诊断题</b><span class="as-tag">已生成 ${res.items.length} 道</span></div>${items}<div class="as-card-f"><span>题目来自知屿题库 · 带原文出处</span>${foot}</div></div>`;
+      const foot = first && first.id ? `<a href="#sea/${h(cid)}/${h(first.id)}">${h(t('去行海作答 →'))}</a>` : `<a href="#sea/${h(cid)}">${h(t('去行海 →'))}</a>`;
+      return `<div class="as-card"><div class="as-card-h"><b>${h(t('行海 · 诊断题'))}</b><span class="as-tag">${h(t('已生成 {n} 道',{n:res.items.length}))}</span></div>${items}<div class="as-card-f"><span>${h(t('题目来自知屿题库 · 带原文出处'))}</span>${foot}</div></div>`;
     }
     if (r.name === 'generate_flashcards') {
-      if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>温故 · 闪卡</b><span class="as-tag">0 张</span></div><p class="as-empty">这些考点暂时没有可用的闪卡内容。</p></div>`;
+      if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>${h(t('温故 · 闪卡'))}</b><span class="as-tag">${h(t('0 张'))}</span></div><p class="as-empty">${h(t('这些考点暂时没有可用的闪卡内容。'))}</p></div>`;
       const cards = res.cards.map((x, i) => renderFlashCard(x, i, ri)).join('');
-      const go = `<button type="button" class="as-linkbtn" data-do="study" data-c="${h(cid)}" data-mode="flash">去闪卡背诵 →</button>`;
-      return `<div class="as-card"><div class="as-card-h"><b>温故 · 闪卡</b><span class="as-tag">已整理 ${res.cards.length} 张</span></div>${cards}<div class="as-card-f"><span>来自知屿考点 · 可在温故闪卡中背诵</span>${go}</div></div>`;
+      const go = `<button type="button" class="as-linkbtn" data-do="study" data-c="${h(cid)}" data-mode="flash">${h(t('去闪卡背诵 →'))}</button>`;
+      return `<div class="as-card"><div class="as-card-h"><b>${h(t('温故 · 闪卡'))}</b><span class="as-tag">${h(t('已整理 {n} 张',{n:res.cards.length}))}</span></div>${cards}<div class="as-card-f"><span>${h(t('来自知屿考点 · 可在温故闪卡中背诵'))}</span>${go}</div></div>`;
     }
     if (r.name === 'create_plan') {
       const p = res.plan || {n:0, done:0, top:[]};
-      const rows = p.top.map((x, i) => `<a class="as-row" href="#sea/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(x.section)} · ${x.ok ? '已练对' : '待复习'} · 去行海作答</small></span><em>${x.mastery}%</em></a>`).join('');
+      const rows = p.top.map((x, i) => `<a class="as-row" href="#sea/${h(cid)}${x.id ? '/' + h(x.id) : ''}"><i>${i + 1}</i><span><b>${h(shortTitle(x.title))}</b><small>${h(x.kp)} · ${h(t(x.section))} · ${x.ok ? t('已练对') : t('待复习')} ${h(t('· 去行海作答'))}</small></span><em>${x.mastery}%</em></a>`).join('');
       const pending = (res.ids || []).length;
       const canWrite = !!res.writable && pending > 0;
       const writeBtn = canWrite
-        ? `<button type="button" class="as-linkbtn" data-as-plan="${h(cid)}">写入今日课业（${pending} 项）</button>`
-        : (res.writable && p.n > 0 ? '<span>今日课业已全部完成</span>' : '');
+        ? `<button type="button" class="as-linkbtn" data-as-plan="${h(cid)}">${h(t('写入今日课业（{n} 项）',{n:pending}))}</button>`
+        : (res.writable && p.n > 0 ? `<span>${h(t('今日课业已全部完成'))}</span>` : '');
       const footNote = canWrite
-        ? '按当前进度与错题排定 · 可写入计划'
-        : res.sample ? '示例课仅预览 · 不写入计划'
-          : !res.writable ? '当前模式仅预览 · 不写入计划' : '按当前进度与错题排定';
+        ? t('按当前进度与错题排定 · 可写入计划')
+        : res.sample ? t('示例课仅预览 · 不写入计划')
+          : !res.writable ? t('当前模式仅预览 · 不写入计划') : t('按当前进度与错题排定');
       // 每项直接跳转到该考点的行海练习（#sea/课程/考点），不必先绕知屿。
-      return `<div class="as-card"><div class="as-card-h"><b>复习计划 · 今日课业</b><span class="as-tag">${p.n} 个考点</span></div><div class="as-plan"><b>${p.n}</b><span>今日待复习考点 · 已完成 ${p.done} 个</span><em>${h(res.course)} · 每天 ${res.minutes} 分钟</em></div>${rows}<div class="as-card-f"><span>${footNote}</span><span class="as-card-acts">${writeBtn}<a href="#plan">打开复习计划 →</a></span></div></div>`;
+      return `<div class="as-card"><div class="as-card-h"><b>${h(t('复习计划 · 今日课业'))}</b><span class="as-tag">${h(t('{n} 个考点',{n:p.n}))}</span></div><div class="as-plan"><b>${p.n}</b><span>${h(t('今日待复习考点 · 已完成 {done} 个',{done:p.done}))}</span><em>${h(res.course)} · ${h(t('每天 {n} 分钟',{n:res.minutes}))}</em></div>${rows}<div class="as-card-f"><span>${h(footNote)}</span><span class="as-card-acts">${writeBtn}<a href="#plan">${h(t('打开复习计划 →'))}</a></span></div></div>`;
     }
     if (r.name === 'search_source') {
-      if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>原文 · 出处</b><span class="as-tag">未命中</span></div><p class="as-empty">没有匹配的原文，换个关键词试试。</p></div>`;
+      if (res.empty) return `<div class="as-card"><div class="as-card-h"><b>${h(t('原文 · 出处'))}</b><span class="as-tag">${h(t('未命中'))}</span></div><p class="as-empty">${h(t('没有匹配的原文，换个关键词试试。'))}</p></div>`;
       const hits = res.hits.map((x, i) => {
         const extra = x._extra === 'fc'
-          ? (x._fc ? `<div class="as-kp-extra" data-as-slot="fc">${renderFlashCard(x._fc, i, ri)}</div>` : '<p class="as-empty as-kp-empty">这条原文暂时做不出闪卡，可在知屿查看上下文。</p>')
+          ? (x._fc ? `<div class="as-kp-extra" data-as-slot="fc">${renderFlashCard(x._fc, i, ri)}</div>` : `<p class="as-empty as-kp-empty">${h(t('这条原文暂时做不出闪卡，可在知屿查看上下文。'))}</p>`)
           : '';
-        const fcBtn = `<button type="button" class="as-mini" data-as-kpfc data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'fc' ? 'true' : 'false'}">${x._extra === 'fc' ? '收起闪卡' : '做成闪卡'}</button>`;
-        const askBtn = `<button type="button" class="as-mini" data-as-ask data-r="${ri}" data-i="${i}" aria-label="问助手这段原文是什么意思">问一句</button>`;
-        const link = x.id ? `<a href="#atlas/${h(cid)}/${h(x.id)}">在知屿查看 →</a>` : '';
+        const fcBtn = `<button type="button" class="as-mini" data-as-kpfc data-r="${ri}" data-i="${i}" aria-expanded="${x._extra === 'fc' ? 'true' : 'false'}">${x._extra === 'fc' ? t('收起闪卡') : t('做成闪卡')}</button>`;
+        const askBtn = `<button type="button" class="as-mini" data-as-ask data-r="${ri}" data-i="${i}" aria-label="${h(t('问助手这段原文是什么意思'))}">${h(t('问一句'))}</button>`;
+        const link = x.id ? `<a href="#atlas/${h(cid)}/${h(x.id)}">${h(t('在知屿查看 →'))}</a>` : '';
         return `<div class="as-hit"><p class="as-quote">“${h(x.text)}”</p><small>${h(x.source)} · ${h(shortTitle(x.title))}${x.kp && x.kp !== '原文' ? ' · ' + h(x.kp) : ''}</small><div class="as-hit-acts"><span class="as-kprow-acts">${fcBtn}${askBtn}</span>${link}</div>${extra}</div>`;
       }).join('');
-      return `<div class="as-card"><div class="as-card-h"><b>原文 · 出处</b><span class="as-tag">命中 ${res.hits.length} 条</span></div>${hits}<div class="as-card-f"><span>摘录与页码来自课程资料 · 可就地做闪卡或追问</span><a href="#atlas/${h(cid)}">去知屿 →</a></div></div>`;
+      return `<div class="as-card"><div class="as-card-h"><b>${h(t('原文 · 出处'))}</b><span class="as-tag">${h(t('命中 {n} 条',{n:res.hits.length}))}</span></div>${hits}<div class="as-card-f"><span>${h(t('摘录与页码来自课程资料 · 可就地做闪卡或追问'))}</span><a href="#atlas/${h(cid)}">${h(t('去知屿 →'))}</a></div></div>`;
     }
     return '';
   }
   function renderTrace(results) {
     if (!results.length) return '';
-    const items = results.map((r, i) => `<details class="as-tr"${i === 0 ? ' open' : ''}><summary><code>${h(r.name)}</code><span>${h(JSON.stringify(r.args))}</span><i>✓ 完成</i></summary><div class="as-tr-b">${h(r.summary)}</div></details>`).join('');
-    return `<div class="as-trace"><div class="as-tr-h">工具调用 · ${results.length} 步</div>${items}</div>`;
+    const items = results.map((r, i) => `<details class="as-tr"${i === 0 ? ' open' : ''}><summary><code>${h(r.name)}</code><span>${h(JSON.stringify(r.args))}</span><i>${h(t('✓ 完成'))}</i></summary><div class="as-tr-b">${h(r.summary)}</div></details>`).join('');
+    return `<div class="as-trace"><div class="as-tr-h">${h(t('工具调用 · {n} 步',{n:results.length}))}</div>${items}</div>`;
   }
   function renderAssistantMessage(out) {
     const note = out.note ? `<div class="as-note">${h(out.note)}</div>` : '';
@@ -1110,11 +1110,11 @@
     const pending = !!out.pending;
     const cites = pending ? [] : citationsOf(out.results);
     const acts = !pending && (introText || cites.length)
-      ? `<div class="as-msg-acts">${introText ? '<button type="button" class="as-act" data-as-copy aria-label="复制回答文字">复制回答</button>' : ''}${cites.length ? `<span class="as-cite-h">引用</span>${cites.map(x => `<a class="as-cite" href="${h(x.href)}" title="回到原文或考点">${h(x.label)} →</a>`).join('')}` : ''}</div>`
+      ? `<div class="as-msg-acts">${introText ? `<button type="button" class="as-act" data-as-copy aria-label="${h(t('复制回答文字'))}">${h(t('复制回答'))}</button>` : ''}${cites.length ? `<span class="as-cite-h">${h(t('引用'))}</span>${cites.map(x => `<a class="as-cite" href="${h(x.href)}" title="${h(t('回到原文或考点'))}">${h(x.label)} →</a>`).join('')}` : ''}</div>`
       : '';
     const follow = pending ? [] : followUpsOf(out);
     const quick = follow.length
-      ? `<div class="as-follow"><span>继续问</span>${follow.map(x => `<button type="button" class="as-quick" data-as-quick data-q="${h(x.q)}">${h(x.label)}</button>`).join('')}</div>`
+      ? `<div class="as-follow"><span>${h(t('继续问'))}</span>${follow.map(x => `<button type="button" class="as-quick" data-as-quick data-q="${h(x.q)}">${h(t(x.label))}</button>`).join('')}</div>`
       : '';
     return `<div class="as-bubble">${note}${answer}</div>${acts}${renderTrace(out.results)}${cards ? `<div class="as-cards">${cards}</div>` : ''}${quick}`;
   }
@@ -1125,34 +1125,34 @@
     const weak = weakPoints(c, 1)[0];
     const chapters = chapterList(c);
     const chIdx = weak ? Math.max(0, chapters.indexOf(weak.section || '未分章')) : 0;
-    if (weak) chips.push({scene:'quiz', text:`${shortTitle(weak.title)} 这块我总错，出几道题`});
-    if (chapters.length) chips.push({scene:'fc', text:`把第 ${chIdx + 1} 章的考点做成闪卡`});
-    chips.push({scene:'plan', text:'根据错题排今天的课业'});
+    if (weak) chips.push({scene:'quiz', text:t('{title} 这块我总错，出几道题',{title:shortTitle(weak.title)})});
+    if (chapters.length) chips.push({scene:'fc', text:t('把第 {n} 章的考点做成闪卡',{n:chIdx + 1})});
+    chips.push({scene:'plan', text:t('根据错题排今天的课业')});
     const sorted = [...pts].sort((a, b) => masteryOf(b) - masteryOf(a));
-    if (sorted.length >= 2) chips.push({scene:'explain', text:`解释 ${shortTitle(sorted[0].title)} 和 ${shortTitle(sorted[1].title)} 的区别`});
-    else chips.push({scene:'explain', text:`解释 ${shortTitle(sorted[0].title)} 的含义`});
+    if (sorted.length >= 2) chips.push({scene:'explain', text:t('解释 {a} 和 {b} 的区别',{a:shortTitle(sorted[0].title),b:shortTitle(sorted[1].title)})});
+    else chips.push({scene:'explain', text:t('解释 {title} 的含义',{title:shortTitle(sorted[0].title)})});
     return chips.slice(0, 4);
   }
   function statusHTML(ctx) {
     const c = ctx.course;
     const stateText = ctx.online
-      ? `已接入 ${h(ctx.target.model || ctx.target.provider || '模型')}（${h(ctx.target.provider || '')}）`
-      : (typeof guestMode !== 'undefined' && guestMode ? '游客模式 · 示例数据，未调用模型' : '未接入模型 · 本地工具与关键词检索兜底');
+      ? t('已接入 {model}（{provider}）',{model:h(ctx.target.model || ctx.target.provider || t('模型')),provider:h(ctx.target.provider || '')})
+      : (typeof guestMode !== 'undefined' && guestMode ? t('游客模式 · 示例数据，未调用模型') : t('未接入模型 · 本地工具与关键词检索兜底'));
     const tools = TOOL_NAMES.map(x => `<code>${x}</code>`).join('');
     const courseSelect = state.courses.length
-      ? `<label class="as-course"><span>课程</span><select id="as-course">${state.courses.map(k => `<option value="${h(k.id)}"${c && k.id === c.id ? ' selected' : ''}>${h(k.name)}</option>`).join('')}</select>${ctx.point ? `<em>聚焦：${h(shortTitle(ctx.point.title))}</em>` : ''}</label>`
+      ? `<label class="as-course"><span>${h(t('课程'))}</span><select id="as-course">${state.courses.map(k => `<option value="${h(k.id)}"${c && k.id === c.id ? ' selected' : ''}>${h(k.name)}</option>`).join('')}</select>${ctx.point ? `<em>${h(t('聚焦：{title}',{title:shortTitle(ctx.point.title)}))}</em>` : ''}</label>`
       : '';
-    return `<div class="as-st"><i class="dot${ctx.online ? ' on' : ''}"></i><span class="who">${stateText}</span><button type="button" class="as-clear" data-as-clear aria-label="清空当前对话" title="清空当前对话">清空</button></div>
-      <div class="as-tools"><span>工具</span>${tools}</div>${courseSelect}`;
+    return `<div class="as-st"><i class="dot${ctx.online ? ' on' : ''}"></i><span class="who">${stateText}</span><button type="button" class="as-clear" data-as-clear aria-label="${h(t('清空当前对话'))}" title="${h(t('清空当前对话'))}">${h(t('清空'))}</button></div>
+      <div class="as-tools"><span>${h(t('工具'))}</span>${tools}</div>${courseSelect}`;
   }
   function welcomeHTML(ctx) {
     const c = ctx.course;
     if (!c || !(c.points || []).length) {
-      return `<div class="as-msg ai"><div class="as-bubble">${c ? '这门课还没有考点，先导入资料后我就能帮你检索、出题和排计划。' : '先选择或导入一门课，再使用学习助手。'}</div></div>`;
+      return `<div class="as-msg ai"><div class="as-bubble">${c ? h(t('这门课还没有考点，先导入资料后我就能帮你检索、出题和排计划。')) : h(t('先选择或导入一门课，再使用学习助手。'))}</div></div>`;
     }
     const text = ctx.online
-      ? `已接入 ${h(ctx.target.model || ctx.target.provider || '模型')}。我会先用本地工具查知屿、行海、错题本和复习计划，再基于结果回答；也可以点上方场景试试。`
-      : `尚未接入模型。我会用本地工具检索「${h(c.name)}」的考点、原文、错题与今日课业；点上方场景或输入关键词试试。`;
+      ? h(t('已接入 {model}。我会先用本地工具查知屿、行海、错题本和复习计划，再基于结果回答；也可以点上方场景试试。',{model:h(ctx.target.model || ctx.target.provider || t('模型'))}))
+      : h(t('尚未接入模型。我会用本地工具检索「{course}」的考点、原文、错题与今日课业；点上方场景或输入关键词试试。',{course:h(c.name)}));
     return `<div class="as-msg ai"><div class="as-bubble">${text}</div></div>`;
   }
   function paintDrawer() {
@@ -1164,8 +1164,8 @@
     ).join('');
     const foot = d.querySelector('#as-foot');
     foot.innerHTML = ctx.online
-      ? `<span>${h(t('AI 可能出错，请对照原文核查。'))}</span><small>${ctx.course ? '所选考点摘录与问题会发往 ' + h(ctx.target.provider || '模型服务') + '，可能产生费用。' : ''}</small>`
-      : `<span>${accountMode ? '未接入模型：当前站点请联系管理员配置模型；本地工具仍可检索考点与原文。' : '未接入模型：输入关键词仍可用本地工具检索考点与原文。'}</span>`;
+      ? `<span>${h(t('AI 可能出错，请对照原文核查。'))}</span><small>${ctx.course ? h(t('所选考点摘录与问题会发往 {provider}，可能产生费用。',{provider:h(ctx.target.provider || t('模型服务'))})) : ''}</small>`
+      : `<span>${h(accountMode ? t('未接入模型：当前站点请联系管理员配置模型；本地工具仍可检索考点与原文。') : t('未接入模型：输入关键词仍可用本地工具检索考点与原文。'))}</span>`;
     const sel = d.querySelector('#as-course');
     if (sel) sel.onchange = () => {
       const nc = getCourse(sel.value);
@@ -1177,7 +1177,7 @@
     const inp = d.querySelector('#as-input'), send = d.querySelector('#as-send');
     inp.disabled = !ctx.course || ctx.busy;
     send.disabled = !ctx.course || ctx.busy;
-    inp.placeholder = !ctx.course ? '请先添加课程与资料' : ctx.online ? '问问题，或让我出题、做闪卡、排今日课业' : '输入关键词，本地工具检索考点与原文';
+    inp.placeholder = !ctx.course ? t('请先添加课程与资料') : ctx.online ? t('问问题，或让我出题、做闪卡、排今日课业') : t('输入关键词，本地工具检索考点与原文');
     const chat = d.querySelector('#as-chat');
     if (!chat.children.length) chat.innerHTML = welcomeHTML(ctx);
   }
@@ -1216,16 +1216,16 @@
     drawer.id = 'tutor-drawer';
     drawer.className = 'as-drawer';
     drawer.setAttribute('role', 'dialog');
-    drawer.setAttribute('aria-label', '学习助手');
+    drawer.setAttribute('aria-label', t('学习助手'));
     drawer.hidden = true;
-    drawer.innerHTML = `<button type="button" class="as-grip" data-as-grip aria-label="调整学习助手宽度，左右方向键可调节" title="拖动调整宽度"></button>
-      <div class="as-top"><div class="as-title">${ico('ai', 18)}<b>学习助手</b><span class="as-badge">工具调度</span></div><div class="as-top-acts"><button type="button" class="as-size" data-as-size aria-pressed="false">全屏</button><button type="button" class="as-close" data-tutor-close aria-label="关闭学习助手">×</button></div></div>
+    drawer.innerHTML = `<button type="button" class="as-grip" data-as-grip aria-label="${h(t('调整学习助手宽度，左右方向键可调节'))}" title="${h(t('拖动调整宽度'))}"></button>
+      <div class="as-top"><div class="as-title">${ico('ai', 18)}<b>${h(t('学习助手'))}</b><span class="as-badge">${h(t('工具调度'))}</span></div><div class="as-top-acts"><button type="button" class="as-size" data-as-size aria-pressed="false">${h(t('全屏'))}</button><button type="button" class="as-close" data-tutor-close aria-label="${h(t('关闭学习助手'))}">×</button></div></div>
       <div class="as-status" id="as-status"></div>
       <div class="as-scene" id="as-scene"></div>
       <div class="as-chat" id="as-chat" aria-live="polite"></div>
       <form class="as-form" id="as-form" autocomplete="off">
-        <input id="as-input" type="text" maxlength="600" placeholder="问点什么，或输入关键词检索资料" aria-label="向学习助手提问">
-        <button type="submit" id="as-send">${ico('send', 16)}<span>发送</span></button>
+        <input id="as-input" type="text" maxlength="600" placeholder="${h(t('问点什么，或输入关键词检索资料'))}" aria-label="${h(t('向学习助手提问'))}">
+        <button type="submit" id="as-send">${ico('send', 16)}<span>${h(t('发送'))}</span></button>
       </form>
       <div class="as-foot" id="as-foot"></div>`;
     document.body.appendChild(drawer);
@@ -1290,18 +1290,18 @@
     if (!c) return;
     if (!planWritable(c)) {
       btn.disabled = true;
-      btn.textContent = '当前模式不写入计划';
+      btn.textContent = t('当前模式不写入计划');
       return;
     }
     const tp = typeof todayPlan === 'function' ? todayPlan(c) : {points:[]};
     const pts = (tp.points || []).slice();
     if (!pts.length) {
       btn.disabled = true;
-      btn.textContent = '今日暂无可排考点';
+      btn.textContent = t('今日暂无可排考点');
       return;
     }
     btn.disabled = true;
-    btn.textContent = '正在写入…';
+    btn.textContent = t('正在写入…');
     const day = dateKey();
     let ok = 0;
     for (const pt of pts) {
@@ -1312,13 +1312,13 @@
       } catch (e) { break; }
     }
     if (ok) {
-      btn.textContent = `✓ 已写入今日课业 ${ok} 项`;
+      btn.textContent = t('✓ 已写入今日课业 {n} 项',{n:ok});
       btn.classList.add('done');
-      notify(`已写入今日课业：${ok} 个考点已排进复习计划。`);
+      notify(t('已写入今日课业：{n} 个考点已排进复习计划。',{n:ok}));
       if (typeof route !== 'undefined' && route[0] === 'plan' && typeof render === 'function') render(false);
     } else {
       btn.disabled = false;
-      btn.textContent = '写入失败，点此重试';
+      btn.textContent = t('写入失败，点此重试');
       notify('写入今日课业失败，请稍后重试。', 5000);
     }
   }
@@ -1333,11 +1333,11 @@
     for (const b of chat.querySelectorAll('[data-as-quick]')) b.disabled = true;
     const userEl = document.createElement('div');
     userEl.className = 'as-msg me';
-    userEl.innerHTML = `<div class="as-bubble">${h(q)}</div>`;
+    userEl.innerHTML = `<div class="as-bubble">${h(t(q))}</div>`;
     chat.appendChild(userEl);
     const think = document.createElement('div');
     think.className = 'as-msg ai';
-    think.innerHTML = `<div class="as-bubble as-think">${ctx.online ? '正在调度工具…' : '正在本地检索…'}</div>`;
+    think.innerHTML = `<div class="as-bubble as-think">${ctx.online ? h(t('正在调度工具…')) : h(t('正在本地检索…'))}</div>`;
     chat.appendChild(think);
     chat.scrollTop = chat.scrollHeight;
     const inp = d.querySelector('#as-input'), send = d.querySelector('#as-send');
@@ -1348,7 +1348,7 @@
       const ui = {
         onTools(results, note) {
           if (!drawer || ctx !== dctx || ctx.turn !== turn) return;
-          think._out = {note, intro:'正在生成回答…', results, online:ctx.online, course:ctx.course.name, pending:true};
+          think._out = {note, intro:t('正在生成回答…'), results, online:ctx.online, course:ctx.course.name, pending:true};
           think.innerHTML = renderAssistantMessage(think._out);
           chat.scrollTop = chat.scrollHeight;
         },
@@ -1371,7 +1371,7 @@
     } catch (e) {
       if (!drawer || ctx !== dctx || ctx.turn !== turn) return;
       delete think._out;
-      think.innerHTML = `<div class="as-bubble as-err">${h((e && e.message) || '暂时无法完成，请稍后重试。')}</div>`;
+      think.innerHTML = `<div class="as-bubble as-err">${h((e && e.message) || t('暂时无法完成，请稍后重试。'))}</div>`;
     } finally {
       if (ctx !== dctx || ctx.turn !== turn) return;
       ctx.busy = false;

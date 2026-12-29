@@ -125,7 +125,7 @@ test('第 5 章起的「亮 n/m」注记与既有文案前缀原样延续（D5�
 test('图例一句话上屏且过措辞红线（D5）', () => {
   const m = src.match(/class="lit-legend">([^<]+)</);
   assert.ok(m, 'atlasMount 模板里必须有 .lit-legend 图例');
-  assert.equal(m[1], '一座岛的每颗考点都练到末次答对，岛才亮。');
+  assert.match(m[1], /t\('一座岛的每颗考点都练到末次答对，岛才亮。'\)/, '图例文案经 t() 接线（内页 i18n 批；zh 态恒等直通）');
   assert.doesNotMatch(m[1], BANNED);
 });
 
@@ -271,7 +271,7 @@ test('对比锁：灯环轮廓对海图/奶油地≥3:1，金环缘环互辨，p
 });
 
 test('sw 滚号 v9，PRECACHE 保留 atlas 两件（i18n-foundation D6 在 v8→v9 之上追加语言文件）', () => {
-  assert.match(sw, /const CACHE = 'zhiyu-static-v34'/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v35'/);
   assert.doesNotMatch(sw, /zhiyu-static-v8/, '不留旧号');
   assert.ok(sw.includes("'atlas.js'") && sw.includes("'atlas.css'"), 'atlas 两件仍在清单');
   assert.ok(sw.includes("'assets/atlas-map.webp'"), '地图素材不换（本件零美术）');

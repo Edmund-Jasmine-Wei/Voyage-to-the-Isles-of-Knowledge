@@ -11,6 +11,12 @@ const vm = require('node:vm');
 
 const pub = n => fs.readFileSync(path.join(__dirname, '../public/' + n), 'utf8');
 const tutor = pub('tutor.js');
+// i18n 内页批：tutor.js 文案已接 t()（core.js t 的 zh 恒等直通语义）；裸 vm 沙箱按同款补恒等桩。
+const tStub = (s, vars) => {
+  let out = String(s == null ? '' : s);
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m0, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m0);
+  return out;
+};
 
 function sliceIndented(src, name) {
   const m = src.match(new RegExp('(?:async )?function ' + name + '\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n  \\}'));
@@ -36,6 +42,7 @@ function loopEnv() {
     calls,
     h: v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
     shortTitle: s => String(s || '').split(' · ')[0].slice(0, 22),
+    t: tStub,
     dctx: { course: { id: 'c1', name: '基础会计', points: pts }, busy: false, last: null },
     planWritable: c => !!c && c.sample == null,
     guestMode: false,
@@ -172,7 +179,7 @@ test('错题重练回写：答对走 mark、更新行掌握度并给出讲题/�
 test('接线：讲题/再来一道/就地重练接到抽屉委托，样式与文案在位', () => {
   for (const token of [
     'renderInlineExplain', 'data-as-explain', 'data-as-more', 'data-as-retry', 'inlineExplain', 'inlineMore', 'inlineRetry', 'inlineRetryBuild', 'inlineWrongPending',
-    '讲这道题', '收起讲解', '再来一道', '就地重练', '来自错题本真实记录 · 可就地重练', '已错 ${x.miss} 次',
+    '讲这道题', '收起讲解', '再来一道', '就地重练', '来自错题本真实记录 · 可就地重练', "t('已错 {n} 次',{n:x.miss})",
     '这个考点暂无更多讲解，请对照原文出处核查。', '这个考点暂时没有可用于重练的题目，可去知屿查看。',
     'quizItemFromPoint(pt)', 'sourceLabel(c, pt)', "if (names.includes('create_quiz')) dSubmit('再来一道', '');", "else dSubmit('出几道题', 'quiz');",
     "if (name !== 'get_wrong_book' && name !== 'search_kp') return;", 'hit.row.miss = Math.max(0, Number(pt.track && pt.track.miss) || 0)', 'hit.row.mastery = masteryOf(pt)',

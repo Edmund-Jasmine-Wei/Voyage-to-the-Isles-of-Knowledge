@@ -34,8 +34,8 @@ function tideSignals(courses, today) {
       const due = !!(tr.next && tr.next <= today);
       const depth = due ? Math.max(1, e.R < 0.2 ? 3 : e.R < 0.4 ? 2 : 1)
         : e.R < TIDE_SAFE ? (e.R < 0.2 ? 3 : e.R < 0.4 ? 2 : 1) : 0;
-      const sig = (due ? '到期' : e.R < TIDE_SAFE ? '遗忘中' : '记得') +
-        ` · 保持 ${Math.round(e.R * 100)}% · ${e.t} 天未练` + ((Number(tr.miss) || 0) ? ` · 答错 ×${tr.miss}` : '');
+      const sig = (due ? t('到期') : e.R < TIDE_SAFE ? t('遗忘中') : t('记得')) +
+        t(' · 保持 {p}% · {n} 天未练',{p:Math.round(e.R * 100),n:e.t}) + ((Number(tr.miss) || 0) ? t(' · 答错 ×{n}',{n:tr.miss}) : '');
       rows.push({ p, c, due, miss: Number(tr.miss) || 0, stale: e.t, depth, sig, R: e.R, t: e.t, S: e.S,
         correct: Number(tr.correct) || 0,
         scheduled: tr.next === today, last: e.lastDay, next: tr.next || '' });
@@ -53,36 +53,36 @@ function tideSignals(courses, today) {
 function tideBroadcast(data, today) {
   const n = data.sunken.length;
   const top = data.sunken.slice(0, 3);
-  return `<aside class="td-cast" aria-label="潮汐播报">
+  return `<aside class="td-cast" aria-label="${h(t('潮汐播报'))}">
    <p class="td-cast-kick">TIDE BROADCAST · ${shortDate(today)}</p>
-   <p class="td-cast-big"><b>${n}</b><span>个考点<br>正在沉到<br>60% 以下</span></p>
-   <p class="td-cast-sub">${n ? '按艾宾浩斯曲线，今晚不捞，明早更深。' : '今夜海面平静——没有低于 60% 的考点。'}</p>
+   <p class="td-cast-big"><b>${n}</b><span>${h(t('个考点'))}<br>${h(t('正在沉到'))}<br>${h(t('60% 以下'))}</span></p>
+   <p class="td-cast-sub">${n ? h(t('按艾宾浩斯曲线，今晚不捞，明早更深。')) : h(t('今夜海面平静——没有低于 60% 的考点。'))}</p>
    ${top.length ? `<ol class="td-cast-list">${top.map((r, i) => `<li>
      <span class="td-cast-no">0${i + 1}</span>
      <span class="td-cast-body"><b>${h(r.p.title)}</b>
-      <span class="td-cast-meta">保持 <em class="${r.R < 0.2 ? 'deep' : ''}">${Math.round(r.R * 100)}%</em> · ${r.t} 天未练${r.due ? ' · 已到期' : ''}</span></span>
-     ${r.scheduled ? '<span class="td-stamp">已捞 ✓</span>'
-      : `<button type="button" class="td-cast-btn" data-do="tide-schedule" data-c="${h(r.c.id)}" data-p="${h(r.p.id)}">捞</button>`}
+      <span class="td-cast-meta">${h(t('保持'))} <em class="${r.R < 0.2 ? 'deep' : ''}">${Math.round(r.R * 100)}%</em> · ${h(t('{n} 天未练',{n:r.t}))}${r.due ? ` · ${h(t('已到期'))}` : ''}</span></span>
+     ${r.scheduled ? `<span class="td-stamp">${h(t('已捞 ✓'))}</span>`
+      : `<button type="button" class="td-cast-btn" data-do="tide-schedule" data-c="${h(r.c.id)}" data-p="${h(r.p.id)}">${h(t('捞'))}</button>`}
     </li>`).join('')}</ol>` : ''}
-   <p class="td-cast-model">模型：R = e<sup>−t/S</sup>（艾宾浩斯）。t=距上次练习天数；S=记忆强度：答对一次翻倍（封顶30天）、答错一次减半（封底0.5天）。<b>估算，不是测量；不预测分数。</b></p>
+   <p class="td-cast-model">${h(t('模型：'))}R = e<sup>−t/S</sup>${h(t('（艾宾浩斯）。t=距上次练习天数；S=记忆强度：答对一次翻倍（封顶30天）、答错一次减半（封底0.5天）。'))}<b>${h(t('估算，不是测量；不预测分数。'))}</b></p>
   </aside>`;
 }
 /* 浮出水面榜：镜像沉没带构图，金色向上。数据全部来自 tideSignals 的派生行，零新写。 */
 function tideSurfacing(data, today) {
   const list = data.surfaced || [];
   const top = list.slice(0, 6);
-  return `<section class="td-surface" aria-label="浮出水面时刻">
-   <p class="td-surf-kick">SURFACED · 浮出水面时刻</p>
-   <h3>浮出水面<span class="td-surf-sub">近两天亲手答对、保持率估算回到 80% 浮出线以上${list.length ? ` · 共 ${list.length} 个` : ''}</span></h3>
+  return `<section class="td-surface" aria-label="${h(t('浮出水面时刻'))}">
+   <p class="td-surf-kick">SURFACED · ${h(t('浮出水面时刻'))}</p>
+   <h3>${h(t('浮出水面'))}<span class="td-surf-sub">${h(t('近两天亲手答对、保持率估算回到 80% 浮出线以上'))}${list.length ? ` · ${h(t('共 {n} 个',{n:list.length}))}` : ''}</span></h3>
    ${top.length ? `<ul class="td-surf-list">${top.map(r => `<li class="td-surf-row">
      <span class="td-surf-bub" aria-hidden="true"></span>
      <button type="button" class="td-surf-go" data-do="jump-point" data-c="${h(r.c.id)}" data-p="${h(r.p.id)}">
       <b>${h(r.p.title)}</b>
-      <span class="td-surf-meta">${h(r.c.name)} · ${r.last === today ? '今天刚练过，已稳在安全线上' : `已稳在安全线上 ${r.t} 天`} · 保持率 <em>${Math.round(r.R * 100)}%</em></span>
+      <span class="td-surf-meta">${h(r.c.name)} · ${r.last === today ? h(t('今天刚练过，已稳在安全线上')) : h(t('已稳在安全线上 {n} 天',{n:r.t}))} · ${h(t('保持率'))} <em>${Math.round(r.R * 100)}%</em></span>
      </button></li>`).join('')}</ul>
-    ${list.length > top.length ? `<p class="td-surf-more">…还有 ${list.length - top.length} 个</p>` : ''}`
-    : '<p class="td-surf-empty">还没有考点浮上来——先去把沉着的捞一把。</p>'}
-   <p class="td-surf-note">口径：按同一衰减模型 R = e<sup>−t/S</sup> 估算，与沉没带同源；只认今昨两天的练习。<b>估算，不是测量 · 不打分不预测。</b></p>
+    ${list.length > top.length ? `<p class="td-surf-more">…${h(t('还有 {n} 个',{n:list.length - top.length}))}</p>` : ''}`
+    : `<p class="td-surf-empty">${h(t('还没有考点浮上来——先去把沉着的捞一把。'))}</p>`}
+   <p class="td-surf-note">${h(t('口径：按同一衰减模型'))} R = e<sup>−t/S</sup> ${h(t('估算，与沉没带同源；只认今昨两天的练习。'))}<b>${h(t('估算，不是测量 · 不打分不预测。'))}</b></p>
   </section>`;
 }
 function tideView() {
@@ -91,22 +91,22 @@ function tideView() {
   // 沉没计数/播报/图/计划一律只算真实课（谓词唯一 c.sample==null，禁第二套判断名）。
   const data = tideSignals(state.courses.filter(c => c.sample == null), today);
   const body = data.tracked === 0
-    ? `<div class="td-empty"><p class="td-calm">海面平静——还没有复习记录。</p>
-       <p class="dim">潮汐要等你练过才有浪：每条练习记录都会变成一颗骑在遗忘曲线上的考点。先去练一组。</p>
+    ? `<div class="td-empty"><p class="td-calm">${h(t('海面平静——还没有复习记录。'))}</p>
+       <p class="dim">${h(t('潮汐要等你练过才有浪：每条练习记录都会变成一颗骑在遗忘曲线上的考点。先去练一组。'))}</p>
        ${btn('home', '去资料里练一组', 'flash')}</div>`
     : `<div class="td-duo">${tideChart(data, today)}<div class="td-castcol">${tideBroadcast(data, today)}${tideSurfacing(data, today)}</div></div>${tidePlan(data.sunken.slice(0, 3), today)}`;
   return `<div class="td-page" id="tidemap">
    <header class="td-bar">
-    <a class="td-back" href="#plan">${ico('left', 15)}返回青灯</a>
-    <h1>记忆潮汐 <span class="td-rev">EBBINGHAUS TIDE · 夜航</span></h1>
+    <a class="td-back" href="#plan">${ico('left', 15)}${h(t('返回青灯'))}</a>
+    <h1>${h(t('记忆潮汐'))} <span class="td-rev">EBBINGHAUS TIDE · ${h(t('夜航'))}</span></h1>
     <div class="td-tools">
-     <button type="button" class="td-toggle" data-do="tide-annot" aria-pressed="${tideAnnotate}">信号注记 · ${tideAnnotate ? '开' : '关'}</button>
+     <button type="button" class="td-toggle" data-do="tide-annot" aria-pressed="${tideAnnotate}">${h(t('信号注记'))} · ${tideAnnotate ? h(t('开')) : h(t('关'))}</button>
      <span class="td-date">${shortDate(today)}</span>
     </div>
    </header>
    <main class="td-main">
-    <h2 class="td-h2">三天后会丢什么<span class="td-sub">退潮前打捞</span></h2>
-    <p class="td-rule">沉没线 = 保持率 60%；到期（排期≤今天）一律沉 · 本机计算 · 不上传 · 不预测分数</p>
+    <h2 class="td-h2">${h(t('三天后会丢什么'))}<span class="td-sub">${h(t('退潮前打捞'))}</span></h2>
+    <p class="td-rule">${h(t('沉没线 = 保持率 60%；到期（排期≤今天）一律沉 · 本机计算 · 不上传 · 不预测分数'))}</p>
     ${body}
    </main>
   </div>`;
@@ -136,7 +136,7 @@ function tideChart(data, today) {
       d += (t ? ' L' : 'M') + xT(t).toFixed(0) + ',' + y.toFixed(0);
     }
     refs += `<path d="${d}" fill="none" stroke="#7fb6dd" stroke-width="1.1" stroke-dasharray="5 7" opacity="${op}"/>
-     <text class="td-ref" x="${xT(S === 1 ? 3 : S === 4 ? 9 : 22)}" y="${yR(Math.exp(-(S === 1 ? 3 : S === 4 ? 9 : 22) / S)) - 8}" opacity="${op}">S=${S} 天</text>`;
+     <text class="td-ref" x="${xT(S === 1 ? 3 : S === 4 ? 9 : 22)}" y="${yR(Math.exp(-(S === 1 ? 3 : S === 4 ? 9 : 22) / S)) - 8}" opacity="${op}">S=${S} ${h(t('天'))}</text>`;
   });
   /* 考点：骑在自己的 (t, R) 上；同 t 桶错开 */
   let nodes = '', drawn = 0;
@@ -153,13 +153,13 @@ function tideChart(data, today) {
     const op = Math.max(0.95 - r.depth * 0.16, 0.32).toFixed(2);
     const blur = r.depth >= 3 ? ' td-blur2' : r.depth === 2 ? ' td-blur1' : '';
     const kind = r.due ? 'due' : r.miss ? 'miss' : 'old';
-    const note = tideAnnotate ? `<text class="td-note td-cap-${kind}" x="${x}" y="${y + 16}" text-anchor="middle">${Math.round(r.R * 100)}% · ${r.t}天${r.due ? '·到期' : ''}</text>` : '';
+    const note = tideAnnotate ? `<text class="td-note td-cap-${kind}" x="${x}" y="${y + 16}" text-anchor="middle">${Math.round(r.R * 100)}% · ${r.t}${h(t('天'))}${r.due ? h(t('·到期')) : ''}</text>` : '';
     const seal = r.scheduled ? `<circle class="td-seal" cx="${x + 38}" cy="${y - 10}" r="7"/><text class="td-sealtxt" x="${x + 38}" y="${y - 6.5}" text-anchor="middle">✓</text>` : '';
     drawn++;
     nodes += `<g class="td-node${r.scheduled ? ' sched' : ''}">
      <g class="td-sunk${blur}" opacity="${op}"><text class="td-sunken td-chip" x="${x}" y="${y}" text-anchor="middle">${h(disp)}</text></g>${note}${seal}</g>`;
   });
-  const bandLab = data.sunken.length ? `<text class="td-abyssl" x="${SL.x0}" y="${SAFE + 54}">沉没带 · 保持率 &lt; 60% 或到期（按危险度从左到右 · 共 ${data.sunken.length} 个）</text>
+  const bandLab = data.sunken.length ? `<text class="td-abyssl" x="${SL.x0}" y="${SAFE + 54}">${h(t('沉没带 · 保持率 < 60% 或到期（按危险度从左到右 · 共 {n} 个）',{n:data.sunken.length}))}</text>
      <path d="M${SL.x0 - 14},${SAFE + 64} L${W - 60},${SAFE + 64}" stroke="#8a6a2f" stroke-width="1" stroke-dasharray="3 6" opacity=".5"/>` : '';
   /* 浮标：安全线以上的考点，灯在 (t,R) 位置呼吸 */
   let floats = '';
@@ -173,9 +173,9 @@ function tideChart(data, today) {
   /* 60% 安全浪线（会动）+ 轴 */
   const safeWave = tideWaveD(SAFE, 5, 260);
   let axis = '';
-  [0, 5, 10, 15, 20, 25, 30].forEach(t => {
-    axis += `<line x1="${xT(t)}" y1="${BOT + 8}" x2="${xT(t)}" y2="${BOT + 14}" stroke="#3d5f82"/>
-     <text class="td-ax" x="${xT(t)}" y="${BOT + 30}" text-anchor="middle">${t}天</text>`;
+  [0, 5, 10, 15, 20, 25, 30].forEach(day => {
+    axis += `<line x1="${xT(day)}" y1="${BOT + 8}" x2="${xT(day)}" y2="${BOT + 14}" stroke="#3d5f82"/>
+     <text class="td-ax" x="${xT(day)}" y="${BOT + 30}" text-anchor="middle">${day}${h(t('天'))}</text>`;
   });
   [1, 0.8, TIDE_SAFE, 0.4, 0.2, 0].forEach(R => {
     axis += `<text class="td-ay" x="58" y="${yR(R) + 4}" text-anchor="end">${Math.round(R * 100)}%</text>`;
@@ -184,7 +184,7 @@ function tideChart(data, today) {
    <div class="td-frame">
     <span class="td-corner tl" aria-hidden="true"></span><span class="td-corner tr" aria-hidden="true"></span>
     <span class="td-corner bl" aria-hidden="true"></span><span class="td-corner br" aria-hidden="true"></span>
-    <svg class="td-chart" viewBox="${MOB ? '40 60 960 640' : '0 0 ' + W + ' ' + H}" role="img" aria-label="艾宾浩斯潮汐图：横轴距上次练习天数，纵轴记忆保持率；${drawn} 个考点沉在 60% 安全浪线以下，${data.afloat.length} 个仍在线上">
+    <svg class="td-chart" viewBox="${MOB ? '40 60 960 640' : '0 0 ' + W + ' ' + H}" role="img" aria-label="${h(t('艾宾浩斯潮汐图：横轴距上次练习天数，纵轴记忆保持率；{drawn} 个考点沉在 60% 安全浪线以下，{afloat} 个仍在线上',{drawn,afloat:data.afloat.length}))}">
      <defs>
       <linearGradient id="tdsky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1424"/><stop offset=".7" stop-color="#0e2036"/><stop offset="1" stop-color="#14304c"/></linearGradient>
       <linearGradient id="tdsea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173752" stop-opacity=".85"/><stop offset=".5" stop-color="#0e2740" stop-opacity=".9"/><stop offset="1" stop-color="#071523"/></linearGradient>
@@ -197,37 +197,37 @@ function tideChart(data, today) {
      <rect x="0" y="0" width="${W}" height="${SAFE}" fill="url(#tdsky)"/>
      <g class="td-moong"><circle cx="890" cy="74" r="120" fill="url(#tdhalo)"/>
       <g mask="url(#tdmmask)"><circle cx="890" cy="74" r="40" fill="url(#tdmdisk)"/></g></g>
-     <text class="td-zone" x="70" y="${TOP - 34}">保持率 100% · 刚练过</text>
-     <text class="td-zone" x="70" y="${SAFE + 40}">60% 以下 · 遗忘区（水在涨）</text>
+     <text class="td-zone" x="70" y="${TOP - 34}">${h(t('保持率 100% · 刚练过'))}</text>
+     <text class="td-zone" x="70" y="${SAFE + 40}">${h(t('60% 以下 · 遗忘区（水在涨）'))}</text>
      ${refs}
      <rect x="0" y="${SAFE}" width="${W}" height="${H - SAFE}" fill="url(#tdsea)"/>
      <rect x="0" y="${SAFE}" width="${W}" height="${H - SAFE}" fill="url(#tdshade)" opacity=".5"/>
      <path class="td-safewave" d="${safeWave}" fill="none"/>
      <path class="td-safewave2" d="${tideWaveD(SAFE + 3, 4, 340)}" fill="none"/>
-     <text class="td-linelabel" x="${W - 70}" y="${SAFE - 12}" text-anchor="end">沉没线 = 保持率 60% · 今天 ${shortDate(today)}</text>
+     <text class="td-linelabel" x="${W - 70}" y="${SAFE - 12}" text-anchor="end">${h(t('沉没线 = 保持率 60% · 今天 {date}',{date:shortDate(today)}))}</text>
      ${axis}
      ${nodes}
      ${floats}
       ${bandLab}
-     <text class="td-annot" x="${W / 2}" y="${H - 8}" text-anchor="middle">月亮/星点为氛围元素，不携带数据；每个沉没点都有注记（可关）；虚线浪脊 = 不同记忆强度 S 的理论衰减</text>
+     <text class="td-annot" x="${W / 2}" y="${H - 8}" text-anchor="middle">${h(t('月亮/星点为氛围元素，不携带数据；每个沉没点都有注记（可关）；虚线浪脊 = 不同记忆强度 S 的理论衰减'))}</text>
     </svg>
    </div>
-   ${data.sunken.length > drawn ? `<p class="dim td-folded">还有 ${Math.max(data.sunken.length - drawn, 0)} 个没画出（槽位有限，播报始终取最危险的三个）。</p>` : ''}
+   ${data.sunken.length > drawn ? `<p class="dim td-folded">${h(t('还有 {n} 个没画出（槽位有限，播报始终取最危险的三个）。',{n:Math.max(data.sunken.length - drawn, 0)}))}</p>` : ''}
   </div>`;
 }
 function tidePlan(plan, today) {
-  if (!plan.length) return '<p class="td-calm dim">今夜没有会沉的东西——所有考点都在 60% 安全线以上。</p>';
+  if (!plan.length) return `<p class="td-calm dim">${h(t('今夜没有会沉的东西——所有考点都在 60% 安全线以上。'))}</p>`;
   const doneN = plan.filter(r => r.scheduled).length;
-  return `<section class="td-salvage" aria-label="退潮计划 · 今晚先捞哪三个">
-   <div class="td-ebbhead"><h3>退潮计划 · 今晚先捞哪三个</h3><span class="td-ebbsub">按保持率从低到高取前三 —— 点一个，就排进「复习计划 → 今日任务」置顶。</span></div>
+  return `<section class="td-salvage" aria-label="${h(t('退潮计划 · 今晚先捞哪三个'))}">
+   <div class="td-ebbhead"><h3>${h(t('退潮计划 · 今晚先捞哪三个'))}</h3><span class="td-ebbsub">${h(t('按保持率从低到高取前三 —— 点一个，就排进「复习计划 → 今日任务」置顶。'))}</span></div>
    <div class="td-picks">${plan.map((r, i) => `<div class="td-pick${r.scheduled ? ' done' : ''}">
     <span class="td-pk">PICK 0${i + 1}</span>
     <b>${h(r.p.title)}</b>
-    <span class="td-ps">${h(r.c.name)} · 保持 ${Math.round(r.R * 100)}% · ${r.t} 天未练${r.due ? ' · 已到期' : ''}</span>
-    ${r.scheduled ? '<span class="td-stamp">已排进今日 ✓</span>'
-      : `<button type="button" class="btn primary small" data-do="tide-schedule" data-c="${h(r.c.id)}" data-p="${h(r.p.id)}">排进今日 → 复习计划</button>`}
+    <span class="td-ps">${h(r.c.name)} · ${h(t('保持'))} ${Math.round(r.R * 100)}% · ${h(t('{n} 天未练',{n:r.t}))}${r.due ? ` · ${h(t('已到期'))}` : ''}</span>
+    ${r.scheduled ? `<span class="td-stamp">${h(t('已排进今日 ✓'))}</span>`
+      : `<button type="button" class="btn primary small" data-do="tide-schedule" data-c="${h(r.c.id)}" data-p="${h(r.p.id)}">${h(t('排进今日 → 复习计划'))}</button>`}
    </div>`).join('')}</div>
-   <p class="dim">已排 ${doneN} / ${plan.length} 项 · 点一个即把它的下次复习排到今天，会出现在「复习计划 · 今日任务」，不打分、不吓唬人。</p>
+   <p class="dim">${h(t('已排 {done} / {total} 项 · 点一个即把它的下次复习排到今天，会出现在「复习计划 · 今日任务」，不打分、不吓唬人。',{done:doneN,total:plan.length}))}</p>
   </section>`;
 }
 async function tideSchedule(cid, pid) {

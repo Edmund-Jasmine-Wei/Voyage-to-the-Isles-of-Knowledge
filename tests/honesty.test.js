@@ -254,7 +254,7 @@ test('游客原文阅读器无裸放行的 capture 入口（评审 honest-4）�
   assert.ok(body.length > 200, '取到 showSource 函数体');
   assert.equal((body.match(/data-do="capture-fragment"/g) || []).length, 4, '划选条 + CTA 两枚拾碎片入口都在（每枚 guestLock 分支一份+回落一份）');
   assert.equal((body.match(/guestLock\(`[^`]*capture-fragment/g) || []).length, 2, '两枚入口都被 guestLock 包（游客 disabled+「登录后使用」角标）');
-  assert.match(body, /guestLocked\(\)\?'示例课原文可以随便读[\s\S]*登录后<\/b>就能把划选的句子收进知屿/, '提示语游客分版：先告知、不诱导劳动');
+  assert.match(body, /guestLocked\(\)\?`\$\{h\(t\('示例课原文可以随便读——'\)\)\}<b>\$\{h\(t\('登录后'\)\)\}<\/b>\$\{h\(t\('就能把划选的句子收进知屿。'\)\)\}`/, '提示语游客分版：先告知、不诱导劳动');
   assert.match(body, /guestLocked\(\)\)\{notify\('登录后就能把这句收进知屿。'\);return\}/, '双击拾取在游客态于写请求前早退，不再「点了才被 toast 拒绝」');
   // apiWrite throw 兜底保留（D3 双层保险，不改 throw）
   assert.match(core, /游客模式仅可浏览示例课程；请登录后上传、保存或使用 AI。/);
@@ -262,11 +262,11 @@ test('游客原文阅读器无裸放行的 capture 入口（评审 honest-4）�
 
 test('图志屏示例课降级（评审 honest-5）：#mastery 头条换示例声明、课程名带「示例」标识', () => {
   const atlas = read('atlas');
-  assert.match(atlas, /course\.sample!=null\s*\?\s*`<div><small>示例课程 · 不计入你的战绩<\/small><\/div>`/, '示例课进图志，头条不再晒种子「已练对 n/all」');
-  assert.match(atlas, /`<div><small>已练对 \$\{n\} \/ \$\{all\.length\} 个考点<\/small>/, '真实课仍按事实计数');
+  assert.match(atlas, /course\.sample!=null\s*\?\s*`<div><small>\$\{h\(t\('示例课程 · 不计入你的战绩'\)\)\}<\/small><\/div>`/, '示例课进图志，头条不再晒种子「已练对 n/all」');
+  assert.match(atlas, /t\('已练对 \{known\} \/ \{n\} 个考点',\{known:n,n:all\.length\}\)/, '真实课仍按事实计数');
   const ae = read('ae-kit');
-  assert.match(ae, /c\.sample!=null\?' 示例'/, 'courseLabel：示例课在选择器/索引结果里带「示例」，不裸名');
+  assert.match(ae, /c\.sample!=null\?' '\+t\('示例'\)/, 'courseLabel：示例课在选择器/索引结果里带「示例」，不裸名');
   // 措辞替换同步进图志搜索弹层（ae-kit 已脱离 KNOWN_DEBT，全站扫描锁兜底，此处加语义钉）
-  assert.match(ae, /return st\.ok===true\?'已练对'/);
-  assert.match(ae, /<option value="ok">已练对<\/option>/);
+  assert.match(ae, /return st\.ok===true\?t\('已练对'\)/);
+  assert.match(ae, /<option value="ok">\$\{h\(t\('已练对'\)\)\}<\/option>/);
 });

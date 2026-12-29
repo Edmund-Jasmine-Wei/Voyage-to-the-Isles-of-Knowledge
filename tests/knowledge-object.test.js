@@ -66,7 +66,7 @@ test('知屿接线：考点行掌握度条/百分数 + 展开区共享对象指�
   assert.match(atlas, /pointCounts\(/);
   assert.match(atlas, /class="k-bar"/);
   assert.match(atlas, /class="k-pct"/);
-  assert.match(atlas, /aria-label="共享知识点指标"/);
+  assert.match(atlas, /aria-label="\$\{h\(t\('共享知识点指标'\)\)\}"/);
   for (const label of ['掌握度', '关联题目', '关联闪卡', '错题']) assert.ok(atlas.includes(label), '展开区指标 ' + label);
   assert.match(atlas, /class="kp-sea" href="#sea\//);
   assert.match(atlas, /ensurePointStudy\(course\.id,cur\.id\)/);
@@ -180,5 +180,5 @@ test('学习助手今日课业落库：写入按钮走 /schedule 接口并同步
 });
 
 test('sw 滚号 v20（静态资源改动后断网壳同步刷新）', () => {
-  assert.match(pub('sw.js'), /const CACHE = 'zhiyu-static-v34'/);
+  assert.match(pub('sw.js'), /const CACHE = 'zhiyu-static-v35'/);
 });

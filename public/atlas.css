@@ -173,6 +173,11 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
  .mast .brand svg{width:32px;height:32px}
  .mast-end{gap:1px}
 }
+/* 英文文案迁移（v35）：英文品牌名比中文宽，≤740px 收起品牌图形并收紧字距，避免顶栏在手机宽度把图志页撑出横向滚动；中文态（无 data-lang）不命中。 */
+@media(max-width:740px){
+ :host([data-lang="en"]) .mast .brand{font-size:16.5px;letter-spacing:.02em;gap:0}
+ :host([data-lang="en"]) .mast .brand>svg{display:none}
+}
 @media(max-width:360px){
  .mast{gap:4px}
  .mast-end button{min-width:40px}

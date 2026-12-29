@@ -192,7 +192,7 @@
   }
   function fxTodayLabel() {
     const d = new Date();
-    return `${d.getMonth() + 1} 月 ${d.getDate()} 日 · ${['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()]}`;
+    return t('{m} 月 {d} 日 · {wd}',{m:d.getMonth() + 1,d:d.getDate(),wd:t(['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()])});
   }
   function fxCurrentCourse() {
     try { return selectedCourse() || null; } catch { return null; }
@@ -200,7 +200,7 @@
   function fxChapters(course) {
     const chapters = [], index = new Map();
     for (const point of (course && course.points) || []) {
-      const title = String((point && point.section) || '').trim() || '其他章节';
+      const title = String((point && point.section) || '').trim() || t('其他章节');
       let chapter = index.get(title);
       if (!chapter) { chapter = { title, points: [] }; index.set(title, chapter); chapters.push(chapter); }
       chapter.points.push(point);
@@ -236,7 +236,7 @@
     return page;
   }
   function fxPageLabel(page) {
-    if (FX_TITLES[page]) return FX_TITLES[page];
+    if (FX_TITLES[page]) return typeof t === 'function' ? t(FX_TITLES[page]) : FX_TITLES[page];
     const label = typeof sections === 'object' && sections[page] ? sections[page] : page;
     try { return typeof t === 'function' ? t(label) : label; } catch { return label; }
   }
@@ -352,14 +352,14 @@
   function fxEntryButton(compact) {
     const text = fxModeText();
     const label = compact ? '专注' : text.long;
-    return `<button type="button" class="fx-entry${compact ? ' fx-entry-compact' : ''}" data-fx-toggle aria-label="${fxH(text.aria)}" title="${fxH(text.aria)}">${fxIco('target', 18)}<span>${fxH(label)}</span></button>`;
+    return `<button type="button" class="fx-entry${compact ? ' fx-entry-compact' : ''}" data-fx-toggle aria-label="${fxH(t(text.aria))}" title="${fxH(t(text.aria))}">${fxIco('target', 18)}<span>${fxH(t(label))}</span></button>`;
   }
   function fxEntryFixedButton() {
-    return `<button type="button" class="fx-entry fx-entry-fixed" data-fx-toggle aria-label="进入专注模式" title="进入专注模式">${fxIco('target', 17)}<span>专注模式</span></button>`;
+    return `<button type="button" class="fx-entry fx-entry-fixed" data-fx-toggle aria-label="${fxH(t('进入专注模式'))}" title="${fxH(t('进入专注模式'))}">${fxIco('target', 17)}<span>${fxH(t('专注模式'))}</span></button>`;
   }
   function fxModeButton() {
     const text = fxModeText();
-    return `<button type="button" class="fx-mode-btn" data-fx-toggle aria-label="${fxH(text.aria)}" title="${fxH(text.aria)}">${fxIco('target', 17)}<span class="fx-mode-full">${fxH(text.long)}</span><span class="fx-mode-short">${fxH(text.short)}</span></button>`;
+    return `<button type="button" class="fx-mode-btn" data-fx-toggle aria-label="${fxH(t(text.aria))}" title="${fxH(t(text.aria))}">${fxIco('target', 17)}<span class="fx-mode-full">${fxH(t(text.long))}</span><span class="fx-mode-short">${fxH(t(text.short))}</span></button>`;
   }
   function fxLogoMini() {
     return `<span class="fx-logo-mini"><img src="assets/logo-mark.png" alt="" width="36" height="36"></span>`;
@@ -368,7 +368,7 @@
     return `<span class="fx-logo-plate"><img src="assets/logo-mark.png" alt="" width="42" height="42"></span>`;
   }
   function fxBrand() {
-    return `<a class="fx-rail-brand" href="#home" aria-label="知屿行舟 · 我的资料">${fxLogoPlate()}<span><strong>知屿行舟</strong><small>ZHIYU · XINGZHOU</small></span></a>`;
+    return `<a class="fx-rail-brand" href="#home" aria-label="${fxH(t('知屿行舟 · 我的资料'))}">${fxLogoPlate()}<span><strong>${fxH(t('知屿行舟'))}</strong><small>ZHIYU · XINGZHOU</small></span></a>`;
   }
   function fxBtn(label, attrs, kind = '') {
     return `<button type="button" class="fx-btn ${kind}" ${attrs}>${label}</button>`;
@@ -386,13 +386,13 @@
     const activeAtlas = group === 'learn';
     const activePlan = group === 'review';
     const activeMore = !activeHome && !activeAtlas && !activePlan;
-    const item = (label, icon, href, active) => `<a class="fx-mob-item${active ? ' is-current' : ''}" href="${fxH(href)}"${active ? ' aria-current="page"' : ''}>${fxIco(icon, 20)}<span>${fxH(label)}</span></a>`;
-    return `<nav class="fx-mobile-nav" aria-label="专注模式移动导航">
+    const item = (label, icon, href, active) => `<a class="fx-mob-item${active ? ' is-current' : ''}" href="${fxH(href)}"${active ? ' aria-current="page"' : ''}>${fxIco(icon, 20)}<span>${fxH(t(label))}</span></a>`;
+    return `<nav class="fx-mobile-nav" aria-label="${fxH(t('专注模式移动导航'))}">
       ${item('我的资料', 'home', '#home', activeHome)}
       ${item('知屿', 'island', hrefAtlas, activeAtlas)}
-      <button type="button" class="fx-mob-item fx-mob-up" data-do="import" aria-label="上传资料">${fxIco('upload', 22)}<span>上传</span></button>
+      <button type="button" class="fx-mob-item fx-mob-up" data-do="import" aria-label="${fxH(t('上传资料'))}">${fxIco('upload', 22)}<span>${fxH(t('上传'))}</span></button>
       ${item('复习计划', 'plan', '#plan', activePlan)}
-      <button type="button" class="fx-mob-item${activeMore ? ' is-current' : ''}" data-do="menu" aria-label="打开更多功能">${fxIco('menu', 20)}<span>更多</span></button>
+      <button type="button" class="fx-mob-item${activeMore ? ' is-current' : ''}" data-do="menu" aria-label="${fxH(t('打开更多功能'))}">${fxIco('menu', 20)}<span>${fxH(t('更多'))}</span></button>
     </nav>`;
   }
   function fxMobileContextHtml(page) {
@@ -402,15 +402,15 @@
     if (!def || def.items.length < 2) return '';
     const view = fxNavView(page);
     const root = fxHubHref(key)
-      ? `<a class="fx-mob-ctx-root" href="${fxH(fxHubHref(key))}">${fxH(def.title)}</a>`
-      : `<span class="fx-mob-ctx-root">${fxH(def.title)}</span>`;
-    return `<nav class="fx-mob-context" aria-label="${fxH(def.title)}二级导航">${root}<span class="fx-mob-ctx-rule" aria-hidden="true"></span><div class="fx-mob-ctx-tabs">${def.items.map(item => `<a class="fx-mob-ctx-tab${view === item ? ' is-current' : ''}" href="${fxH(fxHrefFor(item))}"${view === item ? ' aria-current="page"' : ''}>${fxH(fxNavLabel(item))}</a>`).join('')}</div></nav>`;
+      ? `<a class="fx-mob-ctx-root" href="${fxH(fxHubHref(key))}">${fxH(t(def.title))}</a>`
+      : `<span class="fx-mob-ctx-root">${fxH(t(def.title))}</span>`;
+    return `<nav class="fx-mob-context" aria-label="${fxH(t('{title}二级导航',{title:t(def.title)}))}">${root}<span class="fx-mob-ctx-rule" aria-hidden="true"></span><div class="fx-mob-ctx-tabs">${def.items.map(item => `<a class="fx-mob-ctx-tab${view === item ? ' is-current' : ''}" href="${fxH(fxHrefFor(item))}"${view === item ? ' aria-current="page"' : ''}>${fxH(fxNavLabel(item))}</a>`).join('')}</div></nav>`;
   }
   function fxFooter(page, courseId) {
     const hrefAtlas = '#atlas' + (courseId ? '/' + courseId : '');
     return `<footer class="fx-foot">
-      <span>© ${new Date().getFullYear()} 知屿行舟 · 把今天，想明白一点。</span>
-      <nav aria-label="页脚导航"><a href="#home">${fxNavLabel('home')}</a><a href="#methods">${fxNavLabel('methods')}</a><a href="${fxH(hrefAtlas)}">${fxNavLabel('course')}</a><a href="#weekly">${fxNavLabel('weekly')}</a></nav>
+      <span>© ${new Date().getFullYear()} ${fxH(t('知屿行舟 · 把今天，想明白一点。'))}</span>
+      <nav aria-label="${fxH(t('页脚导航'))}"><a href="#home">${fxNavLabel('home')}</a><a href="#methods">${fxNavLabel('methods')}</a><a href="${fxH(hrefAtlas)}">${fxNavLabel('course')}</a><a href="#weekly">${fxNavLabel('weekly')}</a></nav>
     </footer>`;
   }
 
@@ -418,8 +418,9 @@
   function fxRailGroup(label, title, items) {
     if (!items.length) return '';
     const hub = fxHubHref(label === '知新' ? 'learn' : label === '温故' ? 'review' : '');
-    const head = label ? (hub ? `<a class="fx-rail-title" href="${fxH(hub)}">${fxH(label)}</a>` : `<span class="fx-rail-title">${fxH(label)}</span>`) : '';
-    return `<div class="fx-rail-group">${head}<nav aria-label="${fxH(title)}">${items.join('')}</nav></div>`;
+    const headText = label ? t(label) : '';
+    const head = label ? (hub ? `<a class="fx-rail-title" href="${fxH(hub)}">${fxH(headText)}</a>` : `<span class="fx-rail-title">${fxH(headText)}</span>`) : '';
+    return `<div class="fx-rail-group">${head}<nav aria-label="${fxH(t(title))}">${items.join('')}</nav></div>`;
   }
   function fxRailItem(href, label, icon, active, badge = 0) {
     return `<a class="fx-rail-link${active ? ' is-current' : ''}" href="${fxH(href)}"${active ? ' aria-current="page"' : ''}>${fxIco(icon, 18)}<span>${fxH(label)}</span>${badge > 0 ? `<em class="fx-rail-badge">${badge}</em>` : ''}</a>`;
@@ -435,20 +436,20 @@
     const active = fxActiveDays(week);
     const view = fxNavView(page);
     return `<div class="fx-rail" id="fx-rail">
-      <button type="button" class="fx-rail-close" data-fx-drawer-close aria-label="收起导航" title="收起导航">${fxIco('close', 16)}</button>
+      <button type="button" class="fx-rail-close" data-fx-drawer-close aria-label="${fxH(t('收起导航'))}" title="${fxH(t('收起导航'))}">${fxIco('close', 16)}</button>
       ${fxBrand()}
       <div class="fx-rail-tools">
-        <button type="button" class="fx-rail-tool is-primary" data-do="import">${fxIco('upload', 16)}<span>上传资料</span></button>
-        <button type="button" class="fx-rail-tool" data-do="ai"${cid ? ` data-c="${fxH(cid)}"` : ''}>${fxIco('ai', 16)}<span>学习助手</span></button>
+        <button type="button" class="fx-rail-tool is-primary" data-do="import">${fxIco('upload', 16)}<span>${fxH(t('上传资料'))}</span></button>
+        <button type="button" class="fx-rail-tool" data-do="ai"${cid ? ` data-c="${fxH(cid)}"` : ''}>${fxIco('ai', 16)}<span>${fxH(t('学习助手'))}</span></button>
       </div>
-      <p class="fx-rail-intro"><b>把今天，想明白一点。</b><span>资料、错题、记忆和节奏，放回同一片海域。</span></p>
+      <p class="fx-rail-intro"><b>${fxH(t('把今天，想明白一点。'))}</b><span>${fxH(t('资料、错题、记忆和节奏，放回同一片海域。'))}</span></p>
       ${fxRailGroup('', '常用入口', ['home', 'methods'].map(k => fxRailItemFor(k, view)))}
       ${fxRailGroup('知新', '知新', ['course', 'sea', 'threads', 'shelf'].map(k => fxRailItemFor(k, view)))}
       ${fxRailGroup('温故', '温故', ['plan', 'wrong', 'tide'].map(k => fxRailItemFor(k, view)))}
       ${fxRailGroup('游戏', '游戏', ['game'].map(k => fxRailItemFor(k, view)))}
       <div class="fx-rail-end">
-        <div class="fx-rail-status">${fxCompassMark()}<span>本周留下 <b>${active}</b> 天航迹<br><small>${active ? '按真实作答记录统计 · 示例课不计' : '从今天开始，留下第一条航迹'}</small></span></div>
-        <a class="fx-rail-quote" href="#methods"><b>“先想起，再看书。”</b><span>${fxNavLabel('methods')} · ${FX_METHODS.length} 条 · 从可靠的那条开始</span><em>打开方法手册 →</em></a>
+        <div class="fx-rail-status">${fxCompassMark()}<span>${fxH(t('本周留下'))} <b>${active}</b> ${fxH(t('天航迹'))}<br><small>${fxH(t(active ? '按真实作答记录统计 · 示例课不计' : '从今天开始，留下第一条航迹'))}</small></span></div>
+        <a class="fx-rail-quote" href="#methods"><b>${fxH(t('“先想起，再看书。”'))}</b><span>${fxNavLabel('methods')} · ${fxH(t('{n} 条 · 从可靠的那条开始',{n:FX_METHODS.length}))}</span><em>${fxH(t('打开方法手册 →'))}</em></a>
       </div>
     </div>`;
   }
@@ -462,8 +463,8 @@
       const links = def.items.map(key => `<a class="fx-sec-link${view === key ? ' is-current' : ''}" href="${fxH(fxHrefFor(key))}"${view === key ? ' aria-current="page"' : ''}>${fxH(fxNavLabel(key))}</a>`).join('');
       const groupHub = fxHubHref(def.key);
       return `<div class="fx-crumb fx-crumb-sec">
-        ${def.label ? (groupHub ? `<a class="fx-sec-group" href="${fxH(groupHub)}">${fxH(def.label)}</a>` : `<span class="fx-sec-group">${fxH(def.label)}</span>`) : ''}
-        <nav class="fx-sec-nav" aria-label="${fxH(def.title)}">${links}</nav>
+        ${def.label ? (groupHub ? `<a class="fx-sec-group" href="${fxH(groupHub)}">${fxH(t(def.label))}</a>` : `<span class="fx-sec-group">${fxH(t(def.label))}</span>`) : ''}
+        <nav class="fx-sec-nav" aria-label="${fxH(t(def.title))}">${links}</nav>
       </div>`;
     }
     return `<div class="fx-crumb fx-crumb-sec">
@@ -473,19 +474,19 @@
   function fxTopbarHtml(page, collapsed = false) {
     const subpage = page !== 'home';
     return `<div class="fx-topbar${subpage ? ' is-subpage' : ''}">
-      ${subpage ? `<a class="fx-top-back" href="${fxH(fxBackHref(page))}" aria-label="返回上一级">${fxIco('left', 18)}</a>` : ''}
-      <a class="fx-topbar-brand" href="#home" aria-label="知屿行舟 · 我的资料">${fxLogoMini()}<strong>知屿行舟</strong>${subpage ? `<span class="fx-top-page">${fxH(fxPageLabel(page))}</span>` : ''}</a>
+      ${subpage ? `<a class="fx-top-back" href="${fxH(fxBackHref(page))}" aria-label="${fxH(t('返回上一级'))}">${fxIco('left', 18)}</a>` : ''}
+      <a class="fx-topbar-brand" href="#home" aria-label="${fxH(t('知屿行舟 · 我的资料'))}">${fxLogoMini()}<strong>${fxH(t('知屿行舟'))}</strong>${subpage ? `<span class="fx-top-page">${fxH(fxPageLabel(page))}</span>` : ''}</a>
       ${fxCrumbHtml(page, collapsed)}
       <span class="fx-date">${fxH(fxTodayLabel())}</span>
       ${fxModeButton()}
-      <button type="button" class="fx-search" data-do="search-all" aria-label="搜索课程、资料、碎片或线索" title="搜索课程、资料、碎片或线索"><span class="fx-ico" aria-hidden="true">${ico('search', 17)}</span><span class="fx-search-text">搜索课程、资料、碎片或线索</span><kbd>${fxH(FX_SHORTCUT)}</kbd></button>
-      <button type="button" class="fx-top-upload" data-do="import" aria-label="上传资料" title="上传资料">${ico('upload', 17)}</button>
-      <button type="button" class="fx-avatar" data-do="settings" aria-label="设置与备份" title="设置与备份"><span aria-hidden="true">舟</span></button>
+      <button type="button" class="fx-search" data-do="search-all" aria-label="${fxH(t('搜索课程、资料、碎片或线索'))}" title="${fxH(t('搜索课程、资料、碎片或线索'))}"><span class="fx-ico" aria-hidden="true">${ico('search', 17)}</span><span class="fx-search-text">${fxH(t('搜索课程、资料、碎片或线索'))}</span><kbd>${fxH(FX_SHORTCUT)}</kbd></button>
+      <button type="button" class="fx-top-upload" data-do="import" aria-label="${fxH(t('上传资料'))}" title="${fxH(t('上传资料'))}">${ico('upload', 17)}</button>
+      <button type="button" class="fx-avatar" data-do="settings" aria-label="${fxH(t('设置与备份'))}" title="${fxH(t('设置与备份'))}"><span aria-hidden="true">${fxH(t('舟'))}</span></button>
     </div>`;
   }
   function fxDrawerHtml() {
     return `<div class="fx-scrim" data-fx-drawer-close aria-hidden="true"></div>
-      <button type="button" class="fx-edge" data-fx-drawer-open aria-label="打开导航" title="打开导航" aria-controls="fx-rail" aria-expanded="false">${fxIco('menu', 17)}<span aria-hidden="true">导航</span></button>`;
+      <button type="button" class="fx-edge" data-fx-drawer-open aria-label="${fxH(t('打开导航'))}" title="${fxH(t('打开导航'))}" aria-controls="fx-rail" aria-expanded="false">${fxIco('menu', 17)}<span aria-hidden="true">${fxH(t('导航'))}</span></button>`;
   }
   function fxHeaderHtml(page, collapsed = false) {
     return fxRailHtml(page) + fxTopbarHtml(page, collapsed) + fxMobileContextHtml(page) + (collapsed ? fxDrawerHtml() : '');
@@ -497,7 +498,7 @@
     const week = fxWeekly();
     const active = fxActiveDays(week);
     if (!cur) {
-      const empty = `<div class="fx-empty fx-empty-home">${fxIco('book', 34)}<h1>还没有课程</h1><p>从一份资料开始：上传课件或粘贴笔记，系统会自动建课，并把今天该做的事情排进航程。</p><div class="fx-empty-actions">${fxBtn('上传资料开始', 'data-do="import"', 'fx-btn-primary')}${fxBtn('新建课程', 'data-do="new"')}</div></div>`;
+      const empty = `<div class="fx-empty fx-empty-home">${fxIco('book', 34)}<h1>${fxH(t('还没有课程'))}</h1><p>${fxH(t('从一份资料开始：上传课件或粘贴笔记，系统会自动建课，并把今天该做的事情排进航程。'))}</p><div class="fx-empty-actions">${fxBtn(fxH(t('上传资料开始')), 'data-do="import"', 'fx-btn-primary')}${fxBtn(fxH(t('新建课程')), 'data-do="new"')}</div></div>`;
       return `<div class="fx-page fx-home"><div class="fx-page-inner">${empty}</div>${fxFooter('home', '')}</div>`;
     }
     const plan = todayPlan(cur);
@@ -510,30 +511,30 @@
     const complete = planned > 0 && remaining === 0;
     const progress = planned > 0 ? Math.min(100, Math.round(100 * done / planned)) : 0;
     let desc;
-    if (!cur.points.length) desc = '这门课还没有资料。先添加一份资料，今天的路就会显现。';
-    else if (complete) desc = '今天排定的任务已经完成。可以去错题本看一眼，或让记忆潮汐再回来一次。';
-    else if (planned > 0) desc = `把今天的 ${planned} 件事放在眼前。点开，就只做眼前这一件。`;
-    else desc = '今天没有排定任务，给自己留一点空白，也很好。';
+    if (!cur.points.length) desc = t('这门课还没有资料。先添加一份资料，今天的路就会显现。');
+    else if (complete) desc = t('今天排定的任务已经完成。可以去错题本看一眼，或让记忆潮汐再回来一次。');
+    else if (planned > 0) desc = t('把今天的 {n} 件事放在眼前。点开，就只做眼前这一件。',{n:planned});
+    else desc = t('今天没有排定任务，给自己留一点空白，也很好。');
 
     let primary;
-    if (!cur.points.length) primary = fxBtn(`添加资料 ${fxIco('upload', 16)}`, 'data-do="import"', 'fx-btn-primary');
-    else if (complete) primary = fxBtn(`今天的任务已完成 ${fxIco('check', 16)}`, 'disabled', 'fx-btn-primary');
-    else if (planned > 0) primary = fxBtn(`继续今天的航程 ${fxIco('arrow', 16)}`, `data-do="study" data-c="${fxH(cur.id)}" data-mode="today"`, 'fx-btn-primary');
-    else primary = fxBtn('今天没有排定任务', 'disabled', 'fx-btn-primary');
+    if (!cur.points.length) primary = fxBtn(`${fxH(t('添加资料'))} ${fxIco('upload', 16)}`, 'data-do="import"', 'fx-btn-primary');
+    else if (complete) primary = fxBtn(`${fxH(t('今天的任务已完成'))} ${fxIco('check', 16)}`, 'disabled', 'fx-btn-primary');
+    else if (planned > 0) primary = fxBtn(`${fxH(t('继续今天的航程'))} ${fxIco('arrow', 16)}`, `data-do="study" data-c="${fxH(cur.id)}" data-mode="today"`, 'fx-btn-primary');
+    else primary = fxBtn(fxH(t('今天没有排定任务')), 'disabled', 'fx-btn-primary');
 
     const tasks = plan.points.slice(0, 6).map((p, i) => `
       <li class="fx-task">
-        <button type="button" class="fx-task-main" data-do="study" data-c="${fxH(cur.id)}" data-mode="single" data-p="${fxH(p.id)}" aria-label="开始考点：${fxH(p.title || p.blank || '未命名考点')}">
+        <button type="button" class="fx-task-main" data-do="study" data-c="${fxH(cur.id)}" data-mode="single" data-p="${fxH(p.id)}" aria-label="${fxH(t('开始考点：{title}',{title:p.title || p.blank || t('未命名考点')}))}">
           <span class="fx-task-no">${String(i + 1).padStart(2, '0')}</span>
-          <span class="fx-task-copy"><b>${fxH(p.title || p.blank || '未命名考点')}</b><small>${fxH(p.section || '未分章节')}</small></span>
-          <span class="fx-task-go">开始 →</span>
+          <span class="fx-task-copy"><b>${fxH(p.title || p.blank || t('未命名考点'))}</b><small>${fxH(p.section || t('未分章节'))}</small></span>
+          <span class="fx-task-go">${fxH(t('开始 →'))}</span>
         </button>
       </li>`).join('');
-    const moreTasks = plan.points.length > 6 ? `<li class="fx-task-more"><a href="#plan">还有 ${plan.points.length - 6} 个考点，查看完整计划 →</a></li>` : '';
+    const moreTasks = plan.points.length > 6 ? `<li class="fx-task-more"><a href="#plan">${fxH(t('还有 {n} 个考点，查看完整计划 →',{n:plan.points.length - 6}))}</a></li>` : '';
 
     const courses = orderedCourses();
     const courseRows = courses.map(c => {
-      const t = stats(c);
+      const tk = stats(c);
       const tp = todayPlan(c);
       const sample = c.sample != null;
       const isCur = c.id === cur.id;
@@ -541,81 +542,81 @@
         <button type="button" class="fx-course-select" data-do="select-book" data-c="${fxH(c.id)}" aria-pressed="${isCur}" title="${fxH(c.name)}">
           <span class="fx-course-cover">${bookArt(c)}</span>
           <span class="fx-course-info">
-            <span class="fx-course-name">${fxH(c.name)}${sample ? '<span class="fx-course-tag">示例</span>' : ''}</span>
-            <span class="fx-course-meta">${sample ? '示例课程 · 可自测，不计入你的战绩' : `${c.sources.length} 份资料 · ${tp.points.length ? tp.points.length + ' 个待复习' : '今日已完成'}`}</span>
+            <span class="fx-course-name">${fxH(c.name)}${sample ? `<span class="fx-course-tag">${fxH(t('示例'))}</span>` : ''}</span>
+            <span class="fx-course-meta">${sample ? fxH(t('示例课程 · 可自测，不计入你的战绩')) : `${fxH(t('{n} 份资料',{n:c.sources.length}))} · ${tp.points.length ? fxH(t('{n} 个待复习',{n:tp.points.length})) : fxH(t('今日已完成'))}`}</span>
           </span>
         </button>
         ${sample
-          ? `<span class="fx-course-tail"><span class="fx-course-chip">示例</span><a class="fx-course-arrow" href="#atlas/${fxH(c.id)}" aria-label="进入 ${fxH(c.name)}">${fxIco('arrow', 16)}</a></span>`
-          : `<span class="fx-course-progress"><span class="fx-course-pct"><b>${t.known}/${t.n}</b><small>已练对</small></span>${fxTrack(t.percent, true)}</span><a class="fx-course-arrow" href="#atlas/${fxH(c.id)}" aria-label="进入 ${fxH(c.name)}">${fxIco('arrow', 16)}</a>`}
+          ? `<span class="fx-course-tail"><span class="fx-course-chip">${fxH(t('示例'))}</span><a class="fx-course-arrow" href="#atlas/${fxH(c.id)}" aria-label="${fxH(t('进入 {name}',{name:c.name}))}">${fxIco('arrow', 16)}</a></span>`
+          : `<span class="fx-course-progress"><span class="fx-course-pct"><b>${tk.known}/${tk.n}</b><small>${fxH(t('已练对'))}</small></span>${fxTrack(tk.percent, true)}</span><a class="fx-course-arrow" href="#atlas/${fxH(c.id)}" aria-label="${fxH(t('进入 {name}',{name:c.name}))}">${fxIco('arrow', 16)}</a>`}
       </article>`;
     }).join('');
 
     const weekCard = week ? `<section class="fx-side-card fx-week-card">
-      <div class="fx-side-head"><h3>本周航迹</h3><a href="#weekly">完整航迹 →</a></div>
-      <div class="fx-week-days">${week.days.map(d => `<span class="fx-week-day${d.hasActivity ? ' is-on' : ''}" title="${fxH(d.label)}${d.hasActivity ? ' · 有学习记录' : ' · 还没有记录'}"><i></i><small>${fxH(d.label)}</small></span>`).join('')}</div>
-      <p class="fx-week-copy">本周留下 <b>${active}</b> 天航迹，记下 ${week.fragments.count} 条碎片与 ${week.threads.count} 条线索。</p>
-      <div class="fx-week-foot"><span>${week.cases.total ? `过堂 ${week.cases.total} 次` : '本周还没有过堂'}</span><span>${week.stable && week.stable.count ? `稳住 ${week.stable.count} 个考点` : '稳住的考点会留在这里'}</span></div>
+      <div class="fx-side-head"><h3>${fxH(t('本周航迹'))}</h3><a href="#weekly">${fxH(t('完整航迹 →'))}</a></div>
+      <div class="fx-week-days">${week.days.map(d => `<span class="fx-week-day${d.hasActivity ? ' is-on' : ''}" title="${fxH(d.label)}${fxH(t(d.hasActivity ? ' · 有学习记录' : ' · 还没有记录'))}"><i></i><small>${fxH(d.label)}</small></span>`).join('')}</div>
+      <p class="fx-week-copy">${fxH(t('本周留下'))} <b>${active}</b> ${fxH(t('天航迹，记下 {fragments} 条碎片与 {threads} 条线索。',{fragments:week.fragments.count,threads:week.threads.count}))}</p>
+      <div class="fx-week-foot"><span>${week.cases.total ? fxH(t('过堂 {n} 次',{n:week.cases.total})) : fxH(t('本周还没有过堂'))}</span><span>${week.stable && week.stable.count ? fxH(t('稳住 {n} 个考点',{n:week.stable.count})) : fxH(t('稳住的考点会留在这里'))}</span></div>
     </section>` : '';
 
     const wrongCard = `<section class="fx-side-card fx-wrong-card">
-      <div class="fx-side-head"><h3>错题回顾</h3><a href="#wrong">全部 ${allWrong} 道 →</a></div>
-      ${wrongPts.length ? wrongPts.slice(0, 3).map(p => `<button type="button" class="fx-wrong-item" data-do="study" data-c="${fxH(cur.id)}" data-mode="single" data-p="${fxH(p.id)}" aria-label="重练错题：${fxH(p.title || p.blank || '未命名考点')}"><span><b>${fxH(p.title || p.blank || '未命名考点')}</b><small>${fxH(p.section || '未分章节')}</small></span><span>重练 →</span></button>`).join('') : `<p class="fx-side-empty">${allWrong ? '这门课没有错题。其它课程的错题，还在错题本里等你。' : '暂时没有待重练的错题，继续保持。'}</p>`}
-      ${wrongPts.length > 3 ? `<p class="fx-side-more">还有 ${wrongPts.length - 3} 道，去错题本里慢慢看。</p>` : ''}
+      <div class="fx-side-head"><h3>${fxH(t('错题回顾'))}</h3><a href="#wrong">${fxH(t('全部 {n} 道 →',{n:allWrong}))}</a></div>
+      ${wrongPts.length ? wrongPts.slice(0, 3).map(p => `<button type="button" class="fx-wrong-item" data-do="study" data-c="${fxH(cur.id)}" data-mode="single" data-p="${fxH(p.id)}" aria-label="${fxH(t('重练错题：{title}',{title:p.title || p.blank || t('未命名考点')}))}"><span><b>${fxH(p.title || p.blank || t('未命名考点'))}</b><small>${fxH(p.section || t('未分章节'))}</small></span><span>${fxH(t('重练 →'))}</span></button>`).join('') : `<p class="fx-side-empty">${fxH(t(allWrong ? '这门课没有错题。其它课程的错题，还在错题本里等你。' : '暂时没有待重练的错题，继续保持。'))}</p>`}
+      ${wrongPts.length > 3 ? `<p class="fx-side-more">${fxH(t('还有 {n} 道，去错题本里慢慢看。',{n:wrongPts.length - 3}))}</p>` : ''}
     </section>`;
 
-    const methodStrip = `<section class="fx-method-strip" aria-label="科学方法">
-      <div class="fx-method-strip-head"><span class="fx-eyebrow">方法手册 · 先想起，再看书</span><h2>把方法，放在书页之间。</h2></div>
-      <div class="fx-method-chips">${FX_METHODS.slice(0, 3).map(m => `<span class="fx-method-chip"><i>${m.no}</i>${fxH(m.title)}</span>`).join('')}<a href="#methods" class="fx-link">六条方法 ${fxIco('right', 14)}</a></div>
+    const methodStrip = `<section class="fx-method-strip" aria-label="${fxH(t('科学方法'))}">
+      <div class="fx-method-strip-head"><span class="fx-eyebrow">${fxH(t('方法手册 · 先想起，再看书'))}</span><h2>${fxH(t('把方法，放在书页之间。'))}</h2></div>
+      <div class="fx-method-chips">${FX_METHODS.slice(0, 3).map(m => `<span class="fx-method-chip"><i>${m.no}</i>${fxH(t(m.title))}</span>`).join('')}<a href="#methods" class="fx-link">${fxH(t('六条方法'))} ${fxIco('right', 14)}</a></div>
     </section>`;
 
     return `<div class="fx-page fx-home">
       <div class="fx-page-inner">
         <section class="fx-hero" aria-labelledby="fx-home-title">
           <div class="fx-hero-copy">
-            <p class="fx-eyebrow">我的资料 · ${fxH(fxTodayLabel())}</p>
-            <h1 id="fx-home-title">先想起，<br>再看书<span class="fx-dot">。</span></h1>
+            <p class="fx-eyebrow">${fxH(t('我的资料'))} · ${fxH(fxTodayLabel())}</p>
+            <h1 id="fx-home-title">${fxH(t('先想起，'))}<br>${fxH(t('再看书'))}<span class="fx-dot">${fxH(t('。'))}</span></h1>
             <p class="fx-hero-lede">${fxH(desc)}</p>
-            <div class="fx-hero-actions">${primary}<a class="fx-hero-plan" href="#plan">查看完整计划 ${fxIco('arrow', 15)}</a></div>
-            <div class="fx-hero-meta"><span>${fxH(cur.name)}</span><i></i><span>已练对 ${st.known} / ${st.n} 个考点</span></div>
+            <div class="fx-hero-actions">${primary}<a class="fx-hero-plan" href="#plan">${fxH(t('查看完整计划'))} ${fxIco('arrow', 15)}</a></div>
+            <div class="fx-hero-meta"><span>${fxH(cur.name)}</span><i></i><span>${fxH(t('已练对 {known} / {n} 个考点',{known:st.known,n:st.n}))}</span></div>
           </div>
-          <span class="fx-hero-seal" aria-hidden="true">行<br>舟</span>
+          <span class="fx-hero-seal" aria-hidden="true">${fxH(t('行'))}<br>${fxH(t('舟'))}</span>
           <div class="fx-hero-art" aria-hidden="true">${fxCompassSvg()}</div>
           <aside class="fx-today-panel" aria-labelledby="fx-today-title">
             <div class="fx-today-head">
-              <h2 id="fx-today-title">${planned > 0 ? `今天的 ${planned} 件事` : '今天的事'}</h2>
-              <span class="fx-today-kind">${planned > 0 ? `已完成 ${done} / ${planned}` : '暂无任务'}<br>${fxH(fxTodayLabel().split(' · ')[1] || '')}</span>
+              <h2 id="fx-today-title">${planned > 0 ? fxH(t('今天的 {n} 件事',{n:planned})) : fxH(t('今天的事'))}</h2>
+              <span class="fx-today-kind">${planned > 0 ? fxH(t('已完成 {done} / {planned}',{done,planned})) : fxH(t('暂无任务'))}<br>${fxH(fxTodayLabel().split(' · ')[1] || '')}</span>
             </div>
-            <div class="fx-today-progress">${fxTrack(progress)}</div><!-- D2 删裸%大字：上方已有「已完成 done/planned」事实计数，迷你条只留视觉 -->
+            <div class="fx-today-progress">${fxTrack(progress)}</div><!-- D2: the done/planned count above already states the fact; this mini bar is visual only -->
             ${tasks ? `<ol class="fx-today-list">${tasks}${moreTasks}</ol>` : `<div class="fx-today-empty">
-              <p>${complete ? '今天的任务都已靠岸。剩下的时间，留给回忆和休息。' : !cur.points.length ? '这门课还没有可复习的考点。先上传一份资料。' : '今天没有排定任务。'}</p>
+              <p>${fxH(t(complete ? '今天的任务都已靠岸。剩下的时间，留给回忆和休息。' : !cur.points.length ? '这门课还没有可复习的考点。先上传一份资料。' : '今天没有排定任务。'))}</p>
               <div class="fx-today-empty-actions">
-                ${wrongPts.length && complete ? fxBtn(`重做昨天的错题 ${fxIco('flip', 15)}`, `data-do="study" data-c="${fxH(cur.id)}" data-mode="wrong"`, 'fx-btn-coral') : ''}
-                <a class="fx-today-link" href="#plan">查看完整计划</a>
+                ${wrongPts.length && complete ? fxBtn(`${fxH(t('重做昨天的错题'))} ${fxIco('flip', 15)}`, `data-do="study" data-c="${fxH(cur.id)}" data-mode="wrong"`, 'fx-btn-coral') : ''}
+                <a class="fx-today-link" href="#plan">${fxH(t('查看完整计划'))}</a>
               </div>
             </div>`}
-            <div class="fx-today-foot"><span>按回忆结果排，不按页数。</span><a href="#plan">完整计划 ${fxIco('arrow', 14)}</a></div>
+            <div class="fx-today-foot"><span>${fxH(t('按回忆结果排，不按页数。'))}</span><a href="#plan">${fxH(t('完整计划'))} ${fxIco('arrow', 14)}</a></div>
           </aside>
         </section>
 
-        <section class="fx-voyage" aria-label="今日一航">
+        <section class="fx-voyage" aria-label="${fxH(t('今日一航'))}">
           <div>
-            <p class="fx-eyebrow">今日一航 · 帆船与灯塔</p>
-            <h2>把今天不会的，<br>留给明天再想起。</h2>
-            <a class="fx-voyage-link" href="#plan">查看今天的完整计划 ${fxIco('arrow', 15)}</a>
+            <p class="fx-eyebrow">${fxH(t('今日一航 · 帆船与灯塔'))}</p>
+            <h2>${fxH(t('把今天不会的，'))}<br>${fxH(t('留给明天再想起。'))}</h2>
+            <a class="fx-voyage-link" href="#plan">${fxH(t('查看今天的完整计划'))} ${fxIco('arrow', 15)}</a>
           </div>
         </section>
 
         <div class="fx-columns">
           <section class="fx-courses" aria-labelledby="fx-courses-title">
             <div class="fx-section-head">
-              <div><h2 id="fx-courses-title">我的资料</h2><p>${courses.length} 份资料 · ${courses.length} 门课程 · 三种读法</p></div>
-              <a class="fx-link" href="#atlas/${fxH(cur.id)}">去图志里看章 ${fxIco('arrow', 14)}</a>
+              <div><h2 id="fx-courses-title">${fxH(t('我的资料'))}</h2><p>${fxH(t('{materials} 份资料 · {courses} 门课程 · 三种读法',{materials:courses.length,courses:courses.length}))}</p></div>
+              <a class="fx-link" href="#atlas/${fxH(cur.id)}">${fxH(t('去图志里看章'))} ${fxIco('arrow', 14)}</a>
             </div>
-            <div class="fx-course-list">${courseRows || `<p class="fx-side-empty">还没有课程。从观澜添加示例课，或上传一份自己的资料。</p>`}</div>
+            <div class="fx-course-list">${courseRows || `<p class="fx-side-empty">${fxH(t('还没有课程。从观澜添加示例课，或上传一份自己的资料。'))}</p>`}</div>
             ${methodStrip}
           </section>
-          <aside class="fx-col-side" aria-label="本周与错题">${weekCard}${wrongCard}</aside>
+          <aside class="fx-col-side" aria-label="${fxH(t('本周与错题'))}">${weekCard}${wrongCard}</aside>
         </div>
       </div>
       ${fxFooter('home', cur.id)}
@@ -631,38 +632,38 @@
       <summary>
         <span class="fx-method-no">${m.no}</span>
         <span class="fx-method-main">
-          <span class="fx-method-line"><h3>${fxH(m.title)}</h3><span class="fx-strength fx-strength-${m.strength}">${fxH(m.strengthLabel)}</span></span>
-          <span class="fx-method-summary">${fxH(m.summary)}</span>
+          <span class="fx-method-line"><h3>${fxH(t(m.title))}</h3><span class="fx-strength fx-strength-${m.strength}">${fxH(t(m.strengthLabel))}</span></span>
+          <span class="fx-method-summary">${fxH(t(m.summary))}</span>
         </span>
         <span class="fx-method-chev" aria-hidden="true">${fxIco('down', 18)}</span>
       </summary>
       <div class="fx-method-body">
         <div class="fx-method-grid">
-          <div><h4>怎么做</h4><ol>${m.steps.map(s => `<li>${fxH(s)}</li>`).join('')}</ol></div>
+          <div><h4>${fxH(t('怎么做'))}</h4><ol>${m.steps.map(s => `<li>${fxH(t(s))}</li>`).join('')}</ol></div>
           <div>
-            <h4>为什么有效</h4><p>${fxH(m.why)}</p>
-            <h4>需要注意</h4><p class="fx-method-caution">${fxH(m.caution)}</p>
+            <h4>${fxH(t('为什么有效'))}</h4><p>${fxH(t(m.why))}</p>
+            <h4>${fxH(t('需要注意'))}</h4><p class="fx-method-caution">${fxH(t(m.caution))}</p>
           </div>
         </div>
-        <p class="fx-method-source">依据 · ${fxH(m.source)}</p>
+        <p class="fx-method-source">${fxH(t('依据'))} · ${fxH(t(m.source))}</p>
       </div>
     </details>`).join('');
     const cur = fxCurrentCourse();
     return `<div class="fx-page fx-methods">
       <div class="fx-page-inner">
         <header class="fx-page-head">
-          <a class="fx-back" href="#home">← 我的资料</a>
-          <p class="fx-eyebrow">科学方法 · LEARNING SCIENCE</p>
-          <h1>把方法，<br>放在书页之间。</h1>
-          <p class="fx-lede">六条有证据的学习方法，按“强、中、弱”排开。弱证据不等于没用，只是别让它独自承担记忆。点开一条，看它具体怎么做。</p>
+          <a class="fx-back" href="#home">← ${fxH(t('我的资料'))}</a>
+          <p class="fx-eyebrow">${fxH(t('科学方法 · LEARNING SCIENCE'))}</p>
+          <h1>${fxH(t('把方法，'))}<br>${fxH(t('放在书页之间。'))}</h1>
+          <p class="fx-lede">${fxH(t('六条有证据的学习方法，按“强、中、弱”排开。弱证据不等于没用，只是别让它独自承担记忆。点开一条，看它具体怎么做。'))}</p>
         </header>
-        <div class="fx-method-filters" role="group" aria-label="按证据强度筛选方法">
-          ${FX_METHOD_FILTERS.map(f => `<button type="button" class="fx-filter-btn${f.id === filter ? ' is-on' : ''}" data-fx-method-filter="${f.id}" aria-pressed="${f.id === filter}">${fxH(f.label)}<span>${f.id === 'all' ? FX_METHODS.length : FX_METHODS.filter(m => m.strength === f.id).length}</span></button>`).join('')}
+        <div class="fx-method-filters" role="group" aria-label="${fxH(t('按证据强度筛选方法'))}">
+          ${FX_METHOD_FILTERS.map(f => `<button type="button" class="fx-filter-btn${f.id === filter ? ' is-on' : ''}" data-fx-method-filter="${f.id}" aria-pressed="${f.id === filter}">${fxH(t(f.label))}<span>${f.id === 'all' ? FX_METHODS.length : FX_METHODS.filter(m => m.strength === f.id).length}</span></button>`).join('')}
         </div>
-        <div class="fx-methods-list" aria-live="polite">${items || `<p class="fx-empty-line">这一组暂时没有方法。</p>`}</div>
+        <div class="fx-methods-list" aria-live="polite">${items || `<p class="fx-empty-line">${fxH(t('这一组暂时没有方法。'))}</p>`}</div>
         <section class="fx-judgments" aria-labelledby="fx-judgments-title">
-          <div><p class="fx-eyebrow">使用之前</p><h2 id="fx-judgments-title">方法不是护身符。</h2></div>
-          <ul>${FX_JUDGMENTS.map(j => `<li>${fxH(j)}</li>`).join('')}</ul>
+          <div><p class="fx-eyebrow">${fxH(t('使用之前'))}</p><h2 id="fx-judgments-title">${fxH(t('方法不是护身符。'))}</h2></div>
+          <ul>${FX_JUDGMENTS.map(j => `<li>${fxH(t(j))}</li>`).join('')}</ul>
         </section>
       </div>
       ${fxFooter('methods', cur ? cur.id : '')}
@@ -683,22 +684,22 @@
   }
   function fxAtlasDetailHtml(ctx) {
     const { course, chapters, index } = ctx;
-    if (!chapters.length) return `<aside class="fx-atlas-detail"><p class="fx-empty-line">这门课还没有可以分章的考点。先去上传一份资料，或从观澜添加示例课。</p></aside>`;
+    if (!chapters.length) return `<aside class="fx-atlas-detail"><p class="fx-empty-line">${fxH(t('这门课还没有可以分章的考点。先去上传一份资料，或从观澜添加示例课。'))}</p></aside>`;
     const chapter = chapters[index];
     const st = fxStats(chapter);
     const sample = course.sample != null;
     return `<aside class="fx-atlas-detail" aria-labelledby="fx-chapter-title">
-      <p class="fx-detail-kicker">${fxH(course.name)} · ${sample ? '示例课程' : `第 ${index + 1} 章`}</p>
+      <p class="fx-detail-kicker">${fxH(course.name)} · ${sample ? fxH(t('示例课程')) : fxH(t('第 {n} 章',{n:index + 1}))}</p>
       <h2 id="fx-chapter-title" class="fx-detail-title">${fxH(chapter.title)}</h2>
-      <p class="fx-detail-desc">${chapter.points.length ? `这一章有 ${chapter.points.length} 个考点。已经能回忆起来 ${st.known} 个，剩下的 ${st.n - st.known} 个还在岸边。` : '这一章还没有可复习的考点。'}</p>
-      <div class="fx-detail-meta"><span>已练对 <b>${st.known}</b> / ${st.n} 个考点</span></div>
+      <p class="fx-detail-desc">${chapter.points.length ? fxH(t('这一章有 {total} 个考点。已经能回忆起来 {known} 个，剩下的 {left} 个还在岸边。',{total:chapter.points.length,known:st.known,left:st.n - st.known})) : fxH(t('这一章还没有可复习的考点。'))}</p>
+      <div class="fx-detail-meta"><span>${fxH(t('已练对'))} <b>${st.known}</b> / ${st.n} ${fxH(t('个考点'))}</span></div>
       ${fxTrack(st.percent, true)}
-      <ul class="fx-point-list">${chapter.points.slice(0, 5).map(p => `<li>${fxH(p.title || p.blank || '未命名考点')}</li>`).join('')}${chapter.points.length > 5 ? `<li>还有 ${chapter.points.length - 5} 个考点，进入学习后可见</li>` : ''}</ul>
+      <ul class="fx-point-list">${chapter.points.slice(0, 5).map(p => `<li>${fxH(p.title || p.blank || t('未命名考点'))}</li>`).join('')}${chapter.points.length > 5 ? `<li>${fxH(t('还有 {n} 个考点，进入学习后可见',{n:chapter.points.length - 5}))}</li>` : ''}</ul>
       <div class="fx-detail-actions">
-        ${fxBtn(`开始这章的自测 ${fxIco('arrow', 15)}`, `data-fx-chapter-test="${index}"`, 'fx-btn-primary')}
-        <a class="fx-btn fx-btn-soft" href="#sea/${fxH(course.id)}">看概念星图</a>
+        ${fxBtn(`${fxH(t('开始这章的自测'))} ${fxIco('arrow', 15)}`, `data-fx-chapter-test="${index}"`, 'fx-btn-primary')}
+        <a class="fx-btn fx-btn-soft" href="#sea/${fxH(course.id)}">${fxH(t('看概念星图'))}</a>
       </div>
-      <p class="fx-detail-note">进度只是按最近作答的估算，不是分数。<br>${sample ? '示例课程不计入你的战绩。' : '错题会回到错题本，明天再见。'}</p>
+      <p class="fx-detail-note">${fxH(t('进度只是按最近作答的估算，不是分数。'))}<br>${sample ? fxH(t('示例课程不计入你的战绩。')) : fxH(t('错题会回到错题本，明天再见。'))}</p>
     </aside>`;
   }
   function fxAtlasMapHtml(ctx) {
@@ -707,39 +708,39 @@
     const buttons = chapters.map((chapter, i) => {
       const st = fxStats(chapter);
       const active = i === index;
-      return `<button type="button" class="fx-island${active ? ' is-current' : ''}" style="--x:${positions[i].x}%;--y:${positions[i].y}%" data-fx-island="${i}" aria-pressed="${active}" aria-label="${fxH(chapter.title)}，已练对 ${st.known} / ${st.n} 个考点">
+      return `<button type="button" class="fx-island${active ? ' is-current' : ''}" style="--x:${positions[i].x}%;--y:${positions[i].y}%" data-fx-island="${i}" aria-pressed="${active}" aria-label="${fxH(t('{title}，已练对 {known} / {n} 个考点',{title:chapter.title,known:st.known,n:st.n}))}">
         <span class="fx-island-art">${fxIslandArt(i)}</span>
         <span class="fx-island-label"><b>${fxH(chapter.title)}</b><span>${st.known}/${st.n}</span></span>
       </button>`;
     }).join('');
     return `<div class="fx-atlas-main">
-      <div class="fx-sea-map" role="group" aria-label="${fxH(course.name)} 群屿海图">
+      <div class="fx-sea-map" role="group" aria-label="${fxH(t('{course} 群屿海图',{course:course.name}))}">
         ${fxMapArt(chapters)}
         <div class="fx-sea-head">
-          <div><p class="fx-eyebrow">GROUP ISLANDS · 群屿海图</p><h2>${fxH(course.name)}</h2></div>
-          <span class="fx-sea-meta">${chapters.length} 座岛<br>${course.points.length} 个考点</span>
+          <div><p class="fx-eyebrow">GROUP ISLANDS · ${fxH(t('群屿海图'))}</p><h2>${fxH(course.name)}</h2></div>
+          <span class="fx-sea-meta">${fxH(t('{n} 座岛',{n:chapters.length}))}<br>${fxH(t('{n} 个考点',{n:course.points.length}))}</span>
         </div>
         ${buttons}
-        <div class="fx-sea-foot"><span><i class="fx-legend-dot"></i>已经靠岸</span><span><i class="fx-legend-dot is-empty"></i>尚未开始</span></div>
+        <div class="fx-sea-foot"><span><i class="fx-legend-dot"></i>${fxH(t('已经靠岸'))}</span><span><i class="fx-legend-dot is-empty"></i>${fxH(t('尚未开始'))}</span></div>
         <span class="fx-map-compass" aria-hidden="true">${ico('compass', 24)}</span>
       </div>
-      <p class="fx-map-caption">点选岛屿，右侧展开本章。未选中的岛，不是空白，是还没靠岸。</p>
+      <p class="fx-map-caption">${fxH(t('点选岛屿，右侧展开本章。未选中的岛，不是空白，是还没靠岸。'))}</p>
     </div>`;
   }
   function fxAtlasListHtml(ctx) {
     const { chapters, index } = ctx;
     return `<div class="fx-atlas-main">
-      <div class="fx-atlas-list" role="group" aria-label="章节列表">
+      <div class="fx-atlas-list" role="group" aria-label="${fxH(t('章节列表'))}">
         ${chapters.map((chapter, i) => {
           const st = fxStats(chapter);
           const active = i === index;
           return `<button type="button" class="fx-chapter-row${active ? ' is-current' : ''}" data-fx-island="${i}" aria-pressed="${active}">
             <span class="fx-chapter-no">${String(i + 1).padStart(2, '0')}</span>
-            <span class="fx-chapter-copy"><b>${fxH(chapter.title)}</b><small>${st.known} / ${st.n} 个考点已练对</small></span>
+            <span class="fx-chapter-copy"><b>${fxH(chapter.title)}</b><small>${fxH(t('{known} / {n} 个考点已练对',{known:st.known,n:st.n}))}</small></span>
           </button>`;
-        }).join('') || '<p class="fx-empty-line">这门课还没有可复习的章节。</p>'}
+        }).join('') || `<p class="fx-empty-line">${fxH(t('这门课还没有可复习的章节。'))}</p>`}
       </div>
-      <p class="fx-map-caption">点选一行，右侧展开本章。进度只是按最近作答的估算，不是分数。</p>
+      <p class="fx-map-caption">${fxH(t('点选一行，右侧展开本章。进度只是按最近作答的估算，不是分数。'))}</p>
     </div>`;
   }
   function fxAtlasHtml() {
@@ -749,8 +750,8 @@
     const courses = orderedCourses();
     if (!course) {
       return `<div class="fx-page fx-atlas"><div class="fx-page-inner">
-        <header class="fx-page-head"><a class="fx-back" href="#home">← 我的资料</a><p class="fx-eyebrow">知识图谱 · ZHĪ YǓ TÚ ZHÌ</p><h1>把一章，<br>连成一座屿。</h1><p class="fx-lede">每座岛是一章，岛上的数字是你已经能回忆起来的部分。先去添加一份资料，或者从观澜带回一门示例课。</p></header>
-        <div class="fx-empty">${fxIco('island', 34)}<h2>海图还是空的</h2><p>上传一份资料，就会自动分章；也可以先从观澜添加示例课，看看一座岛怎么长出来。</p>${fxBtn('去观澜看看', 'data-do="shelf"', 'fx-btn-primary')}<a class="fx-btn" href="#home">回到我的资料</a></div>
+        <header class="fx-page-head"><a class="fx-back" href="#home">← ${fxH(t('我的资料'))}</a><p class="fx-eyebrow">${fxH(t('知识图谱 · ZHĪ YǓ TÚ ZHÌ'))}</p><h1>${fxH(t('把一章，'))}<br>${fxH(t('连成一座屿。'))}</h1><p class="fx-lede">${fxH(t('每座岛是一章，岛上的数字是你已经能回忆起来的部分。先去添加一份资料，或者从观澜带回一门示例课。'))}</p></header>
+        <div class="fx-empty">${fxIco('island', 34)}<h2>${fxH(t('海图还是空的'))}</h2><p>${fxH(t('上传一份资料，就会自动分章；也可以先从观澜添加示例课，看看一座岛怎么长出来。'))}</p>${fxBtn(fxH(t('去观澜看看')), 'data-do="shelf"', 'fx-btn-primary')}<a class="fx-btn" href="#home">${fxH(t('回到我的资料'))}</a></div>
       </div>${fxFooter('atlas', '')}${fxMobileNav('atlas', '')}</div>`;
     }
     const st = stats(course);
@@ -760,21 +761,21 @@
     return `<div class="fx-page fx-atlas">
       <div class="fx-page-inner">
         <header class="fx-page-head">
-          <a class="fx-back" href="#home">← 我的资料</a>
-          <p class="fx-eyebrow">知识图谱 · ZHĪ YǓ TÚ ZHÌ</p>
-          <h1>把一章，<br>连成一座屿。</h1>
-          <p class="fx-lede">每座岛是一章，岛上的数字是你已经能回忆起来的部分。点选一个，看看它离岸边还有多远。</p>
+          <a class="fx-back" href="#home">← ${fxH(t('我的资料'))}</a>
+          <p class="fx-eyebrow">${fxH(t('知识图谱 · ZHĪ YǓ TÚ ZHÌ'))}</p>
+          <h1>${fxH(t('把一章，'))}<br>${fxH(t('连成一座屿。'))}</h1>
+          <p class="fx-lede">${fxH(t('每座岛是一章，岛上的数字是你已经能回忆起来的部分。点选一个，看看它离岸边还有多远。'))}</p>
         </header>
         <div class="fx-atlas-toolbar">
-          <div class="fx-course-tabs" role="group" aria-label="选择课程">
+          <div class="fx-course-tabs" role="group" aria-label="${fxH(t('选择课程'))}">
             ${courses.map(c => `<button type="button" class="${c.id === course.id ? 'is-on' : ''}" data-fx-atlas-course="${fxH(c.id)}" aria-pressed="${c.id === course.id}">${fxH(c.name)}</button>`).join('')}
           </div>
-          <div class="fx-view-switch" role="group" aria-label="切换图志视图">
-            <button type="button" data-fx-atlas-view="map" aria-pressed="${fxUi.atlasView !== 'list'}">${fxIco('grid', 15)}海图</button>
-            <button type="button" data-fx-atlas-view="list" aria-pressed="${fxUi.atlasView === 'list'}">${fxIco('list', 15)}列表</button>
+          <div class="fx-view-switch" role="group" aria-label="${fxH(t('切换图志视图'))}">
+            <button type="button" data-fx-atlas-view="map" aria-pressed="${fxUi.atlasView !== 'list'}">${fxIco('grid', 15)}${fxH(t('海图'))}</button>
+            <button type="button" data-fx-atlas-view="list" aria-pressed="${fxUi.atlasView === 'list'}">${fxIco('list', 15)}${fxH(t('列表'))}</button>
           </div>
         </div>
-        <div class="fx-atlas-summary"><span>${fxH(course.name)}</span><i></i><span>${chapters.length} 座岛 · 已练对 ${st.known} / ${st.n} 个考点${sample ? ' · 示例课程' : ''}</span></div>
+        <div class="fx-atlas-summary"><span>${fxH(course.name)}</span><i></i><span>${fxH(t('{islands} 座岛 · 已练对 {known} / {n} 个考点',{islands:chapters.length,known:st.known,n:st.n}))}${sample ? fxH(t(' · 示例课程')) : ''}</span></div>
         <div class="fx-atlas-layout">
           ${map}
           ${detail}
@@ -795,7 +796,7 @@
   function fxSimpleHead(page, kicker, title, lead) {
     const back = fxSimpleBack(page);
     return `<header class="fx-page-head">
-      <a class="fx-back" href="${fxH(back.href)}">← ${fxH(back.label)}</a>
+      <a class="fx-back" href="${fxH(back.href)}">← ${fxH(t(back.label))}</a>
       <p class="fx-eyebrow">${fxH(kicker)}</p>
       <h1>${title}</h1>
       <p class="fx-lede">${fxH(lead)}</p>
@@ -818,12 +819,12 @@
       <span class="fx-hub-icon">${fxIco((typeof navIcons === 'object' && navIcons[item]) || 'file', 23)}</span>
       <span class="fx-hub-copy">
         <strong>${fxH(fxNavLabel(item))}</strong>
-        <p>${fxH(hub.items[item] || '')}</p>
-        <small>${fxH(FX_ITEM_NOTES[item] || '')}</small>
+        <p>${fxH(t(hub.items[item] || ''))}</p>
+        <small>${fxH(t(FX_ITEM_NOTES[item] || ''))}</small>
       </span>
       <span class="fx-hub-arrow" aria-hidden="true">${fxIco('right', 18)}</span>
     </a>`).join('');
-    return fxSimplePage(key, `${fxSimpleHead(key, hub.kicker, fxH(hub.title), hub.lead)}<div class="fx-hub-grid">${cards}</div>`);
+    return fxSimplePage(key, `${fxSimpleHead(key, t(hub.kicker), fxH(t(hub.title)), t(hub.lead))}<div class="fx-hub-grid">${cards}</div>`);
   }
   function fxSeaHtml() {
     const selected = FX_SEA_BY_ID[fxUi.seaId] || FX_SEA_CONCEPTS[0];
@@ -834,21 +835,21 @@
       return `<line class="${selected.id === a || selected.id === b ? 'is-on' : ''}" x1="${from.x}" y1="${from.y}" x2="${to.x}" y2="${to.y}" />`;
     }).join('');
     const nodes = FX_SEA_CONCEPTS.map(concept => `<button type="button" class="fx-star-node${concept.id === selected.id ? ' is-current' : ''}" data-fx-sea="${fxH(concept.id)}" aria-pressed="${concept.id === selected.id}" style="--x:${concept.x}%;--y:${concept.y}%">
-      <span class="fx-star-dot" aria-hidden="true"></span><span class="fx-star-label">${fxH(concept.label)}</span>
+      <span class="fx-star-dot" aria-hidden="true"></span><span class="fx-star-label">${fxH(t(concept.label))}</span>
     </button>`).join('');
-    const chips = selected.links.map(id => FX_SEA_BY_ID[id]).filter(Boolean).map(other => `<button type="button" class="fx-sea-chip" data-fx-sea="${fxH(other.id)}">${fxH(other.label)} ${fxIco('right', 13)}</button>`).join('');
-    const body = `${fxSimpleHead('sea', '知新 · 知识串联', '概念不是孤岛，<br>它们彼此牵航。', '点一个概念，看看它和哪些考点牵着线。真正要记的，不是七颗孤立的星，而是它们之间的路。')}
+    const chips = selected.links.map(id => FX_SEA_BY_ID[id]).filter(Boolean).map(other => `<button type="button" class="fx-sea-chip" data-fx-sea="${fxH(other.id)}">${fxH(t(other.label))} ${fxIco('right', 13)}</button>`).join('');
+    const body = `${fxSimpleHead('sea', t('知新 · 知识串联'), `${fxH(t('概念不是孤岛，'))}<br>${fxH(t('它们彼此牵航。'))}`, t('点一个概念，看看它和哪些考点牵着线。真正要记的，不是七颗孤立的星，而是它们之间的路。'))}
       <div class="fx-star-layout">
-        <section class="fx-simple-card fx-star-panel" aria-label="行海星图：七个会计概念及它们之间的联系">
+        <section class="fx-simple-card fx-star-panel" aria-label="${fxH(t('行海星图：七个会计概念及它们之间的联系'))}">
           <div class="fx-star-field" aria-hidden="true"></div>
           <svg class="fx-star-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
           ${nodes}
-          <span class="fx-star-caption">点选一颗星，查看它和其它考点的关系。</span>
+          <span class="fx-star-caption">${fxH(t('点选一颗星，查看它和其它考点的关系。'))}</span>
         </section>
         <section class="fx-simple-card fx-star-detail" aria-live="polite">
-          <p class="fx-detail-kicker">行海 · 知识串联</p>
-          <h2>${fxH(selected.label)}</h2>
-          <p>${fxH(selected.desc)}</p>
+          <p class="fx-detail-kicker">${fxH(t('行海 · 知识串联'))}</p>
+          <h2>${fxH(t(selected.label))}</h2>
+          <p>${fxH(t(selected.desc))}</p>
           ${chips ? `<div class="fx-sea-chips">${chips}</div>` : ''}
         </section>
       </div>`;
@@ -856,32 +857,32 @@
   }
   function fxThreadsHtml(page) {
     const cards = FX_THREADS.map((thread, i) => `<article class="fx-simple-card fx-thread-card">
-      <p class="fx-detail-kicker">第 ${i + 1} 对 · ${fxH(thread.course)}</p>
-      <h2>${fxH(thread.title)}</h2>
+      <p class="fx-detail-kicker">${fxH(t('第 {n} 对 · {course}',{n:i + 1,course:t(thread.course)}))}</p>
+      <h2>${fxH(t(thread.title))}</h2>
       <div class="fx-thread-pair">
-        <blockquote><span>甲</span>${fxH(thread.left)}</blockquote>
+        <blockquote><span>${fxH(t('甲'))}</span>${fxH(t(thread.left))}</blockquote>
         <span class="fx-thread-link" aria-hidden="true">${fxIco('link', 15)}</span>
-        <blockquote><span>乙</span>${fxH(thread.right)}</blockquote>
+        <blockquote><span>${fxH(t('乙'))}</span>${fxH(t(thread.right))}</blockquote>
       </div>
-      <p class="fx-thread-note">${fxH(thread.note)}</p>
+      <p class="fx-thread-note">${fxH(t(thread.note))}</p>
     </article>`).join('');
-    const body = `${fxSimpleHead(page, '知新 · 跨资料串联', '两段话，<br>到底差在哪？', '把两段长得像的话放在一起，只追问那一处错位。你学的不只是答案，是下一次能想起的线索。')}
+    const body = `${fxSimpleHead(page, t('知新 · 跨资料串联'), `${fxH(t('两段话，'))}<br>${fxH(t('到底差在哪？'))}`, t('把两段长得像的话放在一起，只追问那一处错位。你学的不只是答案，是下一次能想起的线索。'))}
       <div class="fx-thread-grid">${cards}</div>`;
     return fxSimplePage(page, body);
   }
   function fxShelfHtml(page) {
-    const cards = FX_PACKS.map((pack, i) => `<button type="button" class="fx-simple-card fx-pack-card" data-do="sample" data-i="${i}" aria-label="把《${fxH(pack.title)}》收进我的资料">
+    const cards = FX_PACKS.map((pack, i) => `<button type="button" class="fx-simple-card fx-pack-card" data-do="sample" data-i="${i}" aria-label="${fxH(t('把《{title}》收进我的资料',{title:t(pack.title)}))}">
       <span class="fx-pack-cover"><img src="${fxH(pack.cover)}" alt="" width="64" height="80"></span>
       <span class="fx-pack-copy">
-        <strong>${fxH(pack.title)}</strong>
-        <small>${fxH(pack.meta)}</small>
-        <em>${fxH(pack.tag)}</em>
+        <strong>${fxH(t(pack.title))}</strong>
+        <small>${fxH(t(pack.meta))}</small>
+        <em>${fxH(t(pack.tag))}</em>
       </span>
       <span class="fx-pack-arrow" aria-hidden="true">${fxIco('right', 18)}</span>
     </button>`).join('');
-    const body = `${fxSimpleHead(page, '知新 · 资料共享', '把别人递来的信，<br>收进自己的海图。', '这里是「观澜」：先看别人整理好的资料包，再决定要不要收进自己的复习。')}
+    const body = `${fxSimpleHead(page, t('知新 · 资料共享'), `${fxH(t('把别人递来的信，'))}<br>${fxH(t('收进自己的海图。'))}`, t('这里是「观澜」：先看别人整理好的资料包，再决定要不要收进自己的复习。'))}
       <div class="fx-shelf-grid">${cards}</div>
-      <p class="fx-simple-note">点开一份资料包，会把它作为示例课程收进「我的资料」，不会上传或公开你的内容。</p>`;
+      <p class="fx-simple-note">${fxH(t('点开一份资料包，会把它作为示例课程收进「我的资料」，不会上传或公开你的内容。'))}</p>`;
     return fxSimplePage(page, body);
   }
   function fxPlanHtml() {
@@ -892,14 +893,14 @@
       const isDone = !!fxUi.planDone[task.id];
       return `<button type="button" class="fx-plan-row${isDone ? ' is-done' : ''}" data-fx-task="${fxH(task.id)}" aria-pressed="${isDone}">
         <span class="fx-plan-check" aria-hidden="true">${isDone ? fxIco('check', 13) : ''}</span>
-        <span class="fx-plan-copy"><strong>${fxH(task.title)}</strong><small>${fxH(task.meta)}</small></span>
+        <span class="fx-plan-copy"><strong>${fxH(t(task.title))}</strong><small>${fxH(t(task.meta))}</small></span>
       </button>`;
     }).join('');
-    const body = `${fxSimpleHead('plan', '温故 · 复习计划', '今天，只做三件事。', '别把整本书都摊开。把今天该想起来的三件事做完，剩下的交给间隔。')}
+    const body = `${fxSimpleHead('plan', t('温故 · 复习计划'), fxH(t('今天，只做三件事。')), t('别把整本书都摊开。把今天该想起来的三件事做完，剩下的交给间隔。'))}
       <section class="fx-simple-card fx-plan-board">
         <div class="fx-plan-summary">
-          <div class="fx-plan-ring" style="--p:${percent}" role="img" aria-label="今日完成 ${percent}%"><span><strong>${percent}%</strong><small>今日完成</small></span></div>
-          <div><h2>今天的三件事</h2><p>${done} / ${total} 件已完成。做完一件，海面就亮一格。</p></div>
+          <div class="fx-plan-ring" style="--p:${percent}" role="img" aria-label="${fxH(t('今日完成 {pct}%',{pct:percent}))}"><span><strong>${percent}%</strong><small>${fxH(t('今日完成'))}</small></span></div>
+          <div><h2>${fxH(t('今天的三件事'))}</h2><p>${fxH(t('{done} / {total} 件已完成。做完一件，海面就亮一格。',{done,total}))}</p></div>
         </div>
         <div class="fx-plan-list">${rows}</div>
       </section>`;
@@ -909,34 +910,34 @@
     const cards = FX_WRONGS.map((wrong, i) => `<details class="fx-simple-card fx-wrong-sheet">
       <summary>
         <span class="fx-wrong-no">${i + 1}</span>
-        <span class="fx-wrong-q"><strong>${fxH(wrong.question)}</strong><small>${fxH(wrong.course)} · ${fxH(wrong.tag)}</small></span>
+        <span class="fx-wrong-q"><strong>${fxH(t(wrong.question))}</strong><small>${fxH(t(wrong.course))} · ${fxH(t(wrong.tag))}</small></span>
         <span class="fx-wrong-chevron" aria-hidden="true">${fxIco('right', 17)}</span>
       </summary>
-      <div class="fx-wrong-answer"><strong>要点</strong><p>${fxH(wrong.answer)}</p></div>
+      <div class="fx-wrong-answer"><strong>${fxH(t('要点'))}</strong><p>${fxH(t(wrong.answer))}</p></div>
     </details>`).join('');
-    const body = `${fxSimpleHead('wrong', '温故 · 错题本', '错题不是废纸，<br>是下一次想起的线索。', '这里只留下最容易混的几对。先分清它们差在哪里，再回去做题。')}
+    const body = `${fxSimpleHead('wrong', t('温故 · 错题本'), `${fxH(t('错题不是废纸，'))}<br>${fxH(t('是下一次想起的线索。'))}`, t('这里只留下最容易混的几对。先分清它们差在哪里，再回去做题。'))}
       <div class="fx-wrong-list">${cards}</div>`;
     return fxSimplePage('wrong', body);
   }
   function fxTideHtml() {
     const rows = FX_TIDES.map(tide => `<article class="fx-tide-row">
-      <div class="fx-tide-copy"><strong>${fxH(tide.name)}</strong><small>${fxH(tide.meta)}</small></div>
-      <div class="fx-tide-bar" role="img" aria-label="记忆强度 ${tide.retention}%"><i style="width:${tide.retention}%"></i></div>
-      <div class="fx-tide-state"><strong>${tide.retention}%</strong><small>${fxH(tide.when)}浮上来</small></div>
+      <div class="fx-tide-copy"><strong>${fxH(t(tide.name))}</strong><small>${fxH(t(tide.meta))}</small></div>
+      <div class="fx-tide-bar" role="img" aria-label="${fxH(t('记忆强度 {pct}%',{pct:tide.retention}))}"><i style="width:${tide.retention}%"></i></div>
+      <div class="fx-tide-state"><strong>${tide.retention}%</strong><small>${fxH(t('{when}浮上来',{when:t(tide.when)}))}</small></div>
     </article>`).join('');
-    const body = `${fxSimpleHead('tide', '温故 · 记忆潮汐', '有些记忆，<br>会自己浮上来。', '每一次想起，都会把那条记忆曲线往上抬一点。这里是「记忆潮汐」：按快忘的程度排一排。')}
+    const body = `${fxSimpleHead('tide', t('温故 · 记忆潮汐'), `${fxH(t('有些记忆，'))}<br>${fxH(t('会自己浮上来。'))}`, t('每一次想起，都会把那条记忆曲线往上抬一点。这里是「记忆潮汐」：按快忘的程度排一排。'))}
       <div class="fx-tide-list">${rows}</div>`;
     return fxSimplePage('tide', body);
   }
   function fxGameHtml(page) {
-    const body = `${fxSimpleHead(page, '游戏 · 海难法庭', '沉船之上，<br>只剩你的嘴替你辩护。', '把最像的两个选项带上法庭，说清楚它们到底差在哪。这里是海难法庭的简化入口，完整庭审仍在原版里。')}
+    const body = `${fxSimpleHead(page, t('游戏 · 海难法庭'), `${fxH(t('沉船之上，'))}<br>${fxH(t('只剩你的嘴替你辩护。'))}`, t('把最像的两个选项带上法庭，说清楚它们到底差在哪。这里是海难法庭的简化入口，完整庭审仍在原版里。'))}
       <section class="fx-court">
         <div class="fx-court-copy">
-          <p class="fx-eyebrow">海难法庭 · 第 07 案</p>
-          <h2>不是背错，<br>是还没想清楚。</h2>
-          <p>被告：会计基本假设。控方说，它只是四个背下来的词；辩方说，没有它，账根本无法开始记。</p>
-          <a class="fx-btn fx-btn-primary" href="#lobby/full">进入完整海难法庭 ${fxIco('arrow', 15)}</a>
-          <div class="fx-court-meta"><span>3 个待审案件</span><span>证据来自你的错题</span></div>
+          <p class="fx-eyebrow">${fxH(t('海难法庭 · 第 07 案'))}</p>
+          <h2>${fxH(t('不是背错，'))}<br>${fxH(t('是还没想清楚。'))}</h2>
+          <p>${fxH(t('被告：会计基本假设。控方说，它只是四个背下来的词；辩方说，没有它，账根本无法开始记。'))}</p>
+          <a class="fx-btn fx-btn-primary" href="#lobby/full">${fxH(t('进入完整海难法庭'))} ${fxIco('arrow', 15)}</a>
+          <div class="fx-court-meta"><span>${fxH(t('3 个待审案件'))}</span><span>${fxH(t('证据来自你的错题'))}</span></div>
         </div>
         <div class="fx-court-art" aria-hidden="true"></div>
       </section>`;
@@ -1152,7 +1153,7 @@
     if (custom) {
       app.className = 'fx-app';
       app.innerHTML = fxPageHtml(page);
-      document.title = FX_TITLES[page] + ' · 知屿行舟';
+      document.title = t(FX_TITLES[page]) + ' · ' + t('知屿行舟');
     } else {
       app.classList.add('fx-app', 'fx-fallback');
       if (!app.querySelector('.fx-mobile-nav')) {

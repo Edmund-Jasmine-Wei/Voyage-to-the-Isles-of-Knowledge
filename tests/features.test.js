@@ -33,7 +33,15 @@ test('科学方法数据都有可核对的来源与步骤', () => {
 });
 
 test('科学方法入口标为循证，研究链接可直接跳转', () => {
-  const sandbox = { h: value => String(value) };
+  // i18n 内页批：methods.js 渲染处已接 t()（zh 恒等直通 + 占位填充）；裸沙箱按 core.js t() 同款补恒等桩。
+  const sandbox = {
+    h: value => String(value),
+    t: (s, vars) => {
+      let out = String(s ?? '');
+      if (vars) out = out.replace(/\{(\w+)\}/g, (m0, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m0);
+      return out;
+    },
+  };
   vm.runInNewContext(read('methods.js') + '\n;globalThis.__links=methodLinksHtml();', sandbox);
   const html = sandbox.__links;
   assert.match(html, /有研究支持的学习方法/);

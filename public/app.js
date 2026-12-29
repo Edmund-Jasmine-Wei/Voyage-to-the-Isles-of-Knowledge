@@ -10,15 +10,15 @@ async function ensureHashAssets(){
 async function openTutorLazy(c,p){
  if(typeof openTutor!=='function'){
   try{await ensureRouteAssets('tutor')}
-  catch(err){notify(err&&err.message?err.message:`学习助手暂时无法打开，请检查网络后重试。`,5000);return}
+  catch(err){notify(err&&err.message?err.message:t('学习助手暂时无法打开，请检查网络后重试。'),5000);return}
  }
- if(typeof openTutor!=='function'){notify(`学习助手暂时无法打开，请刷新页面后重试。`,5000);return}
+ if(typeof openTutor!=='function'){notify(t('学习助手暂时无法打开，请刷新页面后重试。'),5000);return}
  return openTutor(c,p);
 }
 async function openRouteCardLazy(tid){
  if(typeof openRouteCard!=='function'){
   try{await ensureRouteAssets('route')}
-  catch(err){notify(err&&err.message?err.message:`航线卡暂时无法打开，请检查网络后重试。`,5000);return}
+  catch(err){notify(err&&err.message?err.message:t('航线卡暂时无法打开，请检查网络后重试。'),5000);return}
  }
  if(typeof openRouteCard!=='function')return;
  return openRouteCard(tid);
@@ -26,7 +26,7 @@ async function openRouteCardLazy(tid){
 async function openRouteImportLazy(){
  if(typeof openRouteImport!=='function'){
   try{await ensureRouteAssets('route')}
-  catch(err){notify(err&&err.message?err.message:`导入航线暂时无法打开，请检查网络后重试。`,5000);return}
+  catch(err){notify(err&&err.message?err.message:t('导入航线暂时无法打开，请检查网络后重试。'),5000);return}
  }
  if(typeof openRouteImport!=='function')return;
  return openRouteImport();
@@ -37,8 +37,8 @@ function ensureImportsLazy(){
  if(typeof importDialog==='function'&&typeof courseSettings==='function'&&typeof editPoint==='function')return Promise.resolve(true);
  if(importsLazyPromise)return importsLazyPromise;
  importsLazyPromise=ensureRouteAssets('imports').then(
-  ()=>{const ok=typeof importDialog==='function'&&typeof courseSettings==='function'&&typeof editPoint==='function';if(!ok){importsLazyPromise=null;notify(`导入功能暂时无法打开，请刷新页面后重试。`,5000)}return ok},
-  err=>{importsLazyPromise=null;notify(err&&err.message?err.message:`导入功能暂时无法打开，请检查网络后重试。`,5000);return false}
+  ()=>{const ok=typeof importDialog==='function'&&typeof courseSettings==='function'&&typeof editPoint==='function';if(!ok){importsLazyPromise=null;notify(t('导入功能暂时无法打开，请刷新页面后重试。'),5000)}return ok},
+  err=>{importsLazyPromise=null;notify(err&&err.message?err.message:t('导入功能暂时无法打开，请检查网络后重试。'),5000);return false}
  );
  return importsLazyPromise;
 }
@@ -56,8 +56,8 @@ function ensureTransferLazy(){
  if(typeof exportBackup==='function'&&typeof chooseRestore==='function'&&typeof shareCourse==='function')return Promise.resolve(true);
  if(transferLazyPromise)return transferLazyPromise;
  transferLazyPromise=ensureRouteAssets('transfer').then(
-  ()=>{const ok=typeof exportBackup==='function'&&typeof chooseRestore==='function'&&typeof shareCourse==='function';if(!ok){transferLazyPromise=null;notify(`备份与分享功能暂时无法打开，请刷新页面后重试。`,5000)}return ok},
-  err=>{transferLazyPromise=null;notify(err&&err.message?err.message:`备份与分享功能暂时无法打开，请检查网络后重试。`,5000);return false}
+  ()=>{const ok=typeof exportBackup==='function'&&typeof chooseRestore==='function'&&typeof shareCourse==='function';if(!ok){transferLazyPromise=null;notify(t('备份与分享功能暂时无法打开，请刷新页面后重试。'),5000)}return ok},
+  err=>{transferLazyPromise=null;notify(err&&err.message?err.message:t('备份与分享功能暂时无法打开，请检查网络后重试。'),5000);return false}
  );
  return transferLazyPromise;
 }
@@ -73,9 +73,9 @@ async function openTransferLazy(kind,el,arg){
 async function openPrismLazy(tid){
  if(typeof openPrism!=='function'){
   try{await ensureRouteAssets('prism')}
-  catch(err){notify(err&&err.message?err.message:`棱镜暂时无法打开，请检查网络后重试。`,5000);return}
+  catch(err){notify(err&&err.message?err.message:t('棱镜暂时无法打开，请检查网络后重试。'),5000);return}
  }
- if(typeof openPrism!=='function'){notify(`棱镜暂时无法打开，请刷新页面后重试。`,5000);return}
+ if(typeof openPrism!=='function'){notify(t('棱镜暂时无法打开，请刷新页面后重试。'),5000);return}
  return openPrism(tid);
 }
 // 首屏第四轮：weekly.js（45KB 周航迹）移出关键路径。#weekly 路由由 route-assets 组按需直载；
@@ -189,14 +189,15 @@ function routeVeilDone(){
 }
 async function settings(){
  const local=localRuntime(), guest=guestMode;
- const profile=guest?'':`<form id="profile" class="inline"><label class="field flex">你的称呼<input id="name" value="${h(state.name)}" required maxlength="10"></label><button class="btn soft" style="align-self:end">保存</button></form>`;
- const dataCopy=(guest?'当前为游客模式：只加载示例课程，自测记录留在内存中，刷新后会丢失。登录后可上传自己的资料、保存进度并使用 AI。':accountMode?'课程、资料、生成结果和学习记录保存在服务器的个人空间，账户之间相互隔离。换一个浏览器登录同一账户数据仍在。定期导出备份可防止误删。':'课程、资料、生成结果和学习记录保存在本机服务（项目 data 文件夹），换一个浏览器访问同一服务数据仍在。定期导出备份可防止误删。')+(guest?'':offlineSnapshot?'<br>当前处于离线模式：展示的是这台设备上已缓存的真实数据，练习记录先存在本地，联网后自动补传。':volatile?(local?'<br>当前为临时模式：未连接本机服务，数据只保存在内存中，刷新后会丢失。':'<br>当前为临时模式：未连接服务器，数据只保存在内存中，刷新后会丢失。'):'');
+ const profile=guest?'':`<form id="profile" class="inline"><label class="field flex">${h(t('你的称呼'))}<input id="name" value="${h(state.name)}" required maxlength="10"></label><button class="btn soft" style="align-self:end">${h(t('保存'))}</button></form>`;
+ const dataCopy=(guest?h(t('当前为游客模式：只加载示例课程，自测记录留在内存中，刷新后会丢失。登录后可上传自己的资料、保存进度并使用 AI。')):accountMode?h(t('课程、资料、生成结果和学习记录保存在服务器的个人空间，账户之间相互隔离。换一个浏览器登录同一账户数据仍在。定期导出备份可防止误删。')):h(t('课程、资料、生成结果和学习记录保存在本机服务（项目 data 文件夹），换一个浏览器访问同一服务数据仍在。定期导出备份可防止误删。')))+(guest?'':offlineSnapshot?'<br>'+h(t('当前处于离线模式：展示的是这台设备上已缓存的真实数据，练习记录先存在本地，联网后自动补传。')):volatile?(local?'<br>'+h(t('当前为临时模式：未连接本机服务，数据只保存在内存中，刷新后会丢失。')):'<br>'+h(t('当前为临时模式：未连接服务器，数据只保存在内存中，刷新后会丢失。'))):'');
  const dataTools=guest?`<div class="inline wrapline">${btn('guest-login','登录 / 注册','','primary small')}</div>`:`<div class="inline wrapline">${btn('backup','导出备份','download','white small')}${btn('restore','导入备份或课程包','upload','white small')}</div>`;
- const dataNote=guest?'游客模式不会写入服务器，也不需要账户。':accountMode?'服务器会按日保留最近几份快照，用于误删恢复；需要回滚时请联系站点管理员。日常仍建议使用“导出备份”。':(local?'每次启动会自动在数据目录的 backups 文件夹保留最近 5 份快照；关闭服务后可用它手动恢复，日常仍建议使用“导出备份”。':'备份由服务器保留，具体恢复方式请联系站点管理员。');
+ const dataNote=guest?h(t('游客模式不会写入服务器，也不需要账户。')):accountMode?h(t('服务器会按日保留最近几份快照，用于误删恢复；需要回滚时请联系站点管理员。日常仍建议使用“导出备份”。')):(local?h(t('每次启动会自动在数据目录的 backups 文件夹保留最近 5 份快照；关闭服务后可用它手动恢复，日常仍建议使用“导出备份”。')):h(t('备份由服务器保留，具体恢复方式请联系站点管理员。')));
  const cleanBtn=guest?'':(state.courses.some(c=>c.sample!=null)?btn('clean','移除示例课及其记录','trash','clear-danger small'):'');
- const modelCopy=guest?'游客模式不调用模型服务。登录后可使用已配置的 AI 生成、答疑与出题。':ai.ai?`当前配置为 ${h(ai.model)}（${h(ai.provider)}）。AI 生成、答疑与出题会把所选资料发送给该服务，可能产生费用；相同资料再次生成会命中缓存，不重复调用。`:(accountMode?'当前使用本地整理和检索，不会产生任何模型请求。需要 AI 生成、答疑与出题时，请联系站点管理员在服务器上配置模型；未配置前不影响错题、复习计划与资料检索。':(local?'当前使用本地整理和检索，不会产生任何模型请求。需要「AI 生成」、AI 答疑与出题时，请先关闭本机服务，再双击项目内的「接入模型.cmd」。支持 DeepSeek、Ollama 和兼容服务。':'当前使用本地整理和检索，不会产生任何模型请求。'));
- const footerCopy=guest?'游客模式，示例数据仅供体验。':accountMode?'数据保存在服务器个人空间，资料默认私有，无广告。':'数据保存在本机服务，资料默认私有，无广告，无需注册。';
- const adminTools=accountAdmin?`<h3>站点管理</h3>${offlineSnapshot?'<p class="dim">离线时不可用管理后台，联网后重试。</p>':'<div class="inline wrapline"><a class="btn soft small" href="/admin.html">打开管理后台</a></div>'}`:'';
+ const modelCmdFile='接入模型.cmd';
+ const modelCopy=guest?h(t('游客模式不调用模型服务。登录后可使用已配置的 AI 生成、答疑与出题。')):ai.ai?h(t('当前配置为 {model}（{provider}）。AI 生成、答疑与出题会把所选资料发送给该服务，可能产生费用；相同资料再次生成会命中缓存，不重复调用。',{model:ai.model,provider:ai.provider})):(accountMode?h(t('当前使用本地整理和检索，不会产生任何模型请求。需要 AI 生成、答疑与出题时，请联系站点管理员在服务器上配置模型；未配置前不影响错题、复习计划与资料检索。')):(local?h(t('当前使用本地整理和检索，不会产生任何模型请求。需要「AI 生成」、AI 答疑与出题时，请先关闭本机服务，再双击项目内的「{file}」。支持 DeepSeek、Ollama 和兼容服务。',{file:modelCmdFile})):h(t('当前使用本地整理和检索，不会产生任何模型请求。'))));
+ const footerCopy=guest?h(t('游客模式，示例数据仅供体验。')):accountMode?h(t('数据保存在服务器个人空间，资料默认私有，无广告。')):h(t('数据保存在本机服务，资料默认私有，无广告，无需注册。'));
+ const adminTools=accountAdmin?`<h3>${h(t('站点管理'))}</h3>${offlineSnapshot?`<p class="dim">${h(t('离线时不可用管理后台，联网后重试。'))}</p>`:`<div class="inline wrapline"><a class="btn soft small" href="/admin.html">${h(t('打开管理后台'))}</a></div>`}`:'';
  // 离线队列面板（tasks 3.5）：未同步计数 + "待处理"清单——quarantine 条目带中文原因与重试/丢弃，
  // 409 线索冲突给"用我的/用服务器版本"的裁决（spec：冲突交用户裁决，绝不自动合并或默默覆盖）。
  let queueCopy='';
@@ -204,23 +205,23 @@ async function settings(){
  try{
   if(!guest&&offlineAllowed()){
    const q=await outboxSummary();
-   queueCopy=`<h3>离线同步队列</h3><p class="muted">${q.queued?`有 ${q.queued} 条记录待同步，联网后会自动补传。`:'没有待同步的记录。'}${q.quarantine.length?` 其中 ${q.quarantine.length} 条补传被服务器拒绝，需要你处理：`:''}</p>${outboxQuarantineHtml(q.quarantine)}`;
+   queueCopy=`<h3>${h(t('离线同步队列'))}</h3><p class="muted">${q.queued?h(t('有 {n} 条记录待同步，联网后会自动补传。',{n:q.queued})):h(t('没有待同步的记录。'))}${q.quarantine.length?h(t(' 其中 {n} 条补传被服务器拒绝，需要你处理：',{n:q.quarantine.length})):''}</p>${outboxQuarantineHtml(q.quarantine)}`;
   }
  }catch{}
  // 语言切换（i18n-foundation D2）：三态持久于本机 pref zhiyu.lang，change→reload——
  // 顶层 const 在加载期烧死文案（sections/MODES），整页重载天然免疫；任何状态（游客/账户/离线）可进设置页。
- const langRow=`<h3>语言 · Language</h3><label class="field">界面语言 / Interface language<select id="lang-pref">${pick([['auto','跟随系统 · Follow system'],['zh','中文'],['en','English']],pref('lang')||'auto')}</select></label><p class="dim">切换语言将刷新页面；未翻译的部分保持中文。</p>`;
+ const langRow=`<h3>${h(t('语言 · Language'))}</h3><label class="field">${h(t('界面语言 / Interface language'))}<select id="lang-pref">${pick([['auto','跟随系统 · Follow system'],['zh','中文'],['en','English']],pref('lang')||'auto')}</select></label><p class="dim">${h(t('切换语言将刷新页面；未翻译的部分保持中文。'))}</p>`;
  pop('设置与备份',`<div class="stack">
  ${profile}
  ${langRow}
- <h3>个人数据</h3><p class="muted">${dataCopy}</p>
+ <h3>${h(t('个人数据'))}</h3><p class="muted">${dataCopy}</p>
  ${dataTools}
  <p class="dim">${dataNote}</p>
  ${queueCopy}
  ${cleanBtn}
  ${adminTools}
- <h3>模型接入</h3><div class="note">${modelCopy}</div>
- <p class="dim">知屿行舟 Web　${footerCopy}</p></div>`);
+ <h3>${h(t('模型接入'))}</h3><div class="note">${modelCopy}</div>
+ <p class="dim">${h(t('知屿行舟 Web'))}　${footerCopy}</p></div>`);
  applyOfflineGate();
  if(!guest)$('#profile').onsubmit=async e=>{
   e.preventDefault();
@@ -234,17 +235,18 @@ async function settings(){
 // Two different failures, two different banners. Volatile (no service) allows local editing that is
 // honestly labelled as temporary; a server error must never let the user think their writes are saved.
 function bootBanner(){
- const retry='<button type="button" class="btn white small boot-retry" data-do="retry-boot">重试连接</button>';
  const local=localRuntime();
  // i18n P0（评审 i18n-9）：涉数据安全的横幅文案走 txt() 出口（内套全局 t()；沙箱无 t 时原样回落，
- // zh 输出逐字不变）。本机「启动知屿行舟.cmd」指引含真实文件名，属本机中文世界——不入词表，
+ // zh 输出逐字不变）。本机「启动知屿行舟.cmd」指引含真实文件名，属本机中文世界——文件名用 {file} 占位保留原文，
  // 未覆盖面记入 docs/i18n-roadmap.md 债务账本（frontend.test 只桩 h/localRuntime，故这里必须 typeof 防护）。
  const txt=(s,v)=>typeof t==='function'?t(s,v):String(s==null?'':s).replace(/\{(\w+)\}/g,(m0,k)=>v&&Object.prototype.hasOwnProperty.call(v,k)?String(v[k]):m0);
+ const launcherFile='启动知屿行舟.cmd';
+ const retry='<button type="button" class="btn white small boot-retry" data-do="retry-boot">'+h(txt('重试连接'))+'</button>';
  if(typeof guestMode!=='undefined'&&guestMode)return `<div class="note guest-note">${txt('游客模式：正在浏览示例课程，可自测但不会保存。上传、AI 与个人空间请登录后使用。')}${btn('guest-login','登录 / 注册','','white small')}</div>`;
- if(assetBootError)return `<div class="note error">页面资源加载失败：${h(assetBootError)}。${local?'请检查本机服务连接后重试。':'请检查网络连接后重试。'}${retry}</div>`;
+ if(assetBootError)return `<div class="note error">${txt(local?'页面资源加载失败：{err}。请检查本机服务连接后重试。':'页面资源加载失败：{err}。请检查网络连接后重试。',{err:h(assetBootError)})}${retry}</div>`;
  // offlineSnapshot（offline-mode D2）：中性提示而非"数据会丢"的红色警告——这里展示的是本人真实缓存数据。
- if(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)return `<div class="note offline-note">离线模式：正在使用已缓存的 ${typeof state!=='undefined'&&Array.isArray(state.courses)?state.courses.length:0} 门课程，练习记录将联网后自动补传。${retry}</div>`;
- if(volatile)return local?'<div class="note error">未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「启动知屿行舟.cmd」打开。'+retry+'</div>':'<div class="note error">'+txt('未连接服务器，当前为临时模式，刷新后数据不会保留。请检查网络后重试。')+retry+'</div>';
+ if(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)return `<div class="note offline-note">${txt('离线模式：正在使用已缓存的 {n} 门课程，练习记录将联网后自动补传。',{n:typeof state!=='undefined'&&Array.isArray(state.courses)?state.courses.length:0})}${retry}</div>`;
+ if(volatile)return local?'<div class="note error">'+txt('未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「{file}」打开。',{file:launcherFile})+retry+'</div>':'<div class="note error">'+txt('未连接服务器，当前为临时模式，刷新后数据不会保留。请检查网络后重试。')+retry+'</div>';
  if(bootError)return `<div class="note error">${txt(local?'本机服务异常：{err}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。':'服务器异常：{err}。为避免覆盖数据，写入操作会失败，请稍后重试或联系站点管理员。',{err:h(bootError)})}${retry}</div>`;
  return '';
 }
@@ -259,8 +261,8 @@ async function retryBoot(){
  try{
   await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err}),ensureFocusForPref()]);
  }catch(err){bootFailure=err}
- if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
- if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
+ if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||t('页面资源加载失败。');main.innerHTML=bootBanner();return}
+ if(bootFailure){bootError=(bootFailure&&bootFailure.message)||t('服务未能返回工作区数据。');main.innerHTML=bootBanner();return}
  render(false);
  bootOutbox(); // 重试连接成功后同样要"打开即补"（D7 三路触发之 boot），outbox 模块到齐后执行
  swrAfterRender();
@@ -410,8 +412,8 @@ document.addEventListener('click',e=>{
  case 'grid':case 'list':ui.list=action==='list';pref('view',ui.list?'list':'grid');return render(false);
  case 'new':return openImportsLazy('settings',el);
  case 'course-menu':return openImportsLazy('settings',el,c);
- case 'remove':return confirmBox('删除课程',`将移除「${h(c.name)}」及全部资料和学习记录。删除后只能通过此前的备份恢复。`,()=>removeCourses([c]),'确认删除',true);
- case 'clean':return confirmBox('移除示例课','将移除示例课程、添加到示例课的资料及其学习记录。原始示例可从观澜重新添加。',()=>removeCourses(state.courses.filter(c=>c.sample!=null)),'确认移除',true);
+ case 'remove':return confirmBox('删除课程',t('将移除「{name}」及全部资料和学习记录。删除后只能通过此前的备份恢复。',{name:h(c.name)}),()=>removeCourses([c]),'确认删除',true);
+ case 'clean':return confirmBox('移除示例课',t('将移除示例课程、添加到示例课的资料及其学习记录。原始示例可从观澜重新添加。'),()=>removeCourses(state.courses.filter(c=>c.sample!=null)),'确认移除',true);
  case 'import':return openImportsLazy('dialog',el);
  case 'paste':return openImportsLazy('dialog',el,true);
  case 'add':return openImportsLazy('dialog',el,false,c);
@@ -512,13 +514,13 @@ document.addEventListener('click',e=>{
  case 'points-more':return pointsMore();
  // 校对要先拿到真实题库：摘要形态下 p.questions 缺席，complex 判定会误走旧 PATCH 通道（丢题库）。
  case 'edit-point':return p&&withStudyLoad(el,()=>ensurePointStudy(c.id,p.id)
-  .then(()=>ensureImportsLazy(),err=>{notify((err&&err.message)||'校对内容加载失败，请稍后重试。',5000);return false})
-  .then(ok=>{if(ok)return editPoint(c,p)}),'正在准备校对内容…');
+  .then(()=>ensureImportsLazy(),err=>{notify((err&&err.message)||t('校对内容加载失败，请稍后重试。'),5000);return false})
+  .then(ok=>{if(ok)return editPoint(c,p)}),t('正在准备校对内容…'));
  case 'ai':return openTutorLazy(c,p);
  case 'study':return withStudyLoad(el,()=>launchStudy(c,d.mode,p));
  case 'study-type':return withStudyLoad(el,()=>launchTypeStudy(c,d.type));
  case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':case 'variant':return quizAction(action,d);
- case 'download-offline':return withStudyLoad(el,()=>downloadCourseOffline(c),'正在下载离线内容…');
+ case 'download-offline':return withStudyLoad(el,()=>downloadCourseOffline(c),t('正在下载离线内容…'));
  case 'backup':return openTransferLazy('backup',el);
  case 'restore':return openTransferLazy('restore',el);
  case 'share':return openTransferLazy('share',el,c);
@@ -562,7 +564,7 @@ window.addEventListener('hashchange',async()=>{
  catch(err){
   if(ticket===assetTicket){
    routeVeilDone();
-   notify((err&&err.message)||'页面资源加载失败。',5000);
+   notify((err&&err.message)||t('页面资源加载失败。'),5000);
    history.replaceState(null,'','#'+((route||[]).join('/')||'home'));
   }
   return;
@@ -573,13 +575,14 @@ window.addEventListener('hashchange',async()=>{
  try{render()}finally{routeVeilDone()}
 });
 (async()=>{
+ try{document.documentElement.lang=lang()==='en'?'en':'zh-CN';const sk=document.querySelector('.skip-link');if(sk)sk.textContent=t(sk.textContent)}catch{} // 语言标记：供 CSS 英文窄屏适配（html[lang="en"]）与读屏；skip-link 在静态 HTML 里，boot 时套 t()
  let assetFailure=null,bootFailure=null;
  ensureOutboxLazy(); // 首屏第五轮：outbox.js 与 boot 并行预取，不挡首屏；到齐后再补传
  try{
   await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err}),ensureFocusForPref()]);
  }catch(err){bootFailure=err}
- if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||'页面资源加载失败。';main.innerHTML=bootBanner();return}
- if(bootFailure){bootError=(bootFailure&&bootFailure.message)||'服务未能返回工作区数据。';main.innerHTML=bootBanner();return}
+ if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||t('页面资源加载失败。');main.innerHTML=bootBanner();return}
+ if(bootFailure){bootError=(bootFailure&&bootFailure.message)||t('服务未能返回工作区数据。');main.innerHTML=bootBanner();return}
  // 回访瞬时打开：initDB({swr:true}) 命中本账号快照时先出首屏，渲染完再后台静默刷新最新数据。
  render();
  // D7 三路触发之一：boot 完成即尝试补传（内部先探测 /healthz，不在网/旧后端都安全跳过）。

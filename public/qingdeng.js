@@ -1,10 +1,12 @@
 (function () {
   "use strict";
 
-  const DAY_CHAR = ["日", "一", "二", "三", "四", "五", "六"];
-  const CN_DIGITS = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九", "十"];
-  const UPPER_DIGITS = ["壹", "贰", "叁", "肆", "伍", "陆", "柒", "捌", "玖", "拾"];
+  const WEEKDAY_KEYS = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+  const DAY_CHAR = WEEKDAY_KEYS.map((s) => s.slice(-1));
+  const CN_DIGITS = "零一二三四五六七八九十".split("");
+  const UPPER_DIGITS = "壹贰叁肆伍陆柒捌玖拾".split("");
   const BAND_ACCENTS = ["#A93322", "#214C59", "#B58A4B"];
+  const isEnLang = () => typeof lang === "function" && lang() === "en";
   const h = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
   }[ch]));
@@ -25,7 +27,7 @@
   }
 
   function weekday(date) {
-    return "周" + DAY_CHAR[date.getDay()];
+    return t(WEEKDAY_KEYS[date.getDay()]);
   }
 
   function dayTitle(date) {
@@ -33,24 +35,27 @@
   }
 
   function fullDateLabel(date) {
+    if (isEnLang()) return `${monthShortEn[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
     return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
   }
 
   function whenLabel(index, date) {
-    if (index === 0) return "今日";
-    if (index === 1) return "明日";
-    if (index === 2) return "后日";
+    if (index === 0) return t("今日");
+    if (index === 1) return t("明日");
+    if (index === 2) return t("后日");
     return weekday(date);
   }
 
   function cnNumber(count) {
-    if (count <= 10) return count === 10 ? "十" : CN_DIGITS[count];
-    if (count < 20) return "十" + CN_DIGITS[count - 10];
-    if (count < 100) return CN_DIGITS[Math.floor(count / 10)] + "十" + (count % 10 ? CN_DIGITS[count % 10] : "");
+    if (isEnLang()) return String(count);
+    if (count <= 10) return CN_DIGITS[count];
+    if (count < 20) return CN_DIGITS[10] + CN_DIGITS[count - 10];
+    if (count < 100) return CN_DIGITS[Math.floor(count / 10)] + CN_DIGITS[10] + (count % 10 ? CN_DIGITS[count % 10] : "");
     return String(count);
   }
 
   function ordinal(index) {
+    if (isEnLang()) return String(index + 1);
     return UPPER_DIGITS[index] || CN_DIGITS[index + 1] || String(index + 1);
   }
 
@@ -85,29 +90,29 @@
   function examCopy(days) {
     if (days === null) {
       return {
-        head: '<span class="head-note__ridge">最近考期</span><span class="head-note__days">尚未排定</span>',
-        fact: "<dt>最近考期</dt><dd>尚未排定</dd>"
+        head: `<span class="head-note__ridge">${h(t('最近考期'))}</span><span class="head-note__days">${h(t('尚未排定'))}</span>`,
+        fact: `<dt>${h(t('最近考期'))}</dt><dd>${h(t('尚未排定'))}</dd>`
       };
     }
     if (days === 0) {
       return {
-        head: '<span class="head-note__ridge">最近考期</span><span class="head-note__days"><b>今日</b> 开考</span>',
-        fact: '<dt>距最近大考</dt><dd><b data-fact="exam">今日</b></dd>'
+        head: `<span class="head-note__ridge">${h(t('最近考期'))}</span><span class="head-note__days"><b>${h(t('今日'))}</b> ${h(t('开考'))}</span>`,
+        fact: `<dt>${h(t('距最近大考'))}</dt><dd><b data-fact="exam">${h(t('今日'))}</b></dd>`
       };
     }
     return {
-      head: `<span class="head-note__ridge">距最近大考</span><span class="head-note__days"><b data-head-days>${days}</b> 日</span>`,
-      fact: `<dt>距最近大考</dt><dd><b data-fact="exam">${days}</b> 日</dd>`
+      head: `<span class="head-note__ridge">${h(t('距最近大考'))}</span><span class="head-note__days"><b data-head-days>${days}</b> ${h(t('日'))}</span>`,
+      fact: `<dt>${h(t('距最近大考'))}</dt><dd><b data-fact="exam">${days}</b> ${h(t('日'))}</dd>`
     };
   }
 
   function kindOf(rows, complete) {
-    if (complete) return { label: "已批", cls: "" };
+    if (complete) return { label: t("已批"), cls: "" };
     const points = rows.points || [];
-    if (points.some((point) => point.track && point.track.ok === false)) return { label: "勘误", cls: "fix" };
-    if (points.some((point) => !point.track)) return { label: "新知", cls: "new" };
-    if (points.some((point) => point.track && point.track.mode === "flash")) return { label: "抽背", cls: "recall" };
-    return { label: "温故", cls: "recall" };
+    if (points.some((point) => point.track && point.track.ok === false)) return { label: t("勘误"), cls: "fix" };
+    if (points.some((point) => !point.track)) return { label: t("新知"), cls: "new" };
+    if (points.some((point) => point.track && point.track.mode === "flash")) return { label: t("抽背"), cls: "recall" };
+    return { label: t("温故"), cls: "recall" };
   }
 
   function dayModel(index) {
@@ -147,34 +152,34 @@
   function taskListHTML(model) {
     if (!model.rows.length) {
       if (model.future) {
-        return '<li class="qd-empty">这一日没有到期要温的课业。<br>先读今天这一页，到了日子，这里自会排上新的复习。</li>';
+        return `<li class="qd-empty">${h(t('这一日没有到期要温的课业。'))}<br>${h(t('先读今天这一页，到了日子，这里自会排上新的复习。'))}</li>`;
       }
-      return '<li class="qd-empty">今天还没有可读的课业。<br>先到<a class="task__go" href="#home">我的资料</a>添一门课，课历才会开始生长。</li>';
+      return `<li class="qd-empty">${h(t('今天还没有可读的课业。'))}<br>${h(t('先到'))}<a class="task__go" href="#home">${h(t('我的资料'))}</a>${h(t('添一门课，课历才会开始生长。'))}</li>`;
     }
 
     return model.rows.map((row, index) => {
       const kind = kindOf(row, row.complete);
-      const name = row.course.name || "未命名课程";
+      const name = row.course.name || t("未命名课程");
       const minutes = Number(row.course.minutes) || 0;
       const meta = model.future
-        ? `${row.total} 点到期 · 每天 ${minutes} 分`
-        : `${row.done} / ${row.total} 点已批 · 每天 ${minutes} 分`;
+        ? t('{due} 点到期 · 每天 {min} 分', { due: row.total, min: minutes })
+        : t('{done} / {total} 点已批 · 每天 {min} 分', { done: row.done, total: row.total, min: minutes });
       let action;
       if (model.future) {
         const point = row.points[0];
-        action = `<button type="button" class="btn btn--ink task-btn" data-do="study" data-c="${h(row.course.id)}" data-mode="single" data-p="${h(point.id)}" aria-label="先练${h(name)}的到期复习">先练</button>`;
+        action = `<button type="button" class="btn btn--ink task-btn" data-do="study" data-c="${h(row.course.id)}" data-mode="single" data-p="${h(point.id)}" aria-label="${h(t('先练{name}的到期复习', { name }))}">${h(t('先练'))}</button>`;
       } else {
         const mode = row.complete ? "mix" : "today";
-        action = `<button type="button" class="btn btn--ink task-btn" data-do="study" data-c="${h(row.course.id)}" data-mode="${mode}" aria-label="${row.complete ? "再练" : "开始"}${h(name)}今日课业">${row.complete ? "再练" : "开始"}</button>`;
+        action = `<button type="button" class="btn btn--ink task-btn" data-do="study" data-c="${h(row.course.id)}" data-mode="${mode}" aria-label="${h(row.complete ? t('再练{name}今日课业', { name }) : t('开始{name}今日课业', { name }))}">${h(row.complete ? t('再练') : t('开始'))}</button>`;
       }
       return `<li class="task${row.complete ? " is-done" : ""}">
         <span class="task-check__ring" aria-hidden="true"><span class="task-check__no">${ordinal(index)}</span></span>
         <div class="task__body">
           <div class="task__heading">
-            <span class="task-kind${kind.cls ? " task-kind--" + kind.cls : ""}">${kind.label}</span>
+            <span class="task-kind${kind.cls ? " task-kind--" + kind.cls : ""}">${h(kind.label)}</span>
             <span class="task-title" title="${h(name)}">${h(name)}</span>
           </div>
-          <p class="task__meta">${meta}<a class="task__go" href="#atlas/${h(row.course.id)}">看考点</a></p>
+          <p class="task__meta">${h(meta)}<a class="task__go" href="#atlas/${h(row.course.id)}">${h(t('看考点'))}</a></p>
         </div>
         ${action}
       </li>`;
@@ -184,9 +189,9 @@
   function paperMetaHTML(model) {
     const dayCount = model.rows.length;
     const note = model.future
-      ? (model.total ? `这一日排下 ${dayCount} 门课、${model.total} 点到期复习。` : "这一日还空着，先读今天这一页。")
-      : (model.total ? `今日排下 ${dayCount} 门课业，共 ${model.total} 点。` : "今日还没有排下课业。");
-    return `每日可读 ${model.minutes} 分钟。完成一点，朱笔便落下一笔。<br>${note}`;
+      ? (model.total ? t('这一日排下 {n} 门课、{m} 点到期复习。', { n: dayCount, m: model.total }) : t("这一日还空着，先读今天这一页。"))
+      : (model.total ? t('今日排下 {n} 门课业，共 {m} 点。', { n: dayCount, m: model.total }) : t("今日还没有排下课业。"));
+    return `${h(t('每日可读 {min} 分钟。完成一点，朱笔便落下一笔。', { min: model.minutes }))}<br>${h(note)}`;
   }
 
   function dayParts(index) {
@@ -195,26 +200,26 @@
     const progressNow = Math.min(progressMax, model.done);
     const allDone = !model.future && model.total > 0 && model.done >= model.total;
     let summary;
-    if (model.future) summary = model.total ? `${model.rows.length} 门课 · ${model.total} 点到期` : "这一日暂无到期";
-    else summary = model.total ? `${model.rows.length} 门课业 · 已批 ${model.done} / ${model.total} 点` : "今日暂无课业";
+    if (model.future) summary = model.total ? t('{n} 门课 · {m} 点到期', { n: model.rows.length, m: model.total }) : t("这一日暂无到期");
+    else summary = model.total ? t('{n} 门课业 · 已批 {done} / {total} 点', { n: model.rows.length, done: model.done, total: model.total }) : t("今日暂无课业");
 
     return {
       model,
-      kicker: `${model.label}课业`,
+      kicker: t('{label}课业', { label: model.label }),
       title: dayTitle(model.date),
       summary,
-      taskListLabel: `${model.label}课业`,
+      taskListLabel: t('{label}课业', { label: model.label }),
       taskListHTML: taskListHTML(model),
       paperMetaHTML: paperMetaHTML(model),
       progressFuture: model.future,
       progressComplete: allDone,
-      progressLabel: model.future ? "预排" : "今日进度",
+      progressLabel: model.future ? t("预排") : t("今日进度"),
       progressText: model.future
-        ? (model.total ? `${model.total} 点` : "暂无到期")
-        : (model.total ? `已批 ${model.done} / ${model.total} 点` : "暂无可批"),
+        ? (model.total ? t('{n} 点', { n: model.total }) : t("暂无到期"))
+        : (model.total ? t('已批 {done} / {total} 点', { done: model.done, total: model.total }) : t("暂无可批")),
       remainingText: model.future
-        ? (model.total ? `${model.total} 点到日再读` : "到那一天，课历会自己翻开")
-        : (allDone ? "今日课业已毕 · 可去朱卷勘误再校错题" : (model.total ? `余 ${Math.max(0, model.total - model.done)} 点待读` : "今天没有要复习的课业")),
+        ? (model.total ? t('{n} 点到日再读', { n: model.total }) : t("到那一天，课历会自己翻开"))
+        : (allDone ? t("今日课业已毕 · 可去朱卷勘误再校错题") : (model.total ? t('余 {n} 点待读', { n: Math.max(0, model.total - model.done) }) : t("今天没有要复习的课业"))),
       progressMax,
       progressNow,
       progressPercent: model.total ? Math.max(0, Math.min(100, (model.done / model.total) * 100)) : 0
@@ -226,15 +231,18 @@
       const model = dayModel(index);
       const date = model.date;
       const count = model.total;
-      const label = index === 0 ? "今日" : weekday(date);
+      const label = index === 0 ? t("今日") : weekday(date);
+      const monthLabel = isEnLang() ? monthShortEn[date.getMonth()] : t('{m} 月', { m: date.getMonth() + 1 });
       const aria = count
-        ? `${fullDateLabel(date)}，${count} 点${index === 0 ? "今日课业" : "到期课业"}`
-        : `${fullDateLabel(date)}，暂无到期课业`;
+        ? (index === 0
+          ? t('{date}，{n} 点今日课业', { date: fullDateLabel(date), n: count })
+          : t('{date}，{n} 点到期课业', { date: fullDateLabel(date), n: count }))
+        : t('{date}，暂无到期课业', { date: fullDateLabel(date) });
       return `<button class="leaf-day" type="button" data-day="${index}" aria-pressed="${index === 0}" aria-controls="taskList" aria-label="${h(aria)}">
         <span class="leaf-day__week">${label}</span>
         <span class="leaf-day__date">${pad2(date.getDate())}</span>
-        <span class="leaf-day__month">${date.getMonth() + 1} 月</span>
-        <span class="leaf-day__count">${count} 点</span>
+        <span class="leaf-day__month">${h(monthLabel)}</span>
+        <span class="leaf-day__count">${h(t('{n} 点', { n: count }))}</span>
       </button>`;
     }).join("");
   }
@@ -256,11 +264,11 @@
     return counts.map((count, index) => {
       const date = dateAt(index - 6);
       const height = Math.max(2, Math.round((count / max) * 62));
-      const label = index === 6 ? "今" : DAY_CHAR[date.getDay()];
+      const label = index === 6 ? t("今") : (isEnLang() ? t(WEEKDAY_KEYS[date.getDay()]) : DAY_CHAR[date.getDay()]);
       return `<div class="bamboo-day${index === 6 ? " is-today" : ""}">
         <span class="bamboo-day__value">${count}</span>
         <span class="bamboo-day__bar" style="height:${height}px"></span>
-        <span class="bamboo-day__label">${label}</span>
+        <span class="bamboo-day__label">${h(label)}</span>
       </div>`;
     }).join("");
   }
@@ -268,49 +276,54 @@
   function activityAria() {
     const { counts, total } = activityData();
     const hasSample = state.courses.some((course) => course.sample != null);
-    return `近七日温书次数：${counts.join("、")}，共 ${total} 次${hasSample ? "（不含示例课）" : ""}`;
+    const list = counts.join(isEnLang() ? ", " : "、");
+    return t('近七日温书次数：{list}，共 {total} 次{sample}', {
+      list,
+      total,
+      sample: hasSample ? t("（不含示例课）") : "",
+    });
   }
 
   function examPlaquesHTML() {
     const courses = [...state.courses].sort((a, b) => remaining(a) - remaining(b));
     if (!courses.length) {
-      return '<p class="qd-band-empty">还没有课程。先去我的资料添一门课，日程牌才会一块块挂起来。</p>';
+      return `<p class="qd-band-empty">${h(t('还没有课程。先去我的资料添一门课，日程牌才会一块块挂起来。'))}</p>`;
     }
     return courses.map((course, index) => {
       const left = remaining(course);
       const date = course.exam ? parseDay(course.exam) : null;
       const st = stats(course);
       const mastery = st.percent;
-      const dateText = date ? `${pad2(date.getMonth() + 1)}.${pad2(date.getDate())} · ${weekday(date)}` : "未设考期";
+      const dateText = date ? `${pad2(date.getMonth() + 1)}.${pad2(date.getDate())} · ${weekday(date)}` : t("未设考期");
       let count = "—";
-      let unit = "未设考期";
+      let unit = t("未设考期");
       if (course.exam) {
         if (left < 0) {
           count = "—";
-          unit = "已考完";
+          unit = t("已考完");
         } else if (left === 0) {
-          count = "今日";
-          unit = "开考";
+          count = t("今日");
+          unit = t("开考");
         } else {
           count = String(left);
-          unit = "日后开考";
+          unit = t("日后开考");
         }
       }
-      const goal = course.goal ? ` · 目标 ${course.goal} 分` : "";
+      const goal = course.goal ? t(' · 目标 {goal} 分', { goal: course.goal }) : "";
       return `<article class="exam-plaque" style="--accent:${BAND_ACCENTS[index % BAND_ACCENTS.length]}">
         <div class="exam-plaque__top">
-          <p class="kicker">第${ordinal(index)}程</p>
-          <span class="exam-plaque__date">${dateText}</span>
+          <p class="kicker">${h(t("第"))}${ordinal(index)}${h(t("程"))}</p>
+          <span class="exam-plaque__date">${h(dateText)}</span>
         </div>
-        <h3>${h(course.name || "未命名课程")}</h3>
-        <p class="exam-plaque__chapter">${(course.points || []).length} 个考点${goal}</p>
-        <p class="exam-plaque__count"><b>${count}</b><span>${unit}</span></p>
-        <div class="exam-meter" role="progressbar" aria-label="${h(course.name || "课程")}已练对 ${st.known}/${st.n} 考点" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${mastery}">
+        <h3>${h(course.name || t("未命名课程"))}</h3>
+        <p class="exam-plaque__chapter">${h(t('{n} 个考点', { n: (course.points || []).length }))}${h(goal)}</p>
+        <p class="exam-plaque__count"><b>${h(count)}</b><span>${h(unit)}</span></p>
+        <div class="exam-meter" role="progressbar" aria-label="${h(course.name || t("课程"))}${h(t('已练对 {known}/{n} 考点', { known: st.known, n: st.n }))}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${mastery}">
           <span style="--w:${mastery}%"></span>
         </div>
         <div class="exam-meter__meta">
-          <span>已练对 ${st.known}/${st.n}</span>
-          <span>每日 ${Number(course.minutes) || 0} 分</span>
+          <span>${h(t('已练对 {known}/{n}', { known: st.known, n: st.n }))}</span>
+          <span>${h(t('每日 {min} 分', { min: Number(course.minutes) || 0 }))}</span>
         </div>
       </article>`;
     }).join("");
@@ -319,7 +332,7 @@
   function heroCourseRows(courses) {
     const top = courses.slice(0, 3);
     if (!top.length) {
-      return '<text x="345" y="274" text-anchor="middle" fill="#6B6659" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="16">尚未排课</text>';
+      return `<text x="345" y="274" text-anchor="middle" fill="#6B6659" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="16">${h(t("尚未排课"))}</text>`;
     }
     return top.map((course, index) => {
       const y = 238 + index * 42;
@@ -329,7 +342,7 @@
       const name = clipText(course.name, 11);
       return `<text x="224" y="${y}" fill="#8B271A" font-family="KaiTi, STKaiti, serif" font-size="11">${ordinal(index)}</text>
         <text x="246" y="${y}" fill="#1A211D" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="15">${h(name)}</text>
-        <text x="456" y="${y}" text-anchor="end" fill="#6B6659" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="11">练对 ${st.known}/${st.n}</text>
+        <text x="456" y="${y}" text-anchor="end" fill="#6B6659" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="11">${h(t('练对 {known}/{n}', { known: st.known, n: st.n }))}</text>
         <rect x="246" y="${y + 11}" width="210" height="3" fill="#1A211D" opacity=".1"/>
         <rect x="246" y="${y + 11}" width="${width}" height="3" fill="${BAND_ACCENTS[index % BAND_ACCENTS.length]}"/>`;
     }).join("");
@@ -338,7 +351,7 @@
   function heroArt(courses) {
     return `<div class="hero__art">
       <svg viewBox="0 0 600 560" role="img" aria-labelledby="plan-art-title">
-        <title id="plan-art-title">一页七日的课历，旁边搁着砚台与毛笔</title>
+        <title id="plan-art-title">${h(t('一页七日的课历，旁边搁着砚台与毛笔'))}</title>
         <defs>
           <filter id="planShadow" x="-30%" y="-24%" width="160%" height="160%">
             <feDropShadow dx="0" dy="20" stdDeviation="16" flood-color="#020C09" flood-opacity=".5"/>
@@ -386,18 +399,18 @@
           <g transform="rotate(-1.8 239 144)">
             <rect x="222" y="104" width="34" height="82" fill="#A93322"/>
             <path d="M228 112 V180" stroke="#F6EEDF" stroke-opacity=".28" stroke-width="1"/>
-            <text x="239" y="139" text-anchor="middle" fill="#F6EEDF" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="23">课</text>
-            <text x="239" y="174" text-anchor="middle" fill="#F6EEDF" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="23">历</text>
+            <text x="239" y="139" text-anchor="middle" fill="#F6EEDF" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="23">${h(t('课'))}</text>
+            <text x="239" y="174" text-anchor="middle" fill="#F6EEDF" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="23">${h(t('历'))}</text>
           </g>
 
-          <text x="274" y="128" fill="#8B271A" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="9.5" letter-spacing=".14em">墨海书院 · 七日课</text>
-          <text x="274" y="169" fill="#1A211D" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="31" letter-spacing=".06em">七日课历</text>
-          <text x="276" y="191" fill="#6B6659" font-family="FangSong, STFangsong, serif" font-size="12" letter-spacing=".08em">把课业，匀进七盏灯下</text>
+          <text x="274" y="128" fill="#8B271A" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="9.5" letter-spacing=".14em">${h(t('墨海书院 · 七日课'))}</text>
+          <text x="274" y="169" fill="#1A211D" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="31" letter-spacing=".06em">${h(t('七日课历'))}</text>
+          <text x="276" y="191" fill="#6B6659" font-family="FangSong, STFangsong, serif" font-size="12" letter-spacing=".08em">${h(t('把课业，匀进七盏灯下'))}</text>
 
           <g transform="rotate(2.5 448 128)">
             <rect x="437" y="104" width="28" height="46" fill="#A93322"/>
-            <text x="451" y="124" text-anchor="middle" fill="#F6EEDF" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="12">墨</text>
-            <text x="451" y="141" text-anchor="middle" fill="#F6EEDF" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="12">海</text>
+            <text x="451" y="124" text-anchor="middle" fill="#F6EEDF" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="12">${h(t('墨'))}</text>
+            <text x="451" y="141" text-anchor="middle" fill="#F6EEDF" font-family="Noto Serif SC, STZhongsong, SimSun, serif" font-size="12">${h(t('海'))}</text>
           </g>
 
           <path d="M222 211 H456" stroke="#1A211D" stroke-opacity=".22" stroke-width="1"/>
@@ -408,7 +421,7 @@
 
           <path d="M222 360 H456" stroke="#1A211D" stroke-opacity=".16" stroke-width="1"/>
 
-          <text x="224" y="386" fill="#8B271A" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="9.5" letter-spacing=".14em">七日课页</text>
+          <text x="224" y="386" fill="#8B271A" font-family="Noto Sans SC, Microsoft YaHei, sans-serif" font-size="9.5" letter-spacing=".14em">${h(t('七日课页'))}</text>
           <g transform="translate(224 398)">
             <rect x="0" y="0" width="22" height="27" fill="#A93322"/>
             <path d="M5 14 L10 19 L17 9" fill="none" stroke="#F6EEDF" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
@@ -430,8 +443,8 @@
             </g>
           </g>
 
-          <text x="224" y="449" fill="#6B6659" font-family="FangSong, STFangsong, serif" font-size="12" letter-spacing=".06em">日课有常，温故知新。</text>
-          <text x="456" y="449" text-anchor="end" fill="#8B271A" font-family="KaiTi, STKaiti, serif" font-size="11">— 墨海书院</text>
+          <text x="224" y="449" fill="#6B6659" font-family="FangSong, STFangsong, serif" font-size="12" letter-spacing=".06em">${h(t('日课有常，温故知新。'))}</text>
+          <text x="456" y="449" text-anchor="end" fill="#8B271A" font-family="KaiTi, STKaiti, serif" font-size="11">${h(t('— 墨海书院'))}</text>
         </g>
 
         <g filter="url(#planSmallShadow)">
@@ -466,7 +479,7 @@
 
   function lampFigure() {
     return `<svg viewBox="0 0 200 156" role="img" aria-labelledby="lamp-title">
-      <title id="lamp-title">一盏点着的旧油灯</title>
+      <title id="lamp-title">${h(t('一盏点着的旧油灯'))}</title>
       <defs>
         <radialGradient id="lampGlow" cx=".5" cy=".5" r=".5">
           <stop offset="0" stop-color="#F1CA82" stop-opacity=".34"/>
@@ -500,25 +513,25 @@
     const activity = activityData();
     const courseCount = state.courses.length;
     const examHeading = courseCount
-      ? `${cnNumber(courseCount)}门课，${cnNumber(courseCount)}块日程牌，<br>悬在日子的檐下。`
-      : "课历还空着，<br>等添一门课。";
+      ? `${t('{n}门课，{n2}块日程牌，', { n: cnNumber(courseCount), n2: cnNumber(courseCount) })}<br>${t('悬在日子的檐下。')}`
+      : `${t('课历还空着，')}<br>${t('等添一门课。')}`;
 
     return `<div id="qingdeng" data-page="plan">
       <header class="site-head">
         <div class="wrap site-head__inner">
-          <a class="brand" href="#home" aria-label="知屿行舟 · 墨海书院">
+          <a class="brand" href="#home" aria-label="${h(t('知屿行舟 · 墨海书院'))}">
             <span class="brand__disc" aria-hidden="true"><img src="assets/logo-mark.png" alt=""></span>
             <span class="brand__text">
-              <span class="brand__name">知屿行舟</span>
-              <span class="brand__sub">墨海书院 · 青灯课历</span>
+              <span class="brand__name">${h(t('知屿行舟'))}</span>
+              <span class="brand__sub">${h(t('墨海书院 · 青灯课历'))}</span>
             </span>
           </a>
-          <nav class="site-nav" aria-label="主导航">
-            <a href="${courseHref}">知屿</a>
-            <a href="${seaHref}">行海</a>
-            <a href="#shelf">观澜</a>
-            <a href="#plan" aria-current="page">复习计划</a>
-            <a href="#wrong">错题本</a>
+          <nav class="site-nav" aria-label="${h(t('主导航'))}">
+            <a href="${courseHref}">${h(t('知屿'))}</a>
+            <a href="${seaHref}">${h(t('行海'))}</a>
+            <a href="#shelf">${h(t('观澜'))}</a>
+            <a href="#plan" aria-current="page">${h(t('复习计划'))}</a>
+            <a href="#wrong">${h(t('错题本'))}</a>
           </nav>
           <p class="head-note">${exam.head}</p>
         </div>
@@ -527,26 +540,26 @@
       <section class="hero" aria-labelledby="plan-hero-title">
         <div class="wrap hero__inner">
           <div class="hero__copy">
-            <p class="kicker">复习计划 · 青灯课历</p>
-            <h1 id="plan-hero-title">把余下的日子，<br>排成一册课历。</h1>
-            <p class="hero__lede">把要温的考点、要校的错题，按轻重分进七日课业。今天只读今天这一页，读完再把灯移到明日。</p>
+            <p class="kicker">${h(t('复习计划 · 青灯课历'))}</p>
+            <h1 id="plan-hero-title">${h(t('把余下的日子，'))}<br>${h(t('排成一册课历。'))}</h1>
+            <p class="hero__lede">${h(t('把要温的考点、要校的错题，按轻重分进七日课业。今天只读今天这一页，读完再把灯移到明日。'))}</p>
             <div class="hero__actions">
-              <button type="button" class="btn btn--seal" data-qing="today">开始今日课业 →</button>
-              <a class="text-link" href="#wrong">去朱卷勘误，先校几处 →</a>
+              <button type="button" class="btn btn--seal" data-qing="today">${h(t('开始今日课业 →'))}</button>
+              <a class="text-link" href="#wrong">${h(t('去朱卷勘误，先校几处 →'))}</a>
             </div>
-            <dl class="hero__facts" aria-label="课历概况">
+            <dl class="hero__facts" aria-label="${h(t('课历概况'))}">
               ${exam.fact}
               <div>
-                <dt>今日可读</dt>
-                <dd><b data-fact="minutes">${minutes}</b> 分</dd>
+                <dt>${h(t('今日可读'))}</dt>
+                <dd><b data-fact="minutes">${minutes}</b>${h(t(' 分'))}</dd>
               </div>
               <div>
-                <dt>待校错题</dt>
-                <dd><b data-fact="errors">${wrong}</b> 道</dd>
+                <dt>${h(t('待校错题'))}</dt>
+                <dd><b data-fact="errors">${wrong}</b>${h(t(' 道'))}</dd>
               </div>
               <div>
-                <dt>余下课业</dt>
-                <dd><b data-fact="remaining">${pending}</b> 点</dd>
+                <dt>${h(t('余下课业'))}</dt>
+                <dd><b data-fact="remaining">${pending}</b>${h(t(' 点'))}</dd>
               </div>
             </dl>
           </div>
@@ -560,10 +573,10 @@
             <span class="paper__binding" aria-hidden="true"></span>
             <header class="paper__head">
               <div class="paper__label">
-                <span class="red-tab" aria-hidden="true">课</span>
+                <span class="red-tab" aria-hidden="true">${h(t('课'))}</span>
                 <div>
-                  <p class="kicker">七日课业表</p>
-                  <h2 id="plan-paper-title">把七日课业，<br>匀进每一盏灯下。</h2>
+                  <p class="kicker">${h(t('七日课业表'))}</p>
+                  <h2 id="plan-paper-title">${h(t('把七日课业，'))}<br>${h(t('匀进每一盏灯下。'))}</h2>
                 </div>
               </div>
               <p class="paper__meta" id="planPaperMeta">${firstDay.paperMetaHTML}</p>
@@ -572,12 +585,12 @@
             <section class="week-block" aria-labelledby="week-title">
               <div class="section-head">
                 <div>
-                  <p class="kicker">先看七日</p>
-                  <h2 id="week-title">从今日起，一日一页。</h2>
+                  <p class="kicker">${h(t('先看七日'))}</p>
+                  <h2 id="week-title">${h(t('从今日起，一日一页。'))}</h2>
                 </div>
-                <p class="section-note">点一页，翻到那一日的课业。今日读不完的，明日接着读。</p>
+                <p class="section-note">${h(t('点一页，翻到那一日的课业。今日读不完的，明日接着读。'))}</p>
               </div>
-              <div class="week-strip" id="weekStrip" role="group" aria-label="选择七日中的一天">${weekStripHTML()}</div>
+              <div class="week-strip" id="weekStrip" role="group" aria-label="${h(t('选择七日中的一天'))}">${weekStripHTML()}</div>
             </section>
 
             <div class="plan-grid">
@@ -595,45 +608,45 @@
                     <span id="dayProgressLabel">${firstDay.progressLabel}</span>
                     <span id="dayProgressText">${firstDay.progressText}</span>
                   </div>
-                  <div class="progress-rail" role="progressbar" aria-label="课业批改进度" aria-valuemin="0" aria-valuemax="${firstDay.progressMax}" aria-valuenow="${firstDay.progressNow}" aria-valuetext="${h(firstDay.progressText)}"${firstDay.progressFuture ? " hidden" : ""}>
+                  <div class="progress-rail" role="progressbar" aria-label="${h(t('课业批改进度'))}" aria-valuemin="0" aria-valuemax="${firstDay.progressMax}" aria-valuenow="${firstDay.progressNow}" aria-valuetext="${h(firstDay.progressText)}"${firstDay.progressFuture ? " hidden" : ""}>
                     <span id="progressFill" style="width:${firstDay.progressPercent}%"></span>
                   </div>
                   <div class="day-progress__foot">
                     <span id="dayRemaining">${firstDay.remainingText}</span>
-                    <a class="quiet-link" href="#wrong">去朱卷勘误再校一遍 →</a>
+                    <a class="quiet-link" href="#wrong">${h(t('去朱卷勘误再校一遍 →'))}</a>
                   </div>
                 </div>
               </section>
 
-              <aside class="plan-side" aria-label="灯下的安排">
+              <aside class="plan-side" aria-label="${h(t('灯下的安排'))}">
                 <article class="lamp-card">
-                  <p class="kicker">灯下课业</p>
-                  <h3>一盏灯，读完这一页。</h3>
+                  <p class="kicker">${h(t('灯下课业'))}</p>
+                  <h3>${h(t('一盏灯，读完这一页。'))}</h3>
                   <div class="lamp-card__figure">${lampFigure()}</div>
-                  <p class="lamp-card__time"><b data-plan-minutes>${minutes}</b><span>分钟 · 每日可读</span></p>
-                  <p class="lamp-card__note">不求把整本书翻完，<br>只求把今天这一页读透。</p>
+                  <p class="lamp-card__time"><b data-plan-minutes>${minutes}</b><span>${h(t('分钟 · 每日可读'))}</span></p>
+                  <p class="lamp-card__note">${h(t('不求把整本书翻完，'))}<br>${h(t('只求把今天这一页读透。'))}</p>
                 </article>
 
                 <article class="rhythm-card">
-                  <p class="kicker">温书节律</p>
-                  <h3>隔一日，隔三日，再回看。</h3>
-                  <ol class="rhythm-line" aria-label="复习间隔：一日、三日、七日、十四日">
-                    <li><b>1</b><span>日后</span></li>
-                    <li><b>3</b><span>日后</span></li>
-                    <li><b>7</b><span>日后</span></li>
-                    <li><b>14</b><span>日后</span></li>
+                  <p class="kicker">${h(t('温书节律'))}</p>
+                  <h3>${h(t('隔一日，隔三日，再回看。'))}</h3>
+                  <ol class="rhythm-line" aria-label="${h(t('复习间隔：一日、三日、七日、十四日'))}">
+                    <li><b>1</b><span>${h(t('日后'))}</span></li>
+                    <li><b>3</b><span>${h(t('日后'))}</span></li>
+                    <li><b>7</b><span>${h(t('日后'))}</span></li>
+                    <li><b>14</b><span>${h(t('日后'))}</span></li>
                   </ol>
-                  <p>练对一次，并不会立刻忘掉；<br>但要在快要忘的时候，正好再见一面。</p>
-                  <p class="rhythm-card__motto">急不得，也断不得。</p>
+                  <p>${h(t('练对一次，并不会立刻忘掉；'))}<br>${h(t('但要在快要忘的时候，正好再见一面。'))}</p>
+                  <p class="rhythm-card__motto">${h(t('急不得，也断不得。'))}</p>
                 </article>
 
                 <article class="activity-card">
                   <div class="activity-card__head">
                     <div>
-                      <p class="kicker">近七日</p>
-                      <h3>每日温书，像竹节一样长。</h3>
+                      <p class="kicker">${h(t('近七日'))}</p>
+                      <h3>${h(t('每日温书，像竹节一样长。'))}</h3>
                     </div>
-                    <p class="activity-card__total"><b id="activityTotal">${activity.total}</b><span>次温书</span></p>
+                    <p class="activity-card__total"><b id="activityTotal">${activity.total}</b><span>${h(t('次温书'))}</span></p>
                   </div>
                   <div class="bamboo-chart bars" id="activityChart" role="img" aria-label="${h(activityAria())}">${activityHTML()}</div>
                 </article>
@@ -641,8 +654,8 @@
             </div>
 
             <footer class="paper__foot">
-              <p>课业有定，心火不熄。<br>今日读完，明日这一页自会翻开。</p>
-              <span class="seal" aria-hidden="true">墨海</span>
+              <p>${h(t('课业有定，心火不熄。'))}<br>${h(t('今日读完，明日这一页自会翻开。'))}</p>
+              <span class="seal" aria-hidden="true">${h(t('墨海'))}</span>
             </footer>
           </article>
         </div>
@@ -652,26 +665,26 @@
         <div class="wrap">
           <div class="band-head">
             <div>
-              <p class="kicker">试程</p>
+              <p class="kicker">${h(t('试程'))}</p>
               <h2 id="exam-title">${examHeading}</h2>
             </div>
-            <p class="band-head__note">按开考先后排。每门课的目标、已练对与每日可读时长，都写在这块日程牌上。</p>
+            <p class="band-head__note">${h(t('按开考先后排。每门课的目标、已练对与每日可读时长，都写在这块日程牌上。'))}</p>
           </div>
           <div class="exam-plaques" id="examPlaques">${examPlaquesHTML()}</div>
-          <p class="band-note">考试是日子的界碑，不是催命的鼓点。把每一页读完，比把每一天数完更要紧。</p>
+          <p class="band-note">${h(t('考试是日子的界碑，不是催命的鼓点。把每一页读完，比把每一天数完更要紧。'))}</p>
         </div>
       </section>
 
       <footer class="site-foot">
         <div class="wrap site-foot__inner">
-          <p class="site-foot__mark">墨海书院 · 青灯课历</p>
-          <p class="site-foot__note">复习计划与错题本的真实工作台。考期、已练对和学习记录，都来自你的工作区。</p>
-          <nav class="site-foot__nav" aria-label="页脚导航">
-            <a href="#plan">青灯课历</a>
-            <a href="#wrong">朱卷勘误</a>
-            <a href="#tide">记忆潮汐</a>
-            <a href="#shelf">观澜</a>
-            <a href="#home">我的资料</a>
+          <p class="site-foot__mark">${h(t('墨海书院 · 青灯课历'))}</p>
+          <p class="site-foot__note">${h(t('复习计划与错题本的真实工作台。考期、已练对和学习记录，都来自你的工作区。'))}</p>
+          <nav class="site-foot__nav" aria-label="${h(t('页脚导航'))}">
+            <a href="#plan">${h(t('青灯课历'))}</a>
+            <a href="#wrong">${h(t('朱卷勘误'))}</a>
+            <a href="#tide">${h(t('记忆潮汐'))}</a>
+            <a href="#shelf">${h(t('观澜'))}</a>
+            <a href="#home">${h(t('我的资料'))}</a>
           </nav>
         </div>
       </footer>

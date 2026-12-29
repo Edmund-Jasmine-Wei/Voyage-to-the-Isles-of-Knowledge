@@ -38,13 +38,13 @@ const folioView=(()=>{
  const noteKey=(c,item)=>'note.'+c.id+'.'+item.p.id;
  const readNote=(c,item)=>pref(noteKey(c,item))||'';
  function noteText(c,item){
-  return readNote(c,item)||'这一张，最容易和什么混淆？写下你的记忆提示。';
+  return readNote(c,item)||t('这一张，最容易和什么混淆？写下你的记忆提示。');
  }
  function noteEditor(c,item){
   pop('这张闪卡的随手记',`<form class="stack" id="folio-editor">
-   <label class="field">${h(questionWord(item))}<textarea name="memo" rows="5" autofocus maxlength="600" placeholder="写下记忆方法，或容易混淆的地方">${h(readNote(c,item))}</textarea></label>
-   <p class="dim">笔记仅保存在当前浏览器，清空后保存即可删除内容。</p>
-   <div class="actions">${btn('close','取消','','white')}<button type="submit" class="btn primary">保存笔记</button></div>
+   <label class="field">${h(questionWord(item))}<textarea name="memo" rows="5" autofocus maxlength="600" placeholder="${h(t('写下记忆方法，或容易混淆的地方'))}">${h(readNote(c,item))}</textarea></label>
+   <p class="dim">${h(t('笔记仅保存在当前浏览器，清空后保存即可删除内容。'))}</p>
+   <div class="actions">${btn('close','取消','','white')}<button type="submit" class="btn primary">${h(t('保存笔记'))}</button></div>
   </form>`);
   $('#folio-editor').onsubmit=e=>{
    e.preventDefault();
@@ -65,22 +65,22 @@ const folioView=(()=>{
  function face(item){
   const question=questionWord(item), back=item.flipped;
   const display=back?keyOf(item):question,term=back?'':lead(question),retry=missed(item.p);
-  const label=back?'翻回问题':'翻看答案';
-  const title=back?'参考答案':retry?'错题重练':'考点回顾';
-  return `<button class="q-flash d-plane ${back?'d-side-b':''}" type="button" data-do="flip" aria-label="${label}" aria-describedby="folio-text">
-    <span class="d-card-tag ${back||!retry?'d-fresh':''}">${ico(!back&&retry?'flag':'book',16)}${title}</span>
+  const label=back?t('翻回问题'):t('翻看答案');
+  const title=back?t('参考答案'):retry?t('错题重练'):t('考点回顾');
+  return `<button class="q-flash d-plane ${back?'d-side-b':''}" type="button" data-do="flip" aria-label="${h(label)}" aria-describedby="folio-text">
+    <span class="d-card-tag ${back||!retry?'d-fresh':''}">${ico(!back&&retry?'flag':'book',16)}${h(title)}</span>
     ${back?`<span class="d-reminder">${h(question)}</span>`:''}
     ${term?`<span class="d-term ${term.length>4?'d-long':''}">${h(term)}${underline}</span>`:''}
     <span id="folio-text" class="${term?'d-prompt':'d-subject'} ${display.length>75?'long':''}" aria-live="polite">${h(display)}</span>
     ${!term&&!back?`<span class="d-rule">${underline}</span>`:''}
-    <span class="d-turn">${ico('flip',15)}${back?'翻回问题':'点击翻面'}</span>
+    <span class="d-turn">${ico('flip',15)}${back?h(t('翻回问题')):h(t('点击翻面'))}</span>
    </button>`;
  }
  function row(a,item,index){
   const result=a.results[index], mark=result?.ok?'ok':result?'again':'todo',current=index===a.i;
-  const label=result?result.ok?'已记住，查看回顾':'未记住，查看回顾':current?'查看当前卡片':'先练这张';
+  const label=result?result.ok?t('已记住，查看回顾'):t('未记住，查看回顾'):current?t('查看当前卡片'):t('先练这张');
   const text=questionWord(item);
-  return `<button type="button" data-folio-card="${index}" data-mark="${mark}" ${current?'aria-current="step"':''} title="${h(text)}" aria-label="${label}，${h(text)}">
+  return `<button type="button" data-folio-card="${index}" data-mark="${mark}" ${current?'aria-current="step"':''} title="${h(text)}" aria-label="${h(label)}${h(t('，'))}${h(text)}">
    <span class="d-bubble">${result?ico(result.ok?'check':'flip',13):''}</span>
    <span class="d-item-text">${h(text)}</span>${current?`<span class="d-current">${ico('right',16)}</span>`:''}
   </button>`;
@@ -115,7 +115,7 @@ const folioView=(()=>{
   const {c,items,i,results}=a,item=items[i],last=i===items.length-1;
   return `<div class="quiz" id="folio">
    <div class="d-desk">
-    <section class="d-book" aria-label="闪卡背诵">
+    <section class="d-book" aria-label="${h(t('闪卡背诵'))}">
      <div class="d-sheet">
       <div class="d-coils" aria-hidden="true">${'<i></i>'.repeat(11)}</div>
       <div class="d-course">
@@ -124,7 +124,7 @@ const folioView=(()=>{
         <h1><span title="${h(c.name)}">${h(c.name)}</span>${marker}</h1>
         ${c.exam?`<span class="d-deadline">${deadline(c)}</span>`:''}
        </div>
-       <div class="d-counts" role="progressbar" aria-label="当前闪卡" aria-valuemin="1" aria-valuemax="${items.length}" aria-valuenow="${i+1}"><b>${i+1}</b> / ${items.length}</div>
+       <div class="d-counts" role="progressbar" aria-label="${h(t('当前闪卡'))}" aria-valuemin="1" aria-valuemax="${items.length}" aria-valuenow="${i+1}"><b>${i+1}</b> / ${items.length}</div>
       </div>
       <div class="d-stack">${face(item)}<div class="d-tape" aria-hidden="true"></div>${puffin}</div>
       <div class="d-card-tools">${quizControls(item,c,null,false,last)}</div>
@@ -134,11 +134,11 @@ const folioView=(()=>{
     <aside class="d-aside">
      <section class="d-sticky">
       <div class="d-tape" aria-hidden="true"></div>
-      <div class="d-note-head"><h2>随手记</h2><button type="button" data-folio-edit aria-label="编辑本张笔记" title="编辑本张笔记">${ico('edit')}</button></div>
+      <div class="d-note-head"><h2>${h(t('随手记'))}</h2><button type="button" data-folio-edit aria-label="${h(t('编辑本张笔记'))}" title="${h(t('编辑本张笔记'))}">${ico('edit')}</button></div>
       <p class="d-note-text">${h(noteText(c,item))}</p>${sketch}
      </section>
      <section class="d-queue">
-      <div class="d-listhead"><h2>本轮闪卡</h2><span aria-live="polite">已复习 ${results.length} / ${items.length}</span></div>
+      <div class="d-listhead"><h2>${h(t('本轮闪卡'))}</h2><span aria-live="polite">${h(t('已复习 {done} / {total}',{done:results.length,total:items.length}))}</span></div>
       <div class="d-items">${items.map((entry,index)=>row(a,entry,index)).join('')}</div>
      </section>
     </aside>

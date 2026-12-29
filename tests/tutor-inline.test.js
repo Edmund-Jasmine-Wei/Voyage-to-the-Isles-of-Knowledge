@@ -12,6 +12,12 @@ const vm = require('node:vm');
 
 const pub = n => fs.readFileSync(path.join(__dirname, '../public/' + n), 'utf8');
 const tutor = pub('tutor.js');
+// i18n 内页批：tutor.js 文案已接 t()（core.js t 的 zh 恒等直通语义）；裸 vm 沙箱按同款补恒等桩。
+const tStub = (s, vars) => {
+  let out = String(s == null ? '' : s);
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m0, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m0);
+  return out;
+};
 
 function sliceIndented(src, name) {
   const m = src.match(new RegExp('(?:async )?function ' + name + '\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n  \\}'));
@@ -23,6 +29,7 @@ function pureEnv(extra = {}) {
   const code = PURE.map(n => sliceIndented(tutor, n)).join('\n') + '\n({' + PURE.join(',') + '})';
   return vm.runInNewContext(code, {
     h: v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
+    t: tStub,
     shortTitle: s => String(s || '').split(' · ')[0].slice(0, 22),
     dctx: { course: { points: [{ id: 'p1', body: '这是解析' }] } },
     planWritable: c => !!c && c.sample == null,
@@ -81,6 +88,7 @@ test('回写：真实课走 mark（single/flash），示例/游客不调用 mark
       masteryOf: pt => pt._m || 0,
       planWritable: c => !!c && c.sample == null,
       guestMode: false,
+      t: tStub,
       ...extra,
     };
     bag.__code = fnSrc + '\n({inlineRecord})';
@@ -188,7 +196,7 @@ test('接线：抽屉委托点击/提交/翻面/自评，结果对象挂状态�
     'renderQuizItem', 'renderFlashCard', 'inlineAnswerPick', 'inlineAnswerFill', 'inlineFlip', 'inlineRate', 'inlineRecord',
     'data-as-opt', 'data-as-fill', 'data-as-flip', 'data-as-rate', 'x._ans', 'x._rate', 'hit.x._flip = !hit.x._flip',
     "mark(c, pt, ok, attempt, mode, null)", "'single'", "'flash'", '记住了', '没记住',
-    '已同步：知屿 · ${kp} 掌握度 ${delta}　｜　今日课业已更新', '错题本 +1', '示例课仅预览 · 不写入记录', '游客模式仅预览 · 不写入记录',
+    "t('已同步：知屿 · {kp} 掌握度 {delta}　｜　今日课业已更新',{kp,delta})", '错题本 +1', '示例课仅预览 · 不写入记录', '游客模式仅预览 · 不写入记录',
     '练习记录未写入', '正在写入记录…',
     "out.results.map((r, ri) => renderToolCard(r, ri))", 'think._out = out', 'think._out = {', 'delete think._out',
   ]) {

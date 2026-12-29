@@ -80,7 +80,7 @@ async function launchStudy(c,mode,p,subset){
   if(!path&&mode!=='today'&&items.length===10)break;
  }
  // 离线快照下失败=未缓存（不是网络坏了）：话术必须精确到"联网打开一次即可离线使用"（offline-mode D9）。
- if(failed)notify(typeof offlineSnapshot!=='undefined'&&offlineSnapshot?`本组有 ${failed} 个考点题目尚未缓存，已用摘要派生题面兜底练习；联网打开一次即可离线使用。`:`${failed} 个考点的题目装载失败，本组已用现有内容兜底。`,6000);
+ if(failed)notify(typeof offlineSnapshot!=='undefined'&&offlineSnapshot?t('本组有 {n} 个考点题目尚未缓存，已用摘要派生题面兜底练习；联网打开一次即可离线使用。',{n:failed}):t('{n} 个考点的题目装载失败，本组已用现有内容兜底。',{n:failed}),6000);
  beginQuiz(c,mode,items,null,continuation); // 空组时它自己中文提示并原地停留
  return items.length>0;
 }
@@ -99,7 +99,7 @@ async function launchTypeStudy(c,qtype){
    if(items.length>=10)break; // 够一组成即止：按需逐点，不做全课扫描
   }
  }
- if(failed)notify(`${failed} 个考点的题目装载失败，可用题以现有内容兜底。`,6000);
+ if(failed)notify(t('{n} 个考点的题目装载失败，可用题以现有内容兜底。',{n:failed}),6000);
  if(!items.length){notify('这门课还没有该题型的题目。');return false}
  beginQuiz(c,'type',items.sort(()=>Math.random()-.5).slice(0,10),qtype);
  return true;
@@ -107,7 +107,7 @@ async function launchTypeStudy(c,qtype){
 function questionWord(s){return s.format==='flash'?s.card.front:s.q.stem}
 function answerList(q){return Array.isArray(q.answer)?q.answer:[q.answer]}
 function keyOf(s){return s.format==='flash'?s.card.back:answerList(s.q).join('、')}
-function formatName(s){return s.format==='flash'?'闪卡':s.format==='fill'?'填空题':typeNames[s.q?.type]||'练习题'}
+function formatName(s){return t(s.format==='flash'?'闪卡':s.format==='fill'?'填空题':typeNames[s.q?.type]||'练习题')}
 function examTime(){
  const left=Math.max(0,Math.ceil((practice.deadline-Date.now())/1000));
  return [Math.floor(left/60),left%60].map(n=>String(n).padStart(2,'0')).join(':');
@@ -126,30 +126,30 @@ function quizOptions(s,result){
    <span class="q-letter">${String.fromCharCode(65+k)}</span><span class="pre">${h(v)}</span>
    <span class="q-mark">${indicator}</span></button>`;
  });
- return `<div class="answers" role="group" aria-label="${multi?'可多选':'请选择一项'}">${options.join('')}</div>`;
+ return `<div class="answers" role="group" aria-label="${h(t(multi?'可多选':'请选择一项'))}">${options.join('')}</div>`;
 }
 function quizAnswer(s){
  const q=s.q;
- return `<div class="q-answer"><strong>参考答案</strong><p class="pre">${h(keyOf(s))}</p>
- ${q?.keyPoints?.length?`<strong>得分要点</strong><ol>${q.keyPoints.map(k=>`<li>${h(k)}</li>`).join('')}</ol>`:''}
- ${q?.explanation?`<strong>解析</strong><p class="pre">${h(q.explanation)}</p>`:''}</div>`;
+ return `<div class="q-answer"><strong>${h(t('参考答案'))}</strong><p class="pre">${h(keyOf(s))}</p>
+ ${q?.keyPoints?.length?`<strong>${h(t('得分要点'))}</strong><ol>${q.keyPoints.map(k=>`<li>${h(k)}</li>`).join('')}</ol>`:''}
+ ${q?.explanation?`<strong>${h(t('解析'))}</strong><p class="pre">${h(q.explanation)}</p>`:''}</div>`;
 }
 function quizFlash(s,c){
  const back=!!s.flipped;
- return `<div class="q-pile"><button data-do="flip" type="button" class="q-flash ${back?'q-reverse':''}" aria-label="${back?'翻回问题':'翻看答案'}">
-  <span class="q-flash-side">${ico('flash',17)}${back?'答案':'问题'}</span>
+ return `<div class="q-pile"><button data-do="flip" type="button" class="q-flash ${back?'q-reverse':''}" aria-label="${h(t(back?'翻回问题':'翻看答案'))}">
+  <span class="q-flash-side">${ico('flash',17)}${h(t(back?'答案':'问题'))}</span>
   <span class="q-flash-copy" aria-live="polite">
    ${back?`<span class="q-reminder pre">${h(questionWord(s))}</span>`:''}
    <span class="pre">${h(back?keyOf(s):questionWord(s))}</span>
   </span>
-  <span class="q-turn">${ico('flip',16)}${back?'翻回问题':'点击翻面'}</span>
+  <span class="q-turn">${ico('flip',16)}${h(t(back?'翻回问题':'点击翻面'))}</span>
  </button></div>${back?reference(c,s.p):''}`;
 }
 function quizFeedback(s,c,result){
- const status=result.ok?'回答正确':!result.attempt?'未作答':'回答有误';
+ const status=t(result.ok?'回答正确':!result.attempt?'未作答':'回答有误');
  return `<div class="feedback ${result.ok?'good':'bad'}" role="status" tabindex="-1">
-  <div class="q-verdict">${ico(result.ok?'circle':'flag',17)}${status}</div>
-  <div class="q-key"><span>正确答案</span><b class="pre">${h(keyOf(s))}</b></div>
+  <div class="q-verdict">${ico(result.ok?'circle':'flag',17)}${h(status)}</div>
+  <div class="q-key"><span>${h(t('正确答案'))}</span><b class="pre">${h(keyOf(s))}</b></div>
   ${s.q.explanation||s.p.body?`<p class="pre">${h(s.q.explanation||s.p.body)}</p>`:''}
   ${reference(c,s.p)}</div>`;
 }
@@ -164,7 +164,7 @@ function quizControls(s,c,result,mock,last){
  return btn('skip','不会','','white')+btn('submit',mock?(last?'交卷':'下一题'):'提交答案',mock&&!last?'arrow':'check');
 }
 function quizHints(s,result,mock,last){
- const key=(keyName,text)=>`<span><kbd>${keyName}</kbd>${text}</span>`;
+ const key=(keyName,text)=>`<span><kbd>${keyName}</kbd>${h(t(text))}</span>`;
  if(s.format==='flash'||s.format==='open'){
   if(!s.flipped)return key('Space',s.format==='flash'?'翻看答案':'查看参考答案');
   return key('←',s.format==='flash'?'没记住':'还需练习')+key('→',s.format==='flash'?'记住了':'答对了');
@@ -225,8 +225,8 @@ async function variantInQuiz(a){
 function quizView(){
  clearInterval(timer);
  const {c,i,mode,items,results,end}=practice,mock=mode==='mock';
- const top=`<div class="q-top"><button type="button" class="back" data-do="exit">${ico('left',16)}<span>${practice.returnTo?'返回行海':h(c.name)}</span></button>
-  <span class="q-mode">${practice.returnTo&&mode==='mix'?'串联练习':h(modes[mode])}</span></div>`;
+ const top=`<div class="q-top"><button type="button" class="back" data-do="exit">${ico('left',16)}<span>${practice.returnTo?h(t('返回行海')):h(c.name)}</span></button>
+  <span class="q-mode">${h(t(practice.returnTo&&mode==='mix'?'串联练习':modes[mode]))}</span></div>`;
  if(end)return `<div class="quiz">${top}${summaryView()}</div>`;
  const s=items[i],result=results[i],flash=s.format==='flash',open=s.format==='open',last=i===items.length-1;
  if(flash&&(mode==='flash'||mode==='type'&&practice.qtype==='flash')&&typeof folioView==='function')return folioView(practice);
@@ -243,18 +243,18 @@ function quizView(){
  const stem=flash?'':`<h1 class="qtext pre" tabindex="-1">${h(questionWord(s)).replace(/_{3,}/g,'<span class="q-gap">____</span>')}</h1>`;
  let body;
  if(flash)body=quizFlash(s,c);
- else if(open)body=s.flipped?`<div class="feedback" tabindex="-1">${quizAnswer(s)}${reference(c,s.p)}</div>`:'<p class="q-instruction">请先在纸上作答，再对照参考答案与得分要点自评。</p>';
+ else if(open)body=s.flipped?`<div class="feedback" tabindex="-1">${quizAnswer(s)}${reference(c,s.p)}</div>`:`<p class="q-instruction">${h(t('请先在纸上作答，再对照参考答案与得分要点自评。'))}</p>`;
  else if(s.choices)body=quizOptions(s,result);
- else body=`<input id="fill" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="输入你的答案" aria-label="填写答案" value="${h(result?.attempt||s.selected||'')}" ${result?'disabled':''}>`;
+ else body=`<input id="fill" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="${h(t('输入你的答案'))}" aria-label="${h(t('填写答案'))}" value="${h(result?.attempt||s.selected||'')}" ${result?'disabled':''}>`;
  return `<div class="quiz">${top}
-  <section class="panel q-sheet ${flash?'q-deck':''}" aria-label="练习题">
-   <div class="q-meta">${kind}${s.format==='multi'?'<span class="muted">选择所有正确项</span>':''}${time}${count}</div>
-   <div class="q-progress" role="progressbar" aria-label="当前题号" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${i+1}">${progress((i+1)/items.length*100)}</div>
+  <section class="panel q-sheet ${flash?'q-deck':''}" aria-label="${h(t('练习题'))}">
+   <div class="q-meta">${kind}${s.format==='multi'?`<span class="muted">${h(t('选择所有正确项'))}</span>`:''}${time}${count}</div>
+   <div class="q-progress" role="progressbar" aria-label="${h(t('当前题号'))}" aria-valuemin="0" aria-valuemax="${items.length}" aria-valuenow="${i+1}">${progress((i+1)/items.length*100)}</div>
    ${stem}${s.aiVariant?`<p class="muted q-variant-note">${h(t('AI 变式题，可能出错，请对照原文核查。'))}</p>`:''}${body}${result&&!flash&&!open?quizFeedback(s,c,result):''}
    <div class="actions q-actions">${quizControls(s,c,result,mock,last)}</div>
   </section>
   <div class="q-hints">${quizHints(s,result,mock,last)}</div>
-  ${mock?'<p class="q-exam-note">每题计入 1 分钟总时长，客观题交卷后统一显示答案。</p>':''}
+  ${mock?`<p class="q-exam-note">${h(t('每题计入 1 分钟总时长，客观题交卷后统一显示答案。'))}</p>`:''}
  </div>`;
 }
 // 罗盘串联用同一状态机，只换皮肤；无 compass 模块时自动退回普通练习页。
@@ -279,17 +279,17 @@ function summaryView(){
   btn('study','再来一组','flip','primary',`data-mode="${['flash','blank','mock'].includes(mode)?mode:'mix'}"`);
  return `<section class="panel q-summary">
   <div class="q-score" style="--percent:${pct}%"><b>${pct}<small>%</small></b></div>
-  <h1 class="q-outcome" tabindex="-1">本轮${flash?'记住':'答对'} ${ok} / ${results.length} ${flash?'张':'题'}</h1>
-  <p class="muted">${wrong?`还有 ${wrong} ${flash?'张闪卡':'道题'}可以重练。`:'全部通过，下一次复习会按间隔安排。'}</p>
+  <h1 class="q-outcome" tabindex="-1">${h(flash?t('本轮记住 {ok} / {total} 张',{ok,total:results.length}):t('本轮答对 {ok} / {total} 题',{ok,total:results.length}))}</h1>
+  <p class="muted">${wrong?h(flash?t('还有 {n} 张闪卡可以重练。',{n:wrong}):t('还有 {n} 道题可以重练。',{n:wrong})):h(t('全部通过，下一次复习会按间隔安排。'))}</p>
   ${streakLineHtml(results,'muted')/* D6 连对链：纯展示一行，措辞在 core 单点拼出 */}
   <div class="actions q-actions">${btn('exit',practice.returnTo?'返回行海':'返回课程','book','white')}${wrong?btn('retry',flash?'重练未记住的卡片':'重练本轮错题','flip'):repeat}</div>
  </section>
- <section class="panel q-review"><h2>本轮回顾</h2>
+ <section class="panel q-review"><h2>${h(t('本轮回顾'))}</h2>
  ${results.map((r,k)=>`<details>
-  <summary><span class="q-result ${r.ok?'good':'bad'}">${ico(r.ok?'circle':'flag',16)}${r.ok?'通过':'待练'}</span>
+  <summary><span class="q-result ${r.ok?'good':'bad'}">${ico(r.ok?'circle':'flag',16)}${h(t(r.ok?'通过':'待练'))}</span>
    <strong>${k+1}. ${h(questionWord(r))}</strong>${ico('down',16)}</summary>
   <div class="detail-body">
-   <p class="pre"><b>${r.format==='open'||r.format==='flash'?'自评':'你的回答'}</b>　${h(r.attempt||'未作答')}</p>
+   <p class="pre"><b>${h(t(r.format==='open'||r.format==='flash'?'自评':'你的回答'))}</b>　${h(r.attempt?t(r.attempt):t('未作答'))}</p>
    ${quizAnswer(r)}
    ${!r.q?.explanation&&r.p.body&&r.p.body!==keyOf(r)?`<p class="pre">${h(r.p.body)}</p>`:''}
    ${reference(c,r.p)}
@@ -337,7 +337,7 @@ function quizAction(action,d={}){
  if(action==='exit'){
   const destination=a.returnTo||'course/'+a.c.id;
   if(a.mode==='mock'&&!a.end){
-   confirmBox('退出限时测验','本轮尚未交卷，退出后不会记入学习记录。',()=>{
+   confirmBox('退出限时测验',h(t('本轮尚未交卷，退出后不会记入学习记录。')),()=>{
     if(practice!==a||a.end)return;
     if(Date.now()>=a.deadline)return finishExam();
     clearInterval(timer);navigate(destination);

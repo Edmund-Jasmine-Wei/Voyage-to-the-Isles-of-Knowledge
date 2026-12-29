@@ -40,7 +40,7 @@ test('行海阅读列渲染顺序：讲解 → 出题/练习动作 → 关联考
 
 test('行海：课程选择器可见、CSS 栅格/触控/对比与顺序配套', () => {
   const view = sea.slice(sea.indexOf('function seaView('), sea.indexOf('// In-place selection'));
-  assert.match(view, /<label class="v-course" title="切换课程"><span>\$\{h\(c\.name\)\}\$\{c\.sample!=null\?' · 示例':''\}<\/span>\$\{ico\('down',14\)\}<select id="choose-course"/,
+  assert.match(view, /<label class="v-course" title="\$\{h\(t\('切换课程'\)\)\}"><span>\$\{h\(c\.name\)\}\$\{c\.sample!=null\?` · \$\{h\(t\('示例'\)\)\}`:''\}<\/span>\$\{ico\('down',14\)\}<select id="choose-course"/,
     '课程名 + 下拉箭头 + 示例标注可见，select 仍覆在 label 上');
   for (const token of [
     '.v-course{gap:4px;font-size:13px;color:#b5c7df}',

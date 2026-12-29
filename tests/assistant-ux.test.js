@@ -8,6 +8,12 @@ const vm = require('node:vm');
 const pub = n => fs.readFileSync(path.join(__dirname, '../public/' + n), 'utf8');
 const tutor = pub('tutor.js');
 const css = pub('shell.css');
+// i18n 内页批：tutor.js 文案已接 t()（core.js t 的 zh 恒等直通语义）；裸 vm 沙箱按同款补恒等桩。
+const tStub = (s, vars) => {
+  let out = String(s == null ? '' : s);
+  if (vars) out = out.replace(/\{(\w+)\}/g, (m0, k) => Object.prototype.hasOwnProperty.call(vars, k) ? String(vars[k]) : m0);
+  return out;
+};
 
 function sliceIndented(src, name) {
   const m = src.match(new RegExp('(?:async )?function ' + name + '\\([^)]*\\)\\s*\\{[\\s\\S]*?\\n  \\}'));
@@ -18,7 +24,7 @@ function sliceIndented(src, name) {
 test('回答复制：Clipboard API + execCommand 兜底，复制按钮只出现在最终回答上', () => {
   for (const token of [
     'data-as-copy', "navigator.clipboard.writeText(text)", "document.execCommand('copy')",
-    'btn.textContent = ok ? \'已复制\' : \'复制失败\';', "复制失败，请长按回答文字手动复制。",
+    "btn.textContent = ok ? t('已复制') : t('复制失败');", "复制失败，请长按回答文字手动复制。",
     'const msg = btn.closest(\'.as-msg.ai\');', "think._out = out;"
   ]) assert.ok(tutor.includes(token), 'tutor.js 缺少 ' + token);
   const R = vm.runInNewContext([
@@ -30,7 +36,7 @@ test('回答复制：Clipboard API + execCommand 兜底，复制按钮只出现�
     sliceIndented(tutor, 'followUpsOf'),
     sliceIndented(tutor, 'renderAssistantMessage'),
     '({renderAssistantMessage})'
-  ].join('\n'), {});
+  ].join('\n'), { t: tStub });
   const out = {note:'', intro:'答案是 A', results:[{name:'search_kp', result:{courseId:'c1', rows:[{id:'p1', title:'标题一'}]}}]};
   const html = R.renderAssistantMessage(out);
   assert.ok(html.includes('data-as-copy'), '最终回答有复制按钮');
@@ -41,7 +47,7 @@ test('回答复制：Clipboard API + execCommand 兜底，复制按钮只出现�
 });
 
 test('引用回跳：考点/原文/错题/题目汇总、去重、最多 4 条且带课程 id', () => {
-  const C = vm.runInNewContext([sliceIndented(tutor, 'citationsOf'), '({citationsOf})'].join('\n'), {shortTitle: x => String(x || '')});
+  const C = vm.runInNewContext([sliceIndented(tutor, 'citationsOf'), '({citationsOf})'].join('\n'), {shortTitle: x => String(x || ''), t: tStub});
   const cites = C.citationsOf([
     {name:'search_kp', result:{courseId:'c1', rows:[{id:'p1', title:'甲一'}, {id:'p2', title:'甲二'}, {id:'p3', title:'甲三'}]}},
     {name:'search_source', result:{courseId:'c1', hits:[{id:'p1', title:'甲一'}, {id:'p4', title:'甲四'}]}},
@@ -61,7 +67,7 @@ test('引用回跳：考点/原文/错题/题目汇总、去重、最多 4 条�
 });
 
 test('快捷追问：按工具结果生成，不重复且最多 3 个', () => {
-  const F = vm.runInNewContext([sliceIndented(tutor, 'followUpsOf'), '({followUpsOf})'].join('\n'), {});
+  const F = vm.runInNewContext([sliceIndented(tutor, 'followUpsOf'), '({followUpsOf})'].join('\n'), {t: tStub});
   assert.deepEqual(Array.from(F.followUpsOf({results:[{name:'create_quiz'}]}), x => x.q), ['再来几道', '详细说说']);
   assert.deepEqual(Array.from(F.followUpsOf({results:[{name:'generate_flashcards'}]}), x => x.q), ['再来几张', '详细说说']);
   assert.deepEqual(Array.from(F.followUpsOf({results:[{name:'search_kp'}, {name:'search_source'}]}), x => x.q), ['详细说说']);
@@ -101,7 +107,7 @@ test('清空对话：中止在途回答并复位输入框，防止流式回来�
   assert.ok(reset.includes('ctx.last = null;'), '清空重置追问上下文');
   assert.ok(reset.includes('chat.scrollTop = 0;'), '清空回到顶部');
   assert.ok(reset.includes('inp.focus({preventScroll:true})'), '清空后聚焦输入框');
-  assert.ok(tutor.includes('aria-label="清空当前对话"'));
+  assert.ok(tutor.includes("aria-label=\"${h(t('清空当前对话'))}\""), '清空按钮 aria 经 t() 接线');
   assert.ok((tutor.match(/ctx\.turn !== turn/g) || []).length >= 4, '流式回调/结果/异常/finally 都检查回合号');
   assert.ok(tutor.includes('turn:0'), '新开抽屉初始化回合号');
 });

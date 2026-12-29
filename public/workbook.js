@@ -33,7 +33,7 @@ const symbols=[
  }
  function view(){
   const courses=state.courses.filter(c=>c.points.some(missed));
-  if(!courses.length)return '<section class="panel wb-empty"><h1>错题本</h1>'+empty('circle','目前没有待练的错题','答错或没记住的考点会自动收在这里。',btn('home','查看课程','book'))+'</section>';
+  if(!courses.length)return `<section class="panel wb-empty"><h1>${h(t('错题本'))}</h1>`+empty('circle','目前没有待练的错题','答错或没记住的考点会自动收在这里。',btn('home','查看课程','book'))+'</section>';
   folded=new Set();
   all=courses.flatMap((c,index)=>c.points.filter(missed).map(p=>({c,p,tint:index%3,last:p.track.last,s:prepare(p)})));
   all.forEach((v,i)=>{v.i=i});
@@ -41,19 +41,19 @@ const symbols=[
   const co=getCourse(route[1])||selectedCourse();
   item=all.find(v=>v.c===co&&v.p.id===route[2])||all.find(v=>v.c===co)||all[0];
   rememberCourse(item.c);
-  return `<section id="wb" aria-label="错题练习">
+  return `<section id="wb" aria-label="${h(t('错题练习'))}">
     <aside class="wb-register">
-     <div class="wb-row wb-head"><h1>错题本</h1><span id="wb-count"></span>
-      <button class="icon wb-close" data-wb="close" aria-label="关闭错题目录">${ico('close')}</button></div>
+     <div class="wb-row wb-head"><h1>${h(t('错题本'))}</h1><span id="wb-count"></span>
+      <button class="icon wb-close" data-wb="close" aria-label="${h(t('关闭错题目录'))}">${ico('close')}</button></div>
      <div class="wb-tools">
-      <label class="search">${ico('search',17)}<input type="search" id="wb-search" placeholder="搜索错题" aria-label="搜索错题"></label>
-      <label class="wb-filter" title="筛选课程">${ico('sort',18)}<select id="wb-filter" aria-label="筛选错题课程">${pick([['','全部课程'],...courses.map(c=>[c.id,c.name])],'')}</select></label>
+      <label class="search">${ico('search',17)}<input type="search" id="wb-search" placeholder="${h(t('搜索错题'))}" aria-label="${h(t('搜索错题'))}"></label>
+      <label class="wb-filter" title="${h(t('筛选课程'))}">${ico('sort',18)}<select id="wb-filter" aria-label="${h(t('筛选错题课程'))}">${pick([['','全部课程'],...courses.map(c=>[c.id,c.name])],'')}</select></label>
      </div>
      <div id="wb-list"></div>
      <div class="wb-row wb-progress"></div>
     </aside>
     <div class="wb-desk"><div id="wb-bar"></div><article class="wb-paper"></article></div>
-    <dialog class="wb-drawer" aria-label="错题目录"></dialog>
+    <dialog class="wb-drawer" aria-label="${h(t('错题目录'))}"></dialog>
   </section>`;
  }
  function directory(){
@@ -68,12 +68,12 @@ const symbols=[
    </button><div ${folded.has(c)?'hidden':''}>
     ${rows.map(x=>`<button class="wb-entry" data-wb="select" data-key="${x.i}" data-kp="${h(pointKpId(x.p))}" aria-current="${x===item}">
      <span class="wb-num ${x.result?(x.result.ok?'pass':'fail'):''}">${x.result?ico(x.result.ok?'check':'close',16):String(x.i+1).padStart(2,'0')}</span>
-     <span><b>${h(x.p.title?.split(' · ')[0]||front(x))}</b><small>${h(x.p.section||sourceOf(c,x.p)?.name||'')} · ${h(pointKpId(x.p))} · 掌握度 ${pointMastery(x.p)}%</small></span>
+     <span><b>${h(x.p.title?.split(' · ')[0]||front(x))}</b><small>${h(x.p.section||sourceOf(c,x.p)?.name||'')} · ${h(pointKpId(x.p))} · ${h(t('掌握度 {n}%',{n:pointMastery(x.p)}))}</small></span>
      ${x.flag?ico('flag',15):''}</button>`).join('')}
-   </div>`).join('')||'<p class="wb-none">没有匹配的错题</p>';
+   </div>`).join('')||`<p class="wb-none">${h(t('没有匹配的错题'))}</p>`;
   $('#wb-count').textContent=shown.length;
   const done=all.filter(x=>x.result).length;
-  $('.wb-progress').innerHTML=`<span>本轮已练 ${done} / ${all.length}</span>${progress(100*done/all.length)}`;
+  $('.wb-progress').innerHTML=`<span>${h(t('本轮已练 {done} / {total}',{done,total:all.length}))}</span>${progress(100*done/all.length)}`;
  }
  function ready(s){
   return s.format==='multi'?!!s.picked?.size:!!s.selected?.trim();
@@ -84,50 +84,50 @@ const symbols=[
   const stem=h(front(row)).replace(/([?!.])\s+(?=[\u4e00-\u9fff])/,'$1<br><span class="wb-translation">');
   let reply='',actions='';
   if(!s){
-   reply=`<p class="pre">${h(p.body)}</p><a class="textlink" href="#atlas/${h(c.id)}/${h(p.id)}">去知屿查看考点 ${ico('arrow',16)}</a>`;
+   reply=`<p class="pre">${h(p.body)}</p><a class="textlink" href="#atlas/${h(c.id)}/${h(p.id)}">${h(t('去知屿查看考点'))} ${ico('arrow',16)}</a>`;
   }else if(self){
    if(s.flipped)reply=quizAnswer(s);
-   else reply='<p class="muted">先尝试回忆，再对照答案自评。</p>';
+   else reply=`<p class="muted">${h(t('先尝试回忆，再对照答案自评。'))}</p>`;
   }else if(s.choices){
    reply=quizOptions(s,result).replaceAll('data-do="answer"','data-wb="pick"');
   }else{
-   reply=`<input id="wb-fill" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="输入你的答案" aria-label="填写答案" value="${h(s.selected||'')}" ${result?'disabled':''}>`;
+   reply=`<input id="wb-fill" autocomplete="off" spellcheck="false" enterkeyhint="done" placeholder="${h(t('输入你的答案'))}" aria-label="${h(t('填写答案'))}" value="${h(s.selected||'')}" ${result?'disabled':''}>`;
   }
-  if(result)actions=`${!result.ok?`<button class="btn white" data-wb="variant">${ico('ai',16)} ${h(t('变式一练'))}</button>`:''}<button class="btn white" data-wb="retry">再练一次</button><button class="btn primary" data-wb="forward">${idx===shown.length-1?'本轮小结':'下一题'} ${ico('arrow',16)}</button>`;
-  else if(self)actions=s.flipped?`<button class="btn white" data-wb="forgot">还需练习</button><button class="btn primary" data-wb="knew">${s.format==='flash'?'记住了':'答对了'}</button>`:
-   `<button class="btn primary" data-wb="flip">${ico('flip',16)} ${s.format==='flash'?'翻看答案':'查看参考答案'}</button>`;
-  else if(s)actions=`<button class="btn white" data-wb="skip">不会</button><button class="btn primary" data-wb="submit" ${ready(s)?'':'disabled'}>提交答案</button>`;
+  if(result)actions=`${!result.ok?`<button class="btn white" data-wb="variant">${ico('ai',16)} ${h(t('变式一练'))}</button>`:''}<button class="btn white" data-wb="retry">${h(t('再练一次'))}</button><button class="btn primary" data-wb="forward">${idx===shown.length-1?h(t('本轮小结')):h(t('下一题'))} ${ico('arrow',16)}</button>`;
+  else if(self)actions=s.flipped?`<button class="btn white" data-wb="forgot">${h(t('还需练习'))}</button><button class="btn primary" data-wb="knew">${s.format==='flash'?h(t('记住了')):h(t('答对了'))}</button>`:
+   `<button class="btn primary" data-wb="flip">${ico('flip',16)} ${s.format==='flash'?h(t('翻看答案')):h(t('查看参考答案'))}</button>`;
+  else if(s)actions=`<button class="btn white" data-wb="skip">${h(t('不会'))}</button><button class="btn primary" data-wb="submit" ${ready(s)?'':'disabled'}>${h(t('提交答案'))}</button>`;
   const art=c.sample??(/数学|物理|统计/.test(c.name)?1:/管理|政治|历史|法律/.test(c.name)?2:0);
   return `<div class="wb-row wb-intro">
-    <div><b>${h(c.name)}　·　${s?h(formatName(s)):'考点'}${row.variant?` <span class="chip gray">${h(t('变式题'))}</span>`:''}</b><p>${h(p.section)}　·　${h(pointKpId(p))}　·　掌握度 ${pointMastery(p)}%</p></div>
+    <div><b>${h(c.name)}　·　${s?h(t(formatName(s))):h(t('考点'))}${row.variant?` <span class="chip gray">${h(t('变式题'))}</span>`:''}</b><p>${h(p.section)}　·　${h(pointKpId(p))}　·　${h(t('掌握度 {n}%',{n:pointMastery(p)}))}</p></div>
     ${symbols[art]||symbols[0]}</div>
    <h2 class="wb-stem" tabindex="-1">${stem}${stem.includes('<br>')?'</span>':''}</h2>${row.aiVariant?`<p class="muted wb-variant-note">${h(t('AI 变式题，可能出错，请对照原文核查。'))}</p>`:''}${reply}
    ${result?`<div class="wb-feedback ${result.ok?'':'incorrect'}" role="status">
-    <strong>${result.ok?'答对了':self?'还需练习':'正确答案是 '+h(keyOf(s))}</strong>
+    <strong>${result.ok?h(t('答对了')):self?h(t('还需练习')):h(t('正确答案是 {answer}',{answer:keyOf(s)}))}</strong>
     <p class="pre">${h(s.q?.explanation||p.body||'')}</p>
-    ${row.last?`<p class="dim">上次作答　${h(row.last)}</p>`:''}</div>`:''}
+    ${row.last?`<p class="dim">${h(t('上次作答'))}　${h(row.last)}</p>`:''}</div>`:''}
    <div class="actions">${actions}</div>
    <div class="wb-row wb-bottom">${sourceOf(c,p)?reference(c,p):''}
-    ${cardOf(p)?`<button class="textlink" data-wb="card">${ico('flash',16)} 闪卡背诵</button>`:''}
+    ${cardOf(p)?`<button class="textlink" data-wb="card">${ico('flash',16)} ${h(t('闪卡背诵'))}</button>`:''}
    </div>
    ${s?`<div class="wb-tips">${quizHints(s,result,false,idx===shown.length-1)}</div>`:''}`;
  }
  function renderDesk(){
   directory();
   const paper=$('.wb-paper'),bar=$('#wb-bar'),j=shown.indexOf(item);
-  bar.innerHTML=`<button class="wb-open" data-wb="open">${ico('list',17)} 错题本</button>`;
+  bar.innerHTML=`<button class="wb-open" data-wb="open">${ico('list',17)} ${h(t('错题本'))}</button>`;
   if(!item){
-   paper.innerHTML=empty('search','没有匹配的错题','试试别的关键词或课程。','<button class="btn soft" data-wb="reset">清除筛选</button>');
+   paper.innerHTML=empty('search','没有匹配的错题','试试别的关键词或课程。',`<button class="btn soft" data-wb="reset">${h(t('清除筛选'))}</button>`);
    return;
   }
   const {c,p}=item;
-  bar.innerHTML+=`<button class="icon" data-wb="previous" ${j<=0?'disabled':''} aria-label="上一题">${ico('left',18)}</button>
+  bar.innerHTML+=`<button class="icon" data-wb="previous" ${j<=0?'disabled':''} aria-label="${h(t('上一题'))}">${ico('left',18)}</button>
     <span class="wb-position"><b>${j+1}</b> / ${shown.length}</span>
-    <button class="icon" data-wb="next" ${j>=shown.length-1?'disabled':''} aria-label="下一题">${ico('right',18)}</button>
+    <button class="icon" data-wb="next" ${j>=shown.length-1?'disabled':''} aria-label="${h(t('下一题'))}">${ico('right',18)}</button>
     <div class="wb-row wb-side">
-     ${stats(c).wrong?btn('study','重练本课错题','flip','small white',`title="重练本课错题" aria-label="重练本课错题" data-c="${h(c.id)}" data-mode="wrong"`):''}
-     <a class="wb-link" href="#sea/${h(c.id)}/${h(p.id)}" aria-label="查看关联" title="查看关联">${ico('link',17)}<span>查看关联</span></a>
-     <button class="icon" data-wb="flag" title="本轮标记" aria-label="本轮标记" aria-pressed="${!!item.flag}">${ico('flag',18)}</button></div>`;
+     ${stats(c).wrong?btn('study','重练本课错题','flip','small white',`title="${h(t('重练本课错题'))}" aria-label="${h(t('重练本课错题'))}" data-c="${h(c.id)}" data-mode="wrong"`):''}
+     <a class="wb-link" href="#sea/${h(c.id)}/${h(p.id)}" aria-label="${h(t('查看关联'))}" title="${h(t('查看关联'))}">${ico('link',17)}<span>${h(t('查看关联'))}</span></a>
+     <button class="icon" data-wb="flag" title="${h(t('本轮标记'))}" aria-label="${h(t('本轮标记'))}" aria-pressed="${!!item.flag}">${ico('flag',18)}</button></div>`;
   paper.innerHTML=sheet(item,j);
  }
 
@@ -227,9 +227,9 @@ const symbols=[
  }
  function summary(){
   const done=shown.filter(x=>x.result),right=done.filter(x=>x.result.ok);
-  $('.wb-paper').innerHTML=empty('circle',`本轮答对 ${right.length} / ${done.length} 道题`,
-   `已练 ${done.length} 道，剩余 ${shown.length-done.length} 道。答对的考点已从待练错题移出。`,
-   `<button class="btn primary" data-wb="again">${done.length===shown.length?'再练本组':'继续未练题目'}</button>`);
+  $('.wb-paper').innerHTML=empty('circle',t('本轮答对 {right} / {done} 道题',{right:right.length,done:done.length}),
+   t('已练 {done} 道，剩余 {left} 道。答对的考点已从待练错题移出。',{done:done.length,left:shown.length-done.length}),
+   `<button class="btn primary" data-wb="again">${done.length===shown.length?h(t('再练本组')):h(t('继续未练题目'))}</button>`);
   $('#wb [data-wb=again]').focus({preventScroll:true});
  }
  function resetRow(row){
@@ -303,9 +303,9 @@ const symbols=[
  }
  function shortcut(e){
   if(!root()||!item?.s||item.busy||e.defaultPrevented||e.repeat||e.isComposing||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||$('dialog[open]'))return;
-  const t=e.target,k=e.key;
-  if(t.isContentEditable||t.closest('input:not(#wb-fill),textarea,select,a'))return;
-  const button=t.closest('button');
+  const el=e.target,k=e.key;
+  if(el.isContentEditable||el.closest('input:not(#wb-fill),textarea,select,a'))return;
+  const button=el.closest('button');
   if(button&&!button.closest('.wb-paper'))return;
   if(button&&['Enter',' '].includes(k)&&!(k==='Enter'&&button.dataset.wb==='pick'&&button.getAttribute('aria-pressed')==='true'))return;
   const s=item.s;

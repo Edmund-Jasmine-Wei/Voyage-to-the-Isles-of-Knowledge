@@ -133,6 +133,16 @@ body:has(#voyager) #app{margin-left:0;padding:0;max-width:none}
  #voyager .v-desc{font-size:16px}
  .v-link small{font-size:14px}
 }
+/* 英文文案迁移（v35）：英文导航词比中文长，981–1380px 桌面区段收紧顶栏间距、隐藏装饰性分组标签与
+   工具条文字（aria-label/title 仍在），避免行海顶栏把页面撑出横向滚动；中文态选择器不命中、零变化。 */
+@media(min-width:981px) and (max-width:1380px){
+ html[lang="en"] #voyager .v-nav{gap:12px}
+ html[lang="en"] .v-navlist{gap:14px}
+ html[lang="en"] .v-nav nav{gap:11px}
+ html[lang="en"] .v-nav nav>span{display:none}
+ html[lang="en"] .v-tools{gap:10px}
+ html[lang="en"] .v-tools button span{display:none}
+}
 @media(max-width:1160px){
  #voyager{--edge:28px;--nav-h:69px}
  .v-mark{font-size:18px;gap:7px}

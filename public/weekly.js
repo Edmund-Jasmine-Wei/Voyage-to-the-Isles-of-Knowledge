@@ -49,9 +49,21 @@ function wkDayKey(ms){
   if (Number.isNaN(d.getTime())) return '';
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
-const WK_WD = '日一二三四五六';
+// 星期字（数据值，测试按单字断言）：日一二三四五六；展示时经 wkWdFull / wkWdShort 走 t()
+const WK_WD_CH = ['\u65e5', '\u4e00', '\u4e8c', '\u4e09', '\u56db', '\u4e94', '\u516d'];
+const WK_WD = WK_WD_CH.join('');
+const WK_WD_FULL = {};
+WK_WD_CH.forEach(c => { WK_WD_FULL[c] = '\u5468' + c; });   // 单字 → 周日/周一/…（en.core 既有词条）
 function wkWd(key){ return WK_WD[wkDate(key).getDay()] || ''; }
-function wkMD(key){ return Number(String(key).slice(5, 7)) + '月' + Number(String(key).slice(8, 10)) + '日'; }
+function wkWdFull(cn){ return t(WK_WD_FULL[cn] || cn); }
+function wkWdShort(cn){
+  const full = WK_WD_FULL[cn];
+  if (!full) return cn;
+  const tr = t(full);
+  return tr === full ? cn : tr;   // zh 恒等：仍用单字（日/一/…）；en 态给 Sun/Mon/…
+}
+function wkM(key){ return Number(String(key).slice(5, 7)); }
+function wkD(key){ return Number(String(key).slice(8, 10)); }
 
 /* weekKeyBounds(today) → 含 today 那一周（周日~周六）的边界与七日 key 表。
    dateKey 口径与 core 一致；today 省略时取本机今天。 */
@@ -124,8 +136,8 @@ function computeMilestones(state, marks) {
 function weeklyMilestonesHtml(stateRef, marks) {
   const list = computeMilestones(stateRef, marks);
   if (!list.length) return '';
-  return `<div class="sect-h"><h3>航程里程碑</h3><s></s><em>只记第一次 · 服务端留档，换设备不虚报</em></div>
-   <ol class="facts">${list.map(m => `<li class="fact"><span class="when"><b>${h(wkMD(m.day))} 达成</b></span><span class="what">${h(m.label)}</span><span class="out aid">第一次</span></li>`).join('')}</ol>`;
+  return `<div class="sect-h"><h3>${h(t('航程里程碑'))}</h3><s></s><em>${h(t('只记第一次 · 服务端留档，换设备不虚报'))}</em></div>
+   <ol class="facts">${list.map(m => `<li class="fact"><span class="when"><b>${h(t('{m}月{d}日 达成',{m:wkM(m.day),d:wkD(m.day)}))}</b></span><span class="what">${h(t(m.label))}</span><span class="out aid">${h(t('第一次'))}</span></li>`).join('')}</ol>`;
 }
 
 /* 注脚模板选择（独立纯函数，computeWeekly 与测试共用）：
@@ -133,10 +145,10 @@ function weeklyMilestonesHtml(stateRef, marks) {
    有活动但没线索 → 天数陈述；全零 → 空态句。 */
 function pickWeeklyFootnote(o){
   if (o && o.reclaimed && o.reclaimed.count > 0 && (o.reclaimed.names || []).length)
-    return '这周你把「' + o.reclaimed.names[0] + '」从将沉捞到稳线';
-  if (o && o.threads > 0) return '这周新串了 ' + o.threads + ' 条线索';
-  if (o && o.activeDays > 0) return '这周有 ' + o.activeDays + ' 天落了记录';
-  return '这周还没有记录，明天从一节开始';
+    return t('这周你把「{name}」从将沉捞到稳线',{name:o.reclaimed.names[0]});
+  if (o && o.threads > 0) return t('这周新串了 {n} 条线索',{n:o.threads});
+  if (o && o.activeDays > 0) return t('这周有 {n} 天落了记录',{n:o.activeDays});
+  return t('这周还没有记录，明天从一节开始');
 }
 
 /* computeWeekly(state, today) → 本周五格 + 七日刻度 + 注脚 + 航季 + 明细。
@@ -151,17 +163,17 @@ function computeWeekly(state, today){
   const fragSources = new Set(frags.map(f => f.courseId + ':' + f.sourceId));
 
   // —— 线索（created 落周）与其包含碎片数 ——
-  const threads = ((state && state.threads) || []).filter(t => t && inWeek(wkDayKey(t.created)));
+  const threads = ((state && state.threads) || []).filter(th => th && inWeek(wkDayKey(th.created)));
   let threadFrags = 0;
-  for (const t of threads) threadFrags += (t.members && t.members.length) || (t.fragmentIds || []).length;
+  for (const th of threads) threadFrags += (th.members && th.members.length) || (th.fragmentIds || []).length;
 
   // —— 过堂：threads[].debates 按 created 落周；胜/险胜/休庭待考分列 ——
   const caseRows = [];
-  for (const t of (state && state.threads) || []) {
-    for (const d of t.debates || []) {
+  for (const th of (state && state.threads) || []) {
+    for (const d of th.debates || []) {
       const day = wkDayKey(d && d.created);
       if (!inWeek(day)) continue;
-      caseRows.push({ day, title: (t && t.title) || '', outcome: (d && d.outcome) || '休庭待考', thread: t });
+      caseRows.push({ day, title: (th && th.title) || '', outcome: (d && d.outcome) || '休庭待考', thread: th });
     }
   }
   const cases = {
@@ -210,7 +222,7 @@ function computeWeekly(state, today){
     footnoteKind: reclaimed && reclaimed.count > 0 ? 'reclaimed' : threads.length ? 'threads' : activeDays ? 'activity' : 'empty',
     // 明细：详情页画航线与时间线用
     fragDays: frags.map(f => ({ day: wkDayKey(f.created), title: String(f.quote || '').slice(0, 24), course: (f.courseId || ''), source: f.sourceId || '' })),
-    caseRows, threadRows: threads.map(t => ({ day: wkDayKey(t.created), title: t.title || '', frags: (t.members && t.members.length) || (t.fragmentIds || []).length })),
+    caseRows, threadRows: threads.map(th => ({ day: wkDayKey(th.created), title: th.title || '', frags: (th.members && th.members.length) || (th.fragmentIds || []).length })),
     histRows: hist.map(x => ({ day: x.day, point: x.point, ok: !!x.ok, course: x.course.id, courseName: x.course.name || '' })),
     excludedSamples: sampleIds.size,
     todayOrdinal: days.findIndex(d => d.key === (b.days[b.wdIndex] || '')) >= 0 ? b.wdIndex + 1 : null,
@@ -232,7 +244,7 @@ function weeklyStyle(){ return `
 .wc-more{margin-left:auto;font-size:12.5px;color:var(--accent);font-weight:550;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .wc-more:hover{text-decoration:underline;text-underline-offset:3px}
 .wc-cells{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-/* 布局自适应：撤下空位后按实际格数收列（reclaimed 为 null 时不会出现第五格） */
+/* layout adapts: columns follow the actual cell count (no fifth cell while reclaimed is null) */
 .wc-cells.cols-1{grid-template-columns:repeat(1,minmax(0,1fr))}
 .wc-cells.cols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .wc-cells.cols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -253,7 +265,7 @@ function weeklyStyle(){ return `
 .wc-quote{font:600 13.5px/1.7 var(--serif);color:var(--text);display:flex;gap:8px;align-items:baseline;min-width:0;margin:0}
 .wc-true{margin-left:auto;font-size:11px;color:var(--dim);white-space:nowrap}
 .wc-note{font-size:10.5px;color:var(--dim);margin:8px 2px 0;line-height:1.6}
-/* 内嵌 svg 宽度缺省即铺满容器（零百分号，守住禁百分号文案红线） */
+/* inline svg fills the container by default (zero percent signs, keeps the no-percent copy rule) */
 .wk-page .route-svg,.wk-page .track-svg{height:auto}
 .wk-page .blank .art{display:block;height:auto;width:min(300px,58dvw);margin:0 auto 22px}
 .wk-page{padding:clamp(18px,3vw,34px) clamp(16px,3.4vw,44px) clamp(24px,3vw,38px);background:var(--bg);border:1px solid var(--line);border-radius:16px}
@@ -318,7 +330,7 @@ function weeklyStyle(){ return `
  .fact{flex-wrap:wrap;gap:4px 12px}
  .fact .when{width:auto}
  .dt-bar .period{margin-left:0}
- .wc-true{margin-left:0}
+ .wc-true{margin-left:0;white-space:normal}
 }
 @media(prefers-reduced-motion:reduce){.wk-card *,.wk-page *{transition:none!important;animation:none!important}}
 </style>`; }
@@ -344,9 +356,9 @@ function wkQuoteHtml(text){
 }
 function wkPeriodText(data){
   const season = data.seasonWeek
-    ? ` · <b>第 ${data.seasonWeek} 航季</b>（${data.seasonSource === 'account' ? '自注册周起算' : '自最早记录周起算'}）`
+    ? ` · <b>${h(t('第 {n} 航季',{n:data.seasonWeek}))}</b>${h(t(data.seasonSource === 'account' ? '（自注册周起算）' : '（自最早记录周起算）'))}`
     : '';
-  return `${wkMD(data.from)} — ${wkMD(data.to)}${season}`;
+  return t('{fm}月{fd}日 — {tm}月{td}日',{fm:wkM(data.from),fd:wkD(data.from),tm:wkM(data.to),td:wkD(data.to)}) + season;
 }
 
 /* —— 屏 A · 周航迹卡（首页嵌入式）——
@@ -356,15 +368,15 @@ function weeklyCardHtml(data, opts){
   opts = opts || {};
   const p = 'wkg-';
   const cells = [];
-  cells.push({ n: wkInt(data.fragments && data.fragments.count), lab: '拾碎片',
-    sub: data.fragments && data.fragments.count ? '来自 ' + wkInt(data.fragments.sources) + ' 份资料' : '本周没有拾取' });
-  cells.push({ n: wkInt(data.threads && data.threads.count), lab: '串新线',
-    sub: data.threads && data.threads.count ? '含 ' + wkInt(data.threads.frags) + ' 条碎片' : '本周没有新线' });
+  cells.push({ n: wkInt(data.fragments && data.fragments.count), lab: t('拾碎片'),
+    sub: data.fragments && data.fragments.count ? t('来自 {n} 份资料',{n:wkInt(data.fragments.sources)}) : t('本周没有拾取') });
+  cells.push({ n: wkInt(data.threads && data.threads.count), lab: t('串新线'),
+    sub: data.threads && data.threads.count ? t('含 {n} 条碎片',{n:wkInt(data.threads.frags)}) : t('本周没有新线') });
   const cs = data.cases || {};
-  const caseSub = [cs.won ? cs.won + ' 案胜' : '', cs.draw ? cs.draw + ' 险胜' : '', cs.hold ? cs.hold + ' 休庭' : ''].filter(Boolean).join(' · ');
-  cells.push({ n: wkInt(cs.total), unit: '案', lab: '过堂', sub: caseSub || '本周没有开庭' });
-  if (data.reclaimed != null) cells.push({ n: wkInt(data.reclaimed.count), lab: '捞回沉没', sub: '排期已推进' });
-  if (data.stable != null) cells.push({ n: wkInt(data.stable.count), lab: '稳住的考点', sub: '按潮汐估算在安全线上', hl: true });
+  const caseSub = [cs.won ? t('{n} 案胜',{n:cs.won}) : '', cs.draw ? t('{n} 险胜',{n:cs.draw}) : '', cs.hold ? t('{n} 休庭',{n:cs.hold}) : ''].filter(Boolean).join(' · ');
+  cells.push({ n: wkInt(cs.total), unit: t('案'), lab: t('过堂'), sub: caseSub || t('本周没有开庭') });
+  if (data.reclaimed != null) cells.push({ n: wkInt(data.reclaimed.count), lab: t('捞回沉没'), sub: t('排期已推进') });
+  if (data.stable != null) cells.push({ n: wkInt(data.stable.count), lab: t('稳住的考点'), sub: t('按潮汐估算在安全线上'), hl: true });
 
   const gridW = 900, x0 = 70, dx = 130;
   const act = [], miss = [];
@@ -372,28 +384,28 @@ function weeklyCardHtml(data, opts){
   data.days.forEach((d, i) => {
     const x = x0 + i * dx;
     if (d.hasActivity) {
-      act.push('周' + d.label);
+      act.push(wkWdFull(d.label));
       ticks += `<g style="color:var(--accent)"><line class="s-tick" x1="${x}" y1="58" x2="${x}" y2="66" stroke-width="1.4"/>${wkGlyph(p, 'a', `translate(${x} 40) scale(.85)`)}</g>`;
     } else {
-      miss.push('周' + d.label);
+      miss.push(wkWdFull(d.label));
       ticks += `<g><line class="s-tick-off" x1="${x}" y1="59" x2="${x}" y2="65" stroke-width="1" opacity=".55"/><circle class="s-hollow" cx="${x}" cy="42" r="3.4" stroke-width="1.2"/></g>`;
     }
   });
   const lastX = x0 + 6 * dx;
-  const trackAria = `七日航程条：${wkMD(data.from)}至${wkMD(data.to)}中，`
-    + (act.length ? act.join('、') + '有练习记录' : '还没有练习记录')
-    + (miss.length ? '，' + miss.join('、') + '没有记录' : '') + '。缺席的日子只留空刻度。';
-  const labels = data.days.map((d, i) => `<text class="tk-day" x="${x0 + i * dx}" y="86" text-anchor="middle">${h(d.label)}</text>`).join('')
+  const trackAria = t('七日航程条：{fm}月{fd}日至{tm}月{td}日中，',{fm:wkM(data.from),fd:wkD(data.from),tm:wkM(data.to),td:wkD(data.to)})
+    + (act.length ? t('{days}有练习记录',{days:act.join(t('、'))}) : t('还没有练习记录'))
+    + (miss.length ? t('，{days}没有记录',{days:miss.join(t('、'))}) : '') + t('。缺席的日子只留空刻度。');
+  const labels = data.days.map((d, i) => `<text class="tk-day" x="${x0 + i * dx}" y="86" text-anchor="middle">${h(wkWdShort(d.label))}</text>`).join('')
     + data.days.map((d, i) => `<text class="tk-date" x="${x0 + i * dx}" y="102" text-anchor="middle">${Number(String(d.key).slice(8, 10))}</text>`).join('');
-  const flag = `<g style="color:var(--wk-gold)"><line x1="${lastX + 20}" y1="58" x2="${lastX + 20}" y2="14" stroke="currentColor" stroke-width="1.5"/><path d="M${lastX + 20} 14 L${lastX + 46} 20.5 L${lastX + 20} 27 Z" fill="currentColor" opacity=".88"/>${wkGlyph(p, 'c', `translate(${lastX + 20} 36) scale(.72)`)}</g><text class="tk-lab" x="${lastX + 34}" y="102" text-anchor="middle">周末</text>`;
+  const flag = `<g style="color:var(--wk-gold)"><line x1="${lastX + 20}" y1="58" x2="${lastX + 20}" y2="14" stroke="currentColor" stroke-width="1.5"/><path d="M${lastX + 20} 14 L${lastX + 46} 20.5 L${lastX + 20} 27 Z" fill="currentColor" opacity=".88"/>${wkGlyph(p, 'c', `translate(${lastX + 20} 36) scale(.72)`)}</g><text class="tk-lab" x="${lastX + 34}" y="102" text-anchor="middle">${h(t('周末'))}</text>`;
 
-  const footSuffix = (opts.current !== false && data.todayOrdinal) ? ' —— 今天是第 ' + data.todayOrdinal + ' 天。' : '。';
-  return `<article class="wk-card" aria-label="本周航迹">
+  const footSuffix = (opts.current !== false && data.todayOrdinal) ? t(' —— 今天是第 {n} 天。',{n:data.todayOrdinal}) : '。';
+  return `<article class="wk-card" aria-label="${h(t('本周航迹'))}">
  ${weeklyStyle()}${weeklyGlyphs(p)}
- <div class="wc-head"><h2>本周航迹</h2>
+ <div class="wc-head"><h2>${h(t('本周航迹'))}</h2>
   <span class="wc-period">${wkPeriodText(data)}</span>
-  <a class="wc-more" href="${h(opts.href || '#weekly')}">查看完整航线<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">${wkGlyph(p, 'r')}</svg></a></div>
- <div class="wc-cells cols-${cells.length}" role="list" aria-label="本周五项计数">
+  <a class="wc-more" href="${h(opts.href || '#weekly')}">${h(t('查看完整航线'))}<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">${wkGlyph(p, 'r')}</svg></a></div>
+ <div class="wc-cells cols-${cells.length}" role="list" aria-label="${h(t('本周五项计数'))}">
   ${cells.map(c => `<div class="wc-cell${c.hl ? ' hl' : ''}" role="listitem"><div class="n">${c.n}${c.unit ? '<small>' + h(c.unit) + '</small>' : ''}</div><div class="lab">${h(c.lab)}</div><div class="sub">${h(c.sub)}</div></div>`).join('')}
  </div>
  <div class="wc-track">
@@ -409,9 +421,9 @@ function weeklyCardHtml(data, opts){
  </div>
  <div class="wc-foot">
   <p class="wc-quote"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="color:var(--accent)">${wkGlyph(p, 'q')}</svg><span>${wkQuoteHtml(data.footnote)}${footSuffix}</span></p>
-  <span class="wc-true">所有数字来自你自己的学习记录${data.excludedSamples ? '（示例课程不计入）' : ''}</span>
+  <span class="wc-true">${h(t('所有数字来自你自己的学习记录'))}${data.excludedSamples ? h(t('（示例课程不计入）')) : ''}</span>
  </div>
- <p class="wc-note">计数按练习与判决记录如实汇总；「稳住」按记忆潮汐模型 R = e<sup>−t/S</sup> 估算，与记忆潮汐页同源 —— 估算，不是测量。</p>
+ <p class="wc-note">${h(t('计数按练习与判决记录如实汇总；「稳住」按记忆潮汐模型 R = e'))}<sup>−t/S</sup>${h(t(' 估算，与记忆潮汐页同源 —— 估算，不是测量。'))}</p>
 </article>`;
 }
 
@@ -422,12 +434,11 @@ function weeklyCardHtml(data, opts){
 function weeklyPageHtml(data, prevData){
   const p = 'wkd-';
   const cs = data.cases || {};
-  const back = `<a class="dt-back" href="#home"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M14 8H3M7 3.5 2.5 8 9 12.5"/></svg>返回首页</a>`;
-  const seasonTitle = data.seasonWeek ? `第 ${data.seasonWeek} 航季 · 第 ${data.seasonWeek} 周` : '第一周';
-  const seasonDate = data.seasonStart ? data.seasonStart.slice(0, 4) + '年' + Number(data.seasonStart.slice(5, 7)) + '月' + Number(data.seasonStart.slice(8, 10)) + '日' : '';
+  const back = `<a class="dt-back" href="#home"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M14 8H3M7 3.5 2.5 8 9 12.5"/></svg>${h(t('返回首页'))}</a>`;
+  const seasonTitle = data.seasonWeek ? t('第 {n} 航季 · 第 {n} 周',{n:data.seasonWeek}) : t('第一周');
   const periodNote = data.seasonStart
-    ? `${wkMD(data.from)}（周日）— ${wkMD(data.to)}（周六）· ${data.seasonSource === 'account' ? '注册于' : '最早记录在'} ${seasonDate}，那一周记为第 1 航季`
-    : `${wkMD(data.from)}（周日）— ${wkMD(data.to)}（周六）`;
+    ? t('{fm}月{fd}日（周日）— {tm}月{td}日（周六）· {src} {y}年{sm}月{sd}日，那一周记为第 1 航季',{fm:wkM(data.from),fd:wkD(data.from),tm:wkM(data.to),td:wkD(data.to),src:t(data.seasonSource === 'account' ? '注册于' : '最早记录在'),y:data.seasonStart.slice(0, 4),sm:Number(data.seasonStart.slice(5, 7)),sd:Number(data.seasonStart.slice(8, 10))})
+    : t('{fm}月{fd}日（周日）— {tm}月{td}日（周六）',{fm:wkM(data.from),fd:wkD(data.from),tm:wkM(data.to),td:wkD(data.to)});
 
   const totalAct = (data.fragments.count || 0) + (data.threads.count || 0) + (cs.total || 0) + (data.histRows || []).length;
   const isBlank = !prevData && (data.seasonWeek == null || data.seasonWeek <= 1) && !totalAct;
@@ -450,48 +461,49 @@ function weeklyPageHtml(data, prevData){
       const x = colX(i) + (j % 3) * 14 - 14, y = Math.max(74, colY(i) - j * 56);
       // 周六列（x≈890）紧贴罗盘旗（892），居中长标签会撞旗杆并出画（viewBox 920）：文字一律夹进安全区
       const lx = Math.max(118, Math.min(x, 800));
-      const dateTxt = `${data.days[i].label} · ${String(data.days[i].key).slice(5, 7).replace('-', '.')}.${String(data.days[i].key).slice(8, 10)}`;
+      const dateTxt = `${wkWdShort(data.days[i].label)} · ${String(data.days[i].key).slice(5, 7).replace('-', '.')}.${String(data.days[i].key).slice(8, 10)}`;
       if (s.kind === 'case') {
         const fill = s.r.outcome === '胜' ? `<circle cx="${x}" cy="${y}" r="4.2" fill="currentColor"/>`
           : s.r.outcome === '险胜' ? `<circle class="dot-gold" cx="${x}" cy="${y}" r="4.2"/>`
           : `<circle class="dot-open" cx="${x}" cy="${y}" r="4.2" stroke-width="1.3"/>`;
         const outCls = s.r.outcome === '胜' ? 'var(--success)' : 'var(--warm)';
-        const caseLabel = typeof caseNoText === 'function' && typeof caseNo === 'function' ? caseNoText(caseNo(s.r.thread)) : '案';
-        stDesc.push(dateTxt + ' ' + caseLabel + '「' + s.r.title + '」' + s.r.outcome);
+        const caseLabel = typeof caseNoText === 'function' && typeof caseNo === 'function' ? caseNoText(caseNo(s.r.thread)) : t('案');
+        stDesc.push(dateTxt + ' ' + caseLabel + '「' + s.r.title + '」' + t(s.r.outcome));
         const outNode = stacked
-          ? `<text class="st-out" x="${x + 13}" y="${y + 4}" text-anchor="start" style="fill:${outCls}">${h(s.r.outcome)}</text>`
-          : `<text class="st-out" x="${lx}" y="${y + 22}" text-anchor="middle" style="fill:${outCls}">${h(s.r.outcome)}</text>`;
+          ? `<text class="st-out" x="${x + 13}" y="${y + 4}" text-anchor="start" style="fill:${outCls}">${h(t(s.r.outcome))}</text>`
+          : `<text class="st-out" x="${lx}" y="${y + 22}" text-anchor="middle" style="fill:${outCls}">${h(t(s.r.outcome))}</text>`;
         stations += `<g style="color:var(--accent)"><circle class="rt-halo" cx="${x}" cy="${y}" r="11"/>${fill}
          <text class="st-when" x="${lx}" y="${y - (stacked ? 28 : 26)}" text-anchor="middle">${h(dateTxt)}</text><text class="st-name" x="${lx}" y="${y - (stacked ? 14 : 12)}" text-anchor="middle">${h(caseLabel + ' · ' + String(s.r.title).slice(0, 12))}</text>
          ${outNode}</g>`;
       } else if (s.kind === 'line') {
-        stDesc.push(dateTxt + ' 线索「' + s.r.title + '」串成');
+        stDesc.push(t('{when} 线索「{title}」串成',{when:dateTxt,title:s.r.title}));
         const dy1 = stacked ? -28 : 24, dy2 = stacked ? -14 : 38;
         stations += `<g style="color:var(--accent)"><circle class="rt-halo" cx="${x}" cy="${y}" r="11"/>${wkGlyph(p, 'd', `translate(${x} ${y}) scale(.9)`)}
-         <text class="st-when" x="${lx}" y="${y + dy1}" text-anchor="middle">${h(dateTxt)}</text><text class="st-name" x="${lx}" y="${y + dy2}" text-anchor="middle">${h('线『' + String(s.r.title).slice(0, 12) + '』')}</text></g>`;
+         <text class="st-when" x="${lx}" y="${y + dy1}" text-anchor="middle">${h(dateTxt)}</text><text class="st-name" x="${lx}" y="${y + dy2}" text-anchor="middle">${h(t('线『{title}』',{title:String(s.r.title).slice(0, 12)}))}</text></g>`;
       } else {
-        stDesc.push(dateTxt + ' 捞回「' + (s.r.title || '') + '」');
+        stDesc.push(t('{when} 捞回「{title}」',{when:dateTxt,title:s.r.title || ''}));
         const dy1 = stacked ? -28 : 24, dy2 = stacked ? -14 : 38;
         stations += `<g style="color:var(--warm)">${wkGlyph(p, 'h', `translate(${x} ${y}) scale(.75)`)}
-         <text class="st-when" x="${lx}" y="${y + dy1}" text-anchor="middle">${h(dateTxt)}</text><text class="st-name" x="${lx}" y="${y + dy2}" text-anchor="middle">${h('捞回『' + String(s.r.title || '').slice(0, 10) + '』')}</text></g>`;
+         <text class="st-when" x="${lx}" y="${y + dy1}" text-anchor="middle">${h(dateTxt)}</text><text class="st-name" x="${lx}" y="${y + dy2}" text-anchor="middle">${h(t('捞回『{title}』',{title:String(s.r.title || '').slice(0, 10)}))}</text></g>`;
       }
     });
   });
-  const restIdx = dayStations.map((l, i) => [l, i]).filter(([l]) => !l.length).map(([, i]) => '周' + data.days[i].label);
+  const restIdx = dayStations.map((l, i) => [l, i]).filter(([l]) => !l.length).map(([, i]) => wkWdFull(data.days[i].label));
   const routeAria = stCount
-    ? `本周航线示意图：共 ${stCount} 处站点 —— ${stDesc.join('、')}。${restIdx.length ? restIdx.join('、') + '没有站点。' : ''}`
-    : '本周航线：这一周还没有站点。';
+    ? t('本周航线示意图：共 {n} 处站点 —— ',{n:stCount}) + stDesc.join(t('、')) + '。' + (restIdx.length ? restIdx.join(t('、')) + t('没有站点。') : '')
+    : t('本周航线：这一周还没有站点。');
+  const routeAxis = [26, 172, 318, 464, 610, 756, 886].map((ax, i) => `<text class="st-when" x="${ax}" y="248">${h(wkWdShort(WK_WD_CH[i]))}</text>`).join('');
   const routeSvg = isBlank ? '' : `<svg class="route-svg" viewBox="0 0 920 250" role="img" aria-label="${h(routeAria)}">
    <path class="rt-sea s-sea" d="M0 190 C140 178 240 198 380 186 C540 172 640 200 780 186 C850 180 890 186 920 182 L920 250 L0 250 Z" opacity=".65"/>
    <path class="s-wave" d="M0 202 C150 192 260 208 400 196 C560 182 660 206 800 194 C860 189 900 194 920 191" stroke-width=".9"/>
    <path class="s-wave" d="M0 222 C170 214 300 226 440 218 C600 208 720 224 850 216 C890 214 910 217 920 216" stroke-width=".8" opacity=".7"/>
    <path class="rt-line" d="M32 168 C130 112 220 150 320 128 C420 106 452 66 548 92 C648 119 750 146 892 82"/>
    <g style="color:var(--accent)"><circle class="rt-halo" cx="32" cy="${colY(0)}" r="11"/><circle cx="32" cy="${colY(0)}" r="4" fill="currentColor"/>${wkGlyph(p, 'b', `translate(32 ${colY(0) - 22}) scale(.9)`)}
-    <text class="st-name" x="32" y="${colY(0) + 28}" text-anchor="middle">日 · 出发</text></g>
+    <text class="st-name" x="32" y="${colY(0) + 28}" text-anchor="middle">${h(t('日 · 出发'))}</text></g>
    ${stations}
    <g style="color:var(--wk-gold)"><line x1="892" y1="82" x2="892" y2="30" stroke="currentColor" stroke-width="1.6"/><path d="M892 30 L917 38 L892 46 Z" fill="currentColor" opacity=".9"/><circle cx="892" cy="82" r="3.6" fill="currentColor"/></g>
    <g class="s-hollow" stroke-width="1"><path d="${data.days.map((d, i) => `M${colX(i)} 236v8`).join('')}"/></g>
-   <text class="st-when" x="26" y="248">${h('日')}</text><text class="st-when" x="172" y="248">${h('一')}</text><text class="st-when" x="318" y="248">${h('二')}</text><text class="st-when" x="464" y="248">${h('三')}</text><text class="st-when" x="610" y="248">${h('四')}</text><text class="st-when" x="756" y="248">${h('五')}</text><text class="st-when" x="886" y="248">${h('六')}</text>
+   ${routeAxis}
   </svg>`;
 
   // —— 说过的事实（按日归并）——
@@ -503,28 +515,29 @@ function weeklyPageHtml(data, prevData){
   (data.histRows || []).forEach(x => { const k = x.day + '|' + x.point; (histDay[k] = histDay[k] || []).push(x); });
   let facts = '';
   data.days.forEach(d => {
-    const wd = '周' + d.label, md = String(d.key).slice(5, 7).replace('-', '.') + '.' + String(d.key).slice(8, 10);
+    const wd = wkWdFull(d.label), md = String(d.key).slice(5, 7).replace('-', '.') + '.' + String(d.key).slice(8, 10);
     const when = `<span class="when"><b>${h(wd + ' · ' + md)}</b></span>`;
     let n = 0;
     if (fragDay[d.key]) {
       const src = (fragDay[d.key + '_c'] || []).map(f => { const c = courseById[f.course]; const s = c && (c.sources || []).find(x => x.id === f.source); return [c && c.name, s && s.name].filter(Boolean).join(' · '); }).filter(Boolean)[0];
-      facts += `<li class="fact">${when}<span class="what">拾碎片 ${fragDay[d.key]} 条${src ? ' —— ' + h(String(src).slice(0, 40)) : ''}</span><span class="out aid">碎片</span></li>`; n++;
+      facts += `<li class="fact">${when}<span class="what">${h(t('拾碎片 {n} 条',{n:fragDay[d.key]}))}${src ? h(t(' —— ')) + h(String(src).slice(0, 40)) : ''}</span><span class="out aid">${h(t('碎片'))}</span></li>`; n++;
     }
     Object.keys(histDay).filter(k => k.split('|')[0] === d.key).forEach(k => {
       const rows = histDay[k]; const c = courseById[rows[0].course];
       const title = c && (c.points || []).find(pt => pt.id === rows[0].point);
       const m = rows.filter(x => x.ok).length, x2 = rows.length - m;
-      facts += `<li class="fact">${when}<span class="what">练习「${h(String(title && title.title || '考点').slice(0, 30))}」${m ? ' 答对 ' + m : ''}${m && x2 ? ' · ' : ''}${x2 ? '答错 ' + x2 : ''}</span><span class="out aid">练习</span></li>`; n++;
+      const ans = (m ? t(' 答对 {n}',{n:m}) : '') + (m && x2 ? ' · ' : '') + (x2 ? t('答错 {n}',{n:x2}) : '');
+      facts += `<li class="fact">${when}<span class="what">${h(t('练习「{title}」',{title:String(title && title.title || t('考点')).slice(0, 30)}))}${ans}</span><span class="out aid">${h(t('练习'))}</span></li>`; n++;
     });
     (data.caseRows || []).filter(r => r.day === d.key).forEach(r => {
       const label = typeof caseNoText === 'function' && typeof caseNo === 'function' ? caseNoText(caseNo(r.thread)) : '';
       const cls = r.outcome === '胜' ? 'win' : r.outcome === '险胜' ? 'narrow' : 'hold';
-      facts += `<li class="fact">${when}<span class="what">${h(label)}「${h(String(r.title).slice(0, 40))}」开庭</span><span class="out ${cls}">${h(r.outcome)}</span></li>`; n++;
+      facts += `<li class="fact">${when}<span class="what">${h(t('{no}「{title}」开庭',{no:label,title:String(r.title).slice(0, 40)}))}</span><span class="out ${cls}">${h(t(r.outcome))}</span></li>`; n++;
     });
     (data.threadRows || []).filter(r => r.day === d.key).forEach(r => {
-      facts += `<li class="fact">${when}<span class="what">线索「${h(String(r.title).slice(0, 40))}」串成 · 含 ${wkInt(r.frags)} 条碎片</span><span class="out aid">串线</span></li>`; n++;
+      facts += `<li class="fact">${when}<span class="what">${h(t('线索「{title}」串成 · 含 {n} 条碎片',{title:String(r.title).slice(0, 40),n:wkInt(r.frags)}))}</span><span class="out aid">${h(t('串线'))}</span></li>`; n++;
     });
-    if (!n) facts += `<li class="fact rest">${when}<span class="what">—— 没有记录的日子，航迹上就空着</span></li>`;
+    if (!n) facts += `<li class="fact rest">${when}<span class="what">${h(t('—— 没有记录的日子，航迹上就空着'))}</span></li>`;
   });
 
   // —— 对照上周（纯数字差；reclaimed/stable 为 null 时同格撤下）——
@@ -538,18 +551,18 @@ function weeklyPageHtml(data, prevData){
     const hasPrev = prevData && prev5[i] && prev5[i][0] === lab;
     const pv = hasPrev ? prev5[i][1] : null;
     const diff = pv == null ? '<div class="diff">—</div>'
-      : v === pv ? '<div class="diff">持平</div>'
+      : v === pv ? `<div class="diff">${h(t('持平'))}</div>`
       : v > pv ? `<div class="diff up">+${v - pv}</div>`
       : `<div class="diff down">−${pv - v}</div>`;
-    return `<div class="vs-cell"><div class="lab">${h(lab)}</div><div class="pair">${v}${pv != null ? '<i>/ 上 ' + pv + '</i>' : ''}</div>${diff}</div>`;
+    return `<div class="vs-cell"><div class="lab">${h(t(lab))}</div><div class="pair">${v}${pv != null ? `<i>${h(t('/ 上 {n}',{n:pv}))}</i>` : ''}</div>${diff}</div>`;
   }).join('');
   const vsBlock = `<div class="vs">
-   <div class="vs-h">计数 · 本周对上周<em>${prevData ? '差值只写 ±，不加「更好 / 更努力」一类词' : (data.seasonWeek == null || data.seasonWeek <= 1) ? '首周无上周数据' : '未提供上周数据'}</em></div>
+   <div class="vs-h">${h(t('计数 · 本周对上周'))}<em>${h(prevData ? t('差值只写 ±，不加「更好 / 更努力」一类词') : (data.seasonWeek == null || data.seasonWeek <= 1) ? t('首周无上周数据') : t('未提供上周数据'))}</em></div>
    <div class="vs-grid cols-${cur5.length}">${vsCells}</div>
   </div>`;
 
-  const sectRoute = `<div class="sect-h"><h3>本周航线</h3><s></s><em>${stCount ? wkInt(cs.total) + ' 案过堂 · ' + wkInt(data.threads.count) + ' 线串成' + (data.reclaimed != null ? ' · ' + wkInt(data.reclaimed.count) + ' 处打捞' : '') + ' · 站点为案卷与线索，波浪为氛围' : '这一周还没有站点 · 波浪为氛围'}</em></div>`;
-  const blankArt = `<svg class="art" viewBox="0 0 420 150" role="img" aria-label="空航迹：一条虚线从出发锚点延伸向远方，末端是金罗盘旗，中间没有站点。">
+  const sectRoute = `<div class="sect-h"><h3>${h(t('本周航线'))}</h3><s></s><em>${h(stCount ? t('{cases} 案过堂 · {threads} 线串成',{cases:wkInt(cs.total),threads:wkInt(data.threads.count)}) + (data.reclaimed != null ? t(' · {n} 处打捞',{n:wkInt(data.reclaimed.count)}) : '') + t(' · 站点为案卷与线索，波浪为氛围') : t('这一周还没有站点 · 波浪为氛围'))}</em></div>`;
+  const blankArt = `<svg class="art" viewBox="0 0 420 150" role="img" aria-label="${h(t('空航迹：一条虚线从出发锚点延伸向远方，末端是金罗盘旗，中间没有站点。'))}">
    <path class="s-trail" d="M28 118 C120 108 180 112 240 104 C300 96 340 92 388 80" stroke-width="1.3" stroke-dasharray="1 7" stroke-linecap="round" opacity=".65"/>
    <path class="s-wave" d="M0 128 C80 122 150 130 230 124 C310 118 370 126 420 121" stroke-width="1"/>
    <path class="s-wave" d="M0 138 C90 133 170 140 260 135 C340 131 390 136 420 133" stroke-width=".8" opacity=".7"/>
@@ -558,15 +571,15 @@ function weeklyPageHtml(data, prevData){
   </svg>`;
 
   const legend = `<div class="legend">
-   <span><svg width="14" height="14" viewBox="-8 -8 16 16" style="color:var(--accent)"><circle r="4" fill="currentColor"/></svg>过堂 · 胜（实点）</span>
-   <span><svg width="14" height="14" viewBox="-8 -8 16 16" style="color:var(--wk-gold)"><circle r="4" fill="currentColor"/></svg>险胜（金点）</span>
-   <span><svg width="14" height="14" viewBox="-8 -8 16 16" style="color:var(--muted)"><circle class="dot-open" r="4" stroke="currentColor" stroke-width="1.3"/></svg>休庭待考（空点）</span>
-   <span><svg width="14" height="14" viewBox="-8 -8 16 16" style="color:var(--accent)">${wkGlyph(p, 'd')}</svg>串成线索</span>
-   ${data.reclaimed != null ? '<span><svg width="14" height="14" viewBox="-10 -10 20 20" style="color:var(--warm)">' + wkGlyph(p, 'h') + '</svg>捞回沉没</span>' : ''}
-   <span><svg width="14" height="14" viewBox="0 0 14 14" style="color:var(--wk-gold)"><path d="M3 12 V2 L11 4.5 L3 7 Z" fill="currentColor"/></svg>周末 · 罗盘旗</span>
+   <span><svg width="14" height="14" viewBox="-8 -8 16 16" style="color:var(--accent)"><circle r="4" fill="currentColor"/></svg>${h(t('过堂 · 胜（实点）'))}</span>
+   <span><svg width="14" height="14" viewBox="-8 -8 16 16" style="color:var(--wk-gold)"><circle r="4" fill="currentColor"/></svg>${h(t('险胜（金点）'))}</span>
+   <span><svg width="14" height="14" viewBox="-8 -8 16 16" style="color:var(--muted)"><circle class="dot-open" r="4" stroke="currentColor" stroke-width="1.3"/></svg>${h(t('休庭待考（空点）'))}</span>
+   <span><svg width="14" height="14" viewBox="-8 -8 16 16" style="color:var(--accent)">${wkGlyph(p, 'd')}</svg>${h(t('串成线索'))}</span>
+   ${data.reclaimed != null ? '<span><svg width="14" height="14" viewBox="-10 -10 20 20" style="color:var(--warm)">' + wkGlyph(p, 'h') + '</svg>' + h(t('捞回沉没')) + '</span>' : ''}
+   <span><svg width="14" height="14" viewBox="0 0 14 14" style="color:var(--wk-gold)"><path d="M3 12 V2 L11 4.5 L3 7 Z" fill="currentColor"/></svg>${h(t('周末 · 罗盘旗'))}</span>
   </div>`;
 
-  const note = `<p class="dt-note"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">${wkGlyph(p, 'i')}</svg>所有数字来自你自己的学习记录${data.excludedSamples ? '（示例课程不计入）' : ''}。计数口径：过堂 = 答辩判决按时间落入本周；碎片 / 线索按拾取与串成时间；稳住按记忆潮汐模型（R = e<sup>−t/S</sup>）在本周内的状态估算，与「记忆潮汐」页同源 —— 估算，不是测量；不打分，不预测。</p>`;
+  const note = `<p class="dt-note"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">${wkGlyph(p, 'i')}</svg>${h(t('所有数字来自你自己的学习记录'))}${data.excludedSamples ? h(t('（示例课程不计入）')) : ''}${h(t('。计数口径：过堂 = 答辩判决按时间落入本周；碎片 / 线索按拾取与串成时间；稳住按记忆潮汐模型（R = e'))}<sup>−t/S</sup>${h(t('）在本周内的状态估算，与「记忆潮汐」页同源 —— 估算，不是测量；不打分，不预测。'))}</p>`;
   // 航程里程碑：读服务端投影（state 顶层 milestones 字段）；三键全空整段撤下。
   const msBlock = weeklyMilestonesHtml(typeof state !== 'undefined' ? state : null);
 
@@ -575,10 +588,10 @@ function weeklyPageHtml(data, prevData){
  ${weeklyStyle()}${weeklyGlyphs(p)}
  <div class="dt-bar">${back}<h2>${h(seasonTitle)}</h2><span class="period">${h(periodNote)}</span></div>
  <div class="blank">${blankArt}
-  <h4>这是你的第一段航程，还没有历史可对照。</h4>
-  <p>练习记录攒下第一条之后，航线图上就会多出第一个站点；<br>到第二周，这里会出现与上周的数字对照。</p>
+  <h4>${h(t('这是你的第一段航程，还没有历史可对照。'))}</h4>
+  <p>${h(t('练习记录攒下第一条之后，航线图上就会多出第一个站点；'))}<br>${h(t('到第二周，这里会出现与上周的数字对照。'))}</p>
   <ol class="facts" style="max-width:520px;margin:22px auto 0;text-align:left">
-   <li class="fact"><span class="when"><b>${h('周' + wkWd(data.to) + ' · ' + String(data.to).slice(5, 7).replace('-', '.') + '.' + String(data.to).slice(8, 10))}</b></span><span class="what">今天还没有记录 —— 空着就是空着</span><span class="out hold">—</span></li>
+   <li class="fact"><span class="when"><b>${h(wkWdFull(wkWd(data.to)) + ' · ' + String(data.to).slice(5, 7).replace('-', '.') + '.' + String(data.to).slice(8, 10))}</b></span><span class="what">${h(t('今天还没有记录 —— 空着就是空着'))}</span><span class="out hold">—</span></li>
   </ol>
   ${vsBlock}
  </div>
@@ -591,10 +604,10 @@ function weeklyPageHtml(data, prevData){
  ${sectRoute}
  <div style="padding:8px 0 2px">${routeSvg}</div>
  ${legend}
- <div class="sect-h"><h3>说过的事实</h3><s></s><em>每条记录一行 · 只写日期、名称与结果</em></div>
+ <div class="sect-h"><h3>${h(t('说过的事实'))}</h3><s></s><em>${h(t('每条记录一行 · 只写日期、名称与结果'))}</em></div>
  <ol class="facts">${facts}</ol>
  ${msBlock}
- <div class="sect-h"><h3>对照上周</h3><s></s><em>${prevData ? wkMD(prevData.from) + ' — ' + wkMD(prevData.to) + ' · 只有数字差，没有评判' : '本周暂无上周对照'}</em></div>
+ <div class="sect-h"><h3>${h(t('对照上周'))}</h3><s></s><em>${h(prevData ? t('{fm}月{fd}日 — {tm}月{td}日 · 只有数字差，没有评判',{fm:wkM(prevData.from),fd:wkD(prevData.from),tm:wkM(prevData.to),td:wkD(prevData.to)}) : t('本周暂无上周对照'))}</em></div>
  ${vsBlock}
  ${note}
 </div>`;
