@@ -33,6 +33,9 @@
 #tools>.btn{color:var(--accent);padding:8px 15px;box-shadow:var(--shadow)}
 .omni{width:clamp(230px,21vw,310px);justify-content:flex-start;border:1px solid var(--line);border-radius:11px;gap:9px;background:var(--surface);padding:8px 11px;color:var(--dim);font-size:13px}
 .omni kbd{font:11px var(--family);padding:3px 6px;background:var(--bg);border-radius:5px;margin-left:auto}
+/* 中等宽度（821–1340）里搜索胶囊放不下「整句 + Ctrl K」：不藏 kbd 会把「搜索课程、资料、碎片或线索」折成两行、整排工具高度错位；
+   此区间隐藏快捷键提示，文字保持单行，>1340 恢复显示。 */
+@media(max-width:1340px) and (min-width:821px){.omni kbd{display:none}}
 .aux-nav{display:grid;gap:10px}
 .welcome,.page-title,.study-title{padding-bottom:25px}
 .welcome h1{gap:11px}
