@@ -102,9 +102,16 @@
  #weekly-slot .wc-cells.cols-4 .wc-cell{padding:9px 3px 7px}
 }
 @media(max-width:700px){
- /* 四格单行后每格约 80px：注脚行收一号，长注脚（稳住的考点）允许折两行 */
- #weekly-slot .wc-cells.cols-4 .wc-cell .lab{font-size:11.5px}
- #weekly-slot .wc-cells.cols-4 .wc-cell .sub{font-size:10px;line-height:1.45}
+ /* 四格单行后每格约 75–83px：题签保持 12px（5 字仍放得下），注脚只收半号、长注脚（稳住的考点）允许折两行 */
+ #weekly-slot .wc-cells.cols-4 .wc-cell .lab{font-size:12px}
+ #weekly-slot .wc-cells.cols-4 .wc-cell .sub{font-size:10.5px;line-height:1.45}
+}
+/* 320–350 极窄屏四格单行每格不足 70px，「稳住的考点」会被省略号截断：退回 2×2，注脚恢复 11px */
+@media(max-width:350px){
+ #weekly-slot .wc-cells.cols-4{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #weekly-slot .wc-cells.cols-4 .wc-cell:nth-child(3){border-left:0;border-top:1px solid var(--line)}
+ #weekly-slot .wc-cells.cols-4 .wc-cell:nth-child(4){border-top:1px solid var(--line)}
+ #weekly-slot .wc-cells.cols-4 .wc-cell .sub{font-size:11px}
 }
 
 @media(max-width:700px){.ah-browse,.ah-link{min-height:36px}}
