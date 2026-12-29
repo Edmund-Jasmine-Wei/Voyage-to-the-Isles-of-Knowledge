@@ -23,7 +23,7 @@ const HELPERS = [
   'cardSeed', 'inlineNormalize', 'inlineJudge', 'inlineSyncNote', 'inlinePreviewNote', 'inlineHoldNote', 'inlinePoint',
   'inlinePreview', 'inlineRecord', 'inlineSyncRow', 'inlineRetryBuild', 'inlineCardFromPoint', 'inlineCardFromHit',
   'inlineKpOpen', 'inlineAskHit', 'inlineTarget', 'inlinePaint', 'renderInlineExplain', 'renderQuizItem',
-  'renderFlashCard', 'renderToolCard', 'renderAssistantMessage', 'inlineQuizSubmit', 'inlineRate',
+  'renderFlashCard', 'renderToolCard', 'renderAssistantMessage', 'citationsOf', 'followUpsOf', 'inlineQuizSubmit', 'inlineRate',
 ];
 
 function env() {

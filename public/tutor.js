@@ -41,6 +41,154 @@
   let drawer = null, dctx = null;
   const TOOL_NAMES = ['search_kp', 'create_quiz', 'generate_flashcards', 'create_plan', 'get_wrong_book', 'search_source'];
   const TOOL_SET = new Set(TOOL_NAMES);
+  // —— 助手抽屉体验：桌面宽度可拖拽并记忆；全屏偏好记忆；手机端 CSS 强制全屏 + 安全区 ——
+  const AS_W_MIN = 340, AS_W_MAX = 820;
+  let lastOpener = null, resizeState = null;
+  function prefGet(key, fallback) {
+    try {
+      if (typeof pref === 'function') return pref(key) || fallback;
+      if (typeof localStorage !== 'undefined') return localStorage.getItem('zhiyu.' + key) || fallback;
+    } catch {}
+    return fallback;
+  }
+  function prefSet(key, value) {
+    try {
+      if (typeof pref === 'function') pref(key, String(value));
+      else if (typeof localStorage !== 'undefined') localStorage.setItem('zhiyu.' + key, String(value));
+    } catch {}
+  }
+  function clampDrawerWidth(w) {
+    const vw = typeof innerWidth === 'number' ? innerWidth : 1200;
+    return Math.round(Math.max(AS_W_MIN, Math.min(Number(w) || 430, AS_W_MAX, Math.max(AS_W_MIN, vw - 32))));
+  }
+  function applyDrawerPrefs(d) {
+    if (!d) return;
+    const full = prefGet('tutorFull', '0') === '1';
+    d.classList.toggle('as-full', full);
+    const saved = Number(prefGet('tutorW', '')) || 0;
+    if (saved >= AS_W_MIN) d.style.setProperty('--as-w', clampDrawerWidth(saved) + 'px');
+    const btn = d.querySelector('[data-as-size]');
+    if (btn) {
+      btn.textContent = full ? '还原' : '全屏';
+      btn.setAttribute('aria-pressed', full ? 'true' : 'false');
+      btn.setAttribute('aria-label', full ? '还原学习助手宽度' : '全屏展开学习助手');
+      btn.title = full ? '还原学习助手宽度' : '全屏展开学习助手';
+    }
+    const grip = d.querySelector('[data-as-grip]');
+    if (grip) { grip.disabled = full; grip.setAttribute('aria-disabled', full ? 'true' : 'false'); }
+  }
+  function toggleDrawerFull() {
+    const d = drawer;
+    if (!d) return;
+    const next = !d.classList.contains('as-full');
+    d.classList.toggle('as-full', next);
+    prefSet('tutorFull', next ? '1' : '0');
+    applyDrawerPrefs(d);
+  }
+  function onResizeMove(e) {
+    if (!resizeState) return;
+    const w = clampDrawerWidth(resizeState.startW + (resizeState.startX - e.clientX));
+    resizeState.lastW = w;
+    resizeState.d.style.setProperty('--as-w', w + 'px');
+  }
+  function onResizeEnd() {
+    if (!resizeState) return;
+    const st = resizeState;
+    resizeState = null;
+    document.removeEventListener('pointermove', onResizeMove);
+    document.removeEventListener('pointerup', onResizeEnd);
+    document.removeEventListener('pointercancel', onResizeEnd);
+    document.body.classList.remove('as-resizing');
+    if (st.lastW) prefSet('tutorW', Math.round(st.lastW));
+  }
+  function startResize(e) {
+    const d = drawer;
+    if (!d || d.classList.contains('as-full') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    resizeState = {d, startX: e.clientX, startW: d.getBoundingClientRect().width, lastW: 0};
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch {}
+    document.body.classList.add('as-resizing');
+    document.addEventListener('pointermove', onResizeMove);
+    document.addEventListener('pointerup', onResizeEnd);
+    document.addEventListener('pointercancel', onResizeEnd);
+  }
+  function resizeByKey(delta) {
+    const d = drawer;
+    if (!d || d.classList.contains('as-full')) return;
+    const w = clampDrawerWidth(d.getBoundingClientRect().width + delta);
+    d.style.setProperty('--as-w', w + 'px');
+    prefSet('tutorW', w);
+  }
+  // 回答可复制：优先 Clipboard API，失败时退回隐藏 textarea + execCommand；失败如实提示不假装成功。
+  async function copyAnswer(btn) {
+    if (!btn) return;
+    const msg = btn.closest('.as-msg.ai');
+    const text = msg && msg._out ? String(msg._out.intro || '') : '';
+    if (!text) { notify(`这条回答没有可复制的文字。`); return; }
+    let ok = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+        ok = true;
+      }
+    } catch {}
+    if (!ok) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        ok = !!(document.execCommand && document.execCommand('copy'));
+        ta.remove();
+      } catch {}
+    }
+    btn.textContent = ok ? '已复制' : '复制失败';
+    btn.classList.toggle('done', ok);
+    if (!ok) notify(`复制失败，请长按回答文字手动复制。`, 4000);
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => {
+      if (btn.isConnected) { btn.textContent = '复制回答'; btn.classList.remove('done'); }
+    }, 1800);
+  }
+  // 引用回跳：把工具结果里的考点/原文/错题/题目汇总为可点击回链（最多 4 条，去重，按结果顺序）。
+  function citationsOf(results) {
+    const out = [];
+    const add = (href, label) => {
+      if (!href || !label || out.some(x => x.href === href)) return;
+      if (out.length < 4) out.push({href, label});
+    };
+    for (const r of results || []) {
+      const res = (r && r.result) || {};
+      const cid = res.courseId || '';
+      if (!cid) continue;
+      if (r.name === 'search_kp') {
+        for (const x of (res.rows || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, `考点 · ${shortTitle(x.title)}`);
+      } else if (r.name === 'search_source') {
+        for (const x of (res.hits || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, `原文 · ${shortTitle(x.title) || x.source || '出处'}`);
+      } else if (r.name === 'get_wrong_book') {
+        for (const x of (res.rows || []).slice(0, 2)) add(`#atlas/${cid}${x.id ? '/' + x.id : ''}`, `错题 · ${shortTitle(x.title)}`);
+      } else if (r.name === 'create_quiz') {
+        const first = (res.items || [])[0];
+        if (first && first.id) add(`#sea/${cid}/${first.id}`, `题目 · ${shortTitle(first.title || first.kp || '行海')}`);
+      }
+    }
+    return out;
+  }
+  // 快捷追问：按上一轮工具结果给出可点的下一问，走与手动输入相同的 dSubmit（本地/在线都认）。
+  function followUpsOf(out) {
+    const names = new Set(((out && out.results) || []).map(r => r.name));
+    const list = [];
+    const add = (label, q) => { if (!list.some(x => x.q === q)) list.push({label, q}); };
+    if (names.has('create_quiz')) { add('再来几道', '再来几道'); add('详细说说', '详细说说'); }
+    if (names.has('generate_flashcards')) { add('再来几张', '再来几张'); add('详细说说', '详细说说'); }
+    if (names.has('search_kp') || names.has('search_source')) add('详细说说', '详细说说');
+    if (names.has('get_wrong_book') && !names.has('create_plan')) add('排进今日课业', '根据错题排今天的课业');
+    if (names.has('create_plan')) add('先练最弱的', '把最弱的考点出几道题');
+    return list.slice(0, 3);
+  }
   const shortTitle = s => String(s || '').split(' · ')[0].slice(0, 22);
   const sourceLabel = (c, pt) => {
     const s = sourceOf(c, pt);
@@ -956,9 +1104,19 @@
   }
   function renderAssistantMessage(out) {
     const note = out.note ? `<div class="as-note">${h(out.note)}</div>` : '';
-    const answer = out.intro ? `<p class="as-answer">${h(out.intro)}</p>` : '';
+    const introText = out.intro ? String(out.intro) : '';
+    const answer = introText ? `<p class="as-answer">${h(introText)}</p>` : '';
     const cards = out.results.map((r, ri) => renderToolCard(r, ri)).filter(Boolean).join('');
-    return `<div class="as-bubble">${note}${answer}</div>${renderTrace(out.results)}${cards ? `<div class="as-cards">${cards}</div>` : ''}`;
+    const pending = !!out.pending;
+    const cites = pending ? [] : citationsOf(out.results);
+    const acts = !pending && (introText || cites.length)
+      ? `<div class="as-msg-acts">${introText ? '<button type="button" class="as-act" data-as-copy aria-label="复制回答文字">复制回答</button>' : ''}${cites.length ? `<span class="as-cite-h">引用</span>${cites.map(x => `<a class="as-cite" href="${h(x.href)}" title="回到原文或考点">${h(x.label)} →</a>`).join('')}` : ''}</div>`
+      : '';
+    const follow = pending ? [] : followUpsOf(out);
+    const quick = follow.length
+      ? `<div class="as-follow"><span>继续问</span>${follow.map(x => `<button type="button" class="as-quick" data-as-quick data-q="${h(x.q)}">${h(x.label)}</button>`).join('')}</div>`
+      : '';
+    return `<div class="as-bubble">${note}${answer}</div>${acts}${renderTrace(out.results)}${cards ? `<div class="as-cards">${cards}</div>` : ''}${quick}`;
   }
   function sceneChips(ctx) {
     const c = ctx.course, pts = (c && c.points) || [];
@@ -984,7 +1142,7 @@
     const courseSelect = state.courses.length
       ? `<label class="as-course"><span>课程</span><select id="as-course">${state.courses.map(k => `<option value="${h(k.id)}"${c && k.id === c.id ? ' selected' : ''}>${h(k.name)}</option>`).join('')}</select>${ctx.point ? `<em>聚焦：${h(shortTitle(ctx.point.title))}</em>` : ''}</label>`
       : '';
-    return `<div class="as-st"><i class="dot${ctx.online ? ' on' : ''}"></i><span class="who">${stateText}</span><button type="button" class="as-clear" data-as-clear>清空</button></div>
+    return `<div class="as-st"><i class="dot${ctx.online ? ' on' : ''}"></i><span class="who">${stateText}</span><button type="button" class="as-clear" data-as-clear aria-label="清空当前对话" title="清空当前对话">清空</button></div>
       <div class="as-tools"><span>工具</span>${tools}</div>${courseSelect}`;
   }
   function welcomeHTML(ctx) {
@@ -1026,13 +1184,31 @@
   function resetChat() {
     const d = drawer, ctx = dctx;
     if (!d || !ctx) return;
+    ctx.turn = (ctx.turn || 0) + 1;
+    ctx.busy = false;
     ctx.messages = [];
     ctx.last = null;
-    d.querySelector('#as-chat').innerHTML = welcomeHTML(ctx);
+    const chat = d.querySelector('#as-chat');
+    chat.innerHTML = welcomeHTML(ctx);
+    chat.scrollTop = 0;
+    paintDrawer();
+    const inp = d.querySelector('#as-input');
+    if (inp && !inp.disabled) inp.focus({preventScroll:true});
   }
   function closeDrawer() {
-    if (drawer) drawer.hidden = true;
+    const wasOpen = !!(drawer && !drawer.hidden);
+    if (drawer) {
+      drawer.hidden = true;
+      if (resizeState) onResizeEnd();
+    }
     document.body.classList.remove('as-open');
+    if (wasOpen) {
+      const back = lastOpener;
+      lastOpener = null;
+      if (back && back.isConnected !== false && typeof back.focus === 'function') {
+        try { back.focus({preventScroll:true}); } catch {}
+      }
+    }
   }
   function ensureDrawer() {
     if (drawer && drawer.isConnected) return drawer;
@@ -1042,7 +1218,8 @@
     drawer.setAttribute('role', 'dialog');
     drawer.setAttribute('aria-label', '学习助手');
     drawer.hidden = true;
-    drawer.innerHTML = `<div class="as-top"><div class="as-title">${ico('ai', 18)}<b>学习助手</b><span class="as-badge">工具调度</span></div><button type="button" class="as-close" data-tutor-close aria-label="关闭学习助手">×</button></div>
+    drawer.innerHTML = `<button type="button" class="as-grip" data-as-grip aria-label="调整学习助手宽度，左右方向键可调节" title="拖动调整宽度"></button>
+      <div class="as-top"><div class="as-title">${ico('ai', 18)}<b>学习助手</b><span class="as-badge">工具调度</span></div><div class="as-top-acts"><button type="button" class="as-size" data-as-size aria-pressed="false">全屏</button><button type="button" class="as-close" data-tutor-close aria-label="关闭学习助手">×</button></div></div>
       <div class="as-status" id="as-status"></div>
       <div class="as-scene" id="as-scene"></div>
       <div class="as-chat" id="as-chat" aria-live="polite"></div>
@@ -1052,9 +1229,23 @@
       </form>
       <div class="as-foot" id="as-foot"></div>`;
     document.body.appendChild(drawer);
+    const grip = drawer.querySelector('[data-as-grip]');
+    if (grip) {
+      grip.addEventListener('pointerdown', startResize);
+      grip.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        resizeByKey(e.key === 'ArrowLeft' ? 24 : -24);
+      });
+    }
     drawer.addEventListener('click', e => {
       if (e.target.closest('[data-tutor-close]')) return closeDrawer();
       if (e.target.closest('[data-as-clear]')) return resetChat();
+      if (e.target.closest('[data-as-size]')) return toggleDrawerFull();
+      const copyBtn = e.target.closest('[data-as-copy]');
+      if (copyBtn) return copyAnswer(copyBtn);
+      const quickBtn = e.target.closest('[data-as-quick]');
+      if (quickBtn) { if (!quickBtn.disabled) dSubmit(quickBtn.dataset.q || quickBtn.textContent || '', ''); return; }
       const planBtn = e.target.closest('[data-as-plan]');
       if (planBtn) return applyAssistantPlan(planBtn);
       const optBtn = e.target.closest('[data-as-opt]');
@@ -1136,8 +1327,10 @@
     if (!d || !ctx || ctx.busy || !ctx.course) return;
     const q = String(text || '').trim();
     if (!q) return;
+    const turn = ctx.turn || 0;
     ctx.busy = true;
     const chat = d.querySelector('#as-chat');
+    for (const b of chat.querySelectorAll('[data-as-quick]')) b.disabled = true;
     const userEl = document.createElement('div');
     userEl.className = 'as-msg me';
     userEl.innerHTML = `<div class="as-bubble">${h(q)}</div>`;
@@ -1154,13 +1347,13 @@
       // 流式渲染：工具结果先落地（卡片与调用轨迹可见），随后回答文字按 SSE 增量刷新。
       const ui = {
         onTools(results, note) {
-          if (!drawer || ctx !== dctx) return;
-          think._out = {note, intro:'正在生成回答…', results, online:ctx.online, course:ctx.course.name};
+          if (!drawer || ctx !== dctx || ctx.turn !== turn) return;
+          think._out = {note, intro:'正在生成回答…', results, online:ctx.online, course:ctx.course.name, pending:true};
           think.innerHTML = renderAssistantMessage(think._out);
           chat.scrollTop = chat.scrollHeight;
         },
         onPartial(text) {
-          if (!drawer || ctx !== dctx) return;
+          if (!drawer || ctx !== dctx || ctx.turn !== turn) return;
           let p = think.querySelector('.as-answer');
           if (!p) {
             const bubble = think.querySelector('.as-bubble');
@@ -1171,19 +1364,20 @@
         }
       };
       const out = await runAssistant(ctx, q, hint, ui);
-      if (!drawer || ctx !== dctx) return;
+      if (!drawer || ctx !== dctx || ctx.turn !== turn) return;
       think._out = out;
       think.innerHTML = renderAssistantMessage(out);
       ctx.messages.push({q, out});
     } catch (e) {
-      if (!drawer || ctx !== dctx) return;
+      if (!drawer || ctx !== dctx || ctx.turn !== turn) return;
       delete think._out;
       think.innerHTML = `<div class="as-bubble as-err">${h((e && e.message) || '暂时无法完成，请稍后重试。')}</div>`;
     } finally {
-      if (ctx !== dctx) return;
+      if (ctx !== dctx || ctx.turn !== turn) return;
       ctx.busy = false;
       if (inp) { inp.disabled = false; inp.focus({preventScroll:true}); }
       if (send) send.disabled = false;
+      for (const b of chat.querySelectorAll('[data-as-quick]')) b.disabled = false;
       chat.scrollTop = chat.scrollHeight;
     }
   }
@@ -1195,8 +1389,10 @@
     const target = {...ai};
     const online = !!(target.ai && target.provider) && !(typeof guestMode !== 'undefined' && guestMode);
     const d = ensureDrawer();
-    dctx = {course:c, point:p || null, online, target, busy:false, messages:[], last:null};
+    lastOpener = document.activeElement && typeof document.activeElement.focus === 'function' ? document.activeElement : null;
+    dctx = {course:c, point:p || null, online, target, busy:false, messages:[], last:null, turn:0};
     d.querySelector('#as-chat').innerHTML = '';
+    applyDrawerPrefs(d);
     d.hidden = false;
     document.body.classList.add('as-open');
     paintDrawer();

@@ -21,7 +21,7 @@ function sliceIndented(src, name) {
 const HELPERS = [
   'inlineNormalize', 'inlineJudge', 'inlineSyncNote', 'inlinePreviewNote', 'inlineHoldNote', 'inlinePoint',
   'inlinePreview', 'inlineRecord', 'inlineSyncRow', 'renderInlineExplain', 'renderQuizItem', 'renderFlashCard',
-  'inlineWrongPending', 'inlineRetryBuild', 'renderToolCard', 'renderAssistantMessage', 'inlineTarget',
+  'inlineWrongPending', 'inlineRetryBuild', 'renderToolCard', 'renderAssistantMessage', 'citationsOf', 'followUpsOf', 'inlineTarget',
   'inlinePaint', 'inlineQuizSubmit',
 ];
 
