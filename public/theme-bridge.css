@@ -363,8 +363,18 @@ body:has(.ae-modal-open) {
   overflow: hidden;
 }
 @media (max-width: 560px) {
-  .study-actions .atlas-entry {
+  /* 英文四件套（Generate with AI / Add material / 图志 / ⋯）在 390 宽超出 362 容器约 15px，把整页撑出横向滚动：
+     收一点间距与内边距，并兜底允许折行 */
+  .study-actions {
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .study-actions .btn {
     padding-inline: 10px;
+  }
+  .study-actions .atlas-entry {
+    padding-inline: 8px;
   }
   .study-actions .atlas-entry span {
     display: none;
