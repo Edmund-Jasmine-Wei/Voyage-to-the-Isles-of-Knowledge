@@ -11,6 +11,7 @@
 .study-title label svg,.path-choice svg{position:absolute;right:12px;pointer-events:none}
 .study-actions{margin-left:auto;gap:9px;flex-shrink:0}
 .study-tools{border-left:1px solid var(--line);padding-left:16px}
+.study-tools:empty{display:none}
 .study-title #tools{position:static;gap:10px}
 @media(min-width:701px) and (max-width:1320px){
  .study-title #tools .omni{font-size:0;gap:0;width:35px;height:35px;justify-content:center;padding:0}
@@ -20,7 +21,13 @@
 .course-title h2{margin-bottom:6px;font-size:21px}
 .course-title .inline{gap:16px}
 .course-progress{width:34%;min-width:190px}
-.modes{gap:11px;margin-top:23px}
+/* 英文界面课程页页头：ZhiYu Isle + 课程下拉 + 四件套 + 搜索/主题/助手，1440 略微超宽、768 明显超宽；
+   工具区按剩余宽度伸缩（搜索胶囊可收缩，文字已有单行省略），实在放不下才折行；只影响带 .course-title 的课程页，不改变行海页头 */
+body:has(.course-title) .study-title{flex-wrap:wrap}
+body:has(.course-title) .study-tools{flex:1 1 0;min-width:0}
+body:has(.course-title) .study-title #tools{justify-content:flex-end;min-width:0}
+body:has(.course-title) .study-title #tools .omni{flex:0 1 auto;min-width:35px}
+.modes{gap:11px;margin-top:23px;flex-wrap:wrap}
 .modes .btn{flex:1;min-width:max-content;padding-inline:13px}
 .type-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .knowledge{padding-top:13px;--stick:0px}
@@ -117,8 +124,8 @@
  .study-title{padding:0 0 15px;min-height:auto;flex-wrap:wrap;gap:13px}
  .study-title label{max-width:calc(100% - 64px)}
  .study-tools{display:none}
- .study-actions{width:100%;gap:9px}
- .study-actions .btn{flex:1}
+ .study-actions{width:100%;gap:9px;flex-wrap:wrap}
+ .study-actions .btn{flex:1 1 auto}
  .study-title select{padding-block:6px;font-size:16px}
 
 
@@ -132,6 +139,8 @@
  .course-title .inline{gap:11px}
  .modes{margin-top:16px;display:grid;grid-template-columns:repeat(2,1fr)}
  .modes .btn:first-child{grid-column:1 / 3}
+ /* 英文长按钮（Download offline content for this course）在 2 列网格里 min-width:max-content 会把整页撑宽 95px：网格内允许换行撑高 */
+ .modes .btn{min-width:0;white-space:normal;height:auto;min-height:44px;line-height:1.3;padding-block:6px;text-align:left}
  .knowledge{padding-top:8px}
  .filters{grid-template-columns:1fr 1fr;gap:8px;margin-block:12px}
  .filters select{padding:8px}
