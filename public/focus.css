@@ -56,8 +56,10 @@
 .fx-entry-fixed:hover { transform: translateY(-50%) translateX(-2px); }
 .fx-entry-fixed .fx-ico { writing-mode: horizontal-tb; }
 @media (max-width: 940px) {
-  /* 手机练习室：右侧悬浮「专注模式」竖条会压住题目/答题签/交卷区，室内隐藏，离开练习室即恢复。 */
+  /* 手机练习室：右侧悬浮「专注模式」竖条会压住题目/答题签/交卷区，室内隐藏，离开练习室后恢复。 */
   body:has(#pr-room) .fx-entry-fixed { display: none; }
+  /* 海难法庭：同一竖条会压住卷宗卡与题面，进入法庭后隐藏，离开即恢复。 */
+  body:has(#kraken) .fx-entry-fixed { display: none; }
 }
 
 :root {
@@ -1770,7 +1772,7 @@ body.fx-shell #app.fx-app.fx-fallback > .fx-mobile-nav {
 .fx-court .fx-btn-primary { border-color: transparent; background: #f0dfc0; color: #143842 !important; }
 .fx-court .fx-btn-primary:hover { background: #fff0d8; }
 .fx-court-meta { display: flex; flex-wrap: wrap; gap: 5px 16px; color: rgba(245, 234, 214, .55); font-size: 11px; }
-.fx-court-art { min-height: 240px; margin: 18px; border-radius: 14px; background: linear-gradient(180deg, rgba(9, 29, 37, .08), rgba(9, 29, 37, .48)), url("assets/voyage.webp") center / cover no-repeat; }
+.fx-court-art { min-height: 240px; margin: 18px; border-radius: 14px; background: linear-gradient(180deg, rgba(9, 29, 37, .04), rgba(9, 29, 37, .34)), url("assets/court-bg.webp") center / cover no-repeat; }
 
 @media (max-width: 860px) {
   body.fx-shell #app.fx-app { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }

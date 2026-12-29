@@ -4,6 +4,7 @@
 body:has(#kraken) #header,body:has(#kraken) #foot{display:none}
 body:has(#kraken) #app{margin-left:0;padding:0;max-width:none;width:100%}
 #app.wrap:has(#kraken){max-width:none;padding:0}
+body:has(#kraken) #app>#kraken{max-width:none;margin-inline:0;width:100%}
 #kraken{
  --night:#0c1625;--panel:#111e30;--deep:#0d1828;
  --ink:#edf3fb;--sub:#aabbd1;--dim:#9fb4cd;--faint:#8ba1bc;
@@ -13,13 +14,24 @@ body:has(#kraken) #app{margin-left:0;padding:0;max-width:none;width:100%}
  --book:Georgia,"STSong","Songti SC","SimSun",serif;
  --mono:Consolas,"SFMono-Regular","Cascadia Mono",Menlo,monospace;
  color-scheme:dark;min-height:100vh;display:flex;flex-direction:column;position:relative;overflow:hidden;
+ /* 海难法庭实景背景：深海庭审殿堂（assets/court-bg.webp），上覆暗化与冷色光晕保证正文可读；
+    旧矢量海面/巨像/孤帆/弦月（.lb-scene/.db-sea/.db-boat/.db-moon）退场，避免与实景重影。 */
  background:
-  radial-gradient(900px 380px at 78% -8%,#1c365a66,transparent 60%),
-  radial-gradient(700px 320px at 12% 4%,#16304e55,transparent 58%),
-  linear-gradient(180deg,#0c1625,#0d1828 58%,#0b1728);
+  linear-gradient(180deg,rgba(6,13,23,.74) 0%,rgba(7,16,28,.58) 40%,rgba(5,12,21,.84) 100%),
+  radial-gradient(900px 380px at 78% -8%,#1c365a55,transparent 60%),
+  url("assets/court-bg.webp") center 58% / cover no-repeat,
+  #0c1625;
  color:var(--ink);
  font:15px/1.65 "Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
 }
+#kraken.dmg{
+ background:
+  linear-gradient(180deg,rgba(22,10,22,.80) 0%,rgba(36,14,28,.64) 42%,rgba(15,8,19,.88) 100%),
+  radial-gradient(900px 380px at 78% -8%,#5a223366,transparent 60%),
+  url("assets/court-bg.webp") center 58% / cover no-repeat,
+  #100b17;
+}
+.lb-scene,.db-sea,.db-boat,.db-moon{display:none!important}
 #kraken *{box-sizing:border-box}
 #kraken h1,#kraken h2,#kraken h3,#kraken p{margin:0}
 #kraken button{appearance:none;font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;min-height:44px;transition:color .18s,border-color .18s,background .18s,box-shadow .18s}

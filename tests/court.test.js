@@ -295,3 +295,27 @@ test('红线文案原样在位：本地声明与"没有机器判分"未因听证
   run(FINISH);
   assert.match(run('debateView()'), /本案没有机器判分：每一轮的「说清了 \/ 卡住了」都出自你口/);
 });
+
+test('海难法庭实景背景：court-bg.webp 铺满视口、暗化可读、旧矢量海面退场，专注模式同步', () => {
+  const pub = n => fs.readFileSync(path.join(__dirname, '../public/' + n), 'utf8');
+  const assetPath = path.join(__dirname, '../public/assets/court-bg.webp');
+  assert.ok(fs.existsSync(assetPath), '缺少 assets/court-bg.webp');
+  const buf = fs.readFileSync(assetPath);
+  assert.equal(buf.slice(0, 4).toString('ascii'), 'RIFF');
+  assert.equal(buf.slice(8, 12).toString('ascii'), 'WEBP');
+  assert.ok(buf.length > 20 * 1024 && buf.length <= 110 * 1024, '背景图体积 ' + buf.length + ' 超出 110KB 上限');
+  const debateCss = pub('debate.css');
+  assert.ok(debateCss.includes('url("assets/court-bg.webp") center 58% / cover no-repeat'), '缺少 court-bg 背景引用');
+  assert.match(debateCss, /#kraken\{[\s\S]*?linear-gradient\(180deg,rgba\(6,13,23,\.74\)[\s\S]*?url\("assets\/court-bg\.webp"\)/, '大厅/庭审需暗化渐层压住实景保证可读');
+  assert.match(debateCss, /#kraken\.dmg\{[\s\S]*?url\("assets\/court-bg\.webp"\)/, '败诉瘀红状态也要保留实景背景与红雾');
+  assert.ok(debateCss.includes('body:has(#kraken) #app>#kraken{max-width:none;margin-inline:0;width:100%}'), '法庭需铺满视口（解除 #app>* 1190 居中约束）');
+  assert.ok(debateCss.includes('.lb-scene,.db-sea,.db-boat,.db-moon{display:none!important}'), '旧矢量海面/巨像/孤帆/弦月需退场避免与实景重影');
+  const focusCss = pub('focus.css');
+  assert.ok(focusCss.includes('url("assets/court-bg.webp") center / cover no-repeat'), '专注模式法庭插画需使用 court-bg');
+  assert.ok(!/\.fx-court-art[^}]*voyage\.webp/.test(focusCss), '专注模式法庭插画不应再引用 voyage.webp');
+  assert.ok(focusCss.includes('body:has(#kraken) .fx-entry-fixed { display: none; }'), '窄屏法庭隐藏悬浮专注条，避免压住卷宗/题面');
+  const sw = pub('sw.js');
+  assert.ok(sw.includes("'assets/court-bg.webp'"), 'sw.js 预缓存缺少 court-bg.webp');
+  assert.match(sw, /const CACHE = 'zhiyu-static-v27';/);
+  assert.match(pub('index.html'), /<meta name="zhiyu-build" content="zhiyu-static-v27">/);
+});
