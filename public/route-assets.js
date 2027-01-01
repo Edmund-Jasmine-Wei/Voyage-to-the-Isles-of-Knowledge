@@ -9,29 +9,29 @@
   pack:{css:['tidepost.css'],js:['tidepost.js']},
   inbox:{css:['tidepost.css'],js:['tidepost-pages.js']},
   catalog:{css:['tidepost.css'],js:['tidepost-pages.js']},
-  atlas:{css:[],js:['ae-kit.js','atlas.js'],shadowCss:['atlas.css']},
+  atlas:{css:[],js:['generate.js','ae-kit.js','atlas.js'],shadowCss:['atlas.css']},
   darkroom:{css:[],js:['ae-kit.js','darkroom.js'],shadowCss:['darkroom.css']},
   study:{css:['compass.css','folio.css'],js:['compass.js','folio.js','practice-templates.js','practice-room.js'],shadowCss:['practice-mix.css','practice-mock.css','practice-wrong.css']},
   methods:{css:['methods.css'],js:['methods.js']},
   // 首屏减重：行海与法庭/大厅（含 AI 增强补丁）只在对应路由按需加载；
   // 航线卡与学习助手抽屉分别在首次点开时按需加载（AI 基础函数已拆到首屏 ai-client.js）。
-  sea:{css:['sea.css','constellation.css'],js:['connections.js','sea.js','constellation.js']},
+  sea:{css:['sea.css','constellation.css'],js:['generate.js','connections.js','sea.js','constellation.js']},
   // 课程页（#course/<id>）的页头与课程卡样式全在 sea.css（study-title / course-title / course-progress / modes）；
   // 行海样式改路由懒加载时漏挂本组，课程页失去样式（英文 390 封面与标题元信息重叠）。
-  course:{css:['sea.css'],js:[]},
-  debate:{css:['debate.css'],js:['debate.js','boost.js']},
-  lobby:{css:['debate.css'],js:['debate.js','boost.js']},
-  game:{css:['debate.css'],js:['debate.js','boost.js']},
+  course:{css:['sea.css'],js:['generate.js']},
+  debate:{css:['debate.css','boost.css'],js:['debate.js','boost.js']},
+  lobby:{css:['debate.css','boost.css'],js:['debate.js','boost.js']},
+  game:{css:['debate.css','boost.css'],js:['debate.js','boost.js']},
   tide:{css:['tide.css'],js:[]},
   route:{css:['route.css'],js:['prism.js','route.js']},
   tutor:{css:[],js:['tutor.js']},
-  prism:{css:[],js:['prism.js']},
+  prism:{css:['prism.css'],js:['prism.js']},
   transfer:{css:[],js:['transfer.js']},
   // 首屏第五轮：专注模式整组（样式+脚本）与离线写队列 outbox 移出首屏，按需/首屏后补载。
   focus:{css:['focus.css'],js:['focus.js']},
   outbox:{css:[],js:['outbox.js']},
  weekly:{css:[],js:['weekly.js']},
- imports:{css:[],js:['imports.js']},
+ imports:{css:['imports.css'],js:['imports.js']},
   learn:{css:['hub.css'],js:['hub.js']},
   review:{css:['hub.css'],js:['hub.js']}
  };

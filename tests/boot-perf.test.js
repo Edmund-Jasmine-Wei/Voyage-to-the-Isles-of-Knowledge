@@ -16,7 +16,10 @@
    —— 首屏第五轮：focus 整组（focus.css 78KB + focus.js 81KB）移出首屏，专注偏好已开时 boot 先载、
       默认休闲模式首屏后空闲补载并补挂入口；core.js 拆出离线写队列 outbox.js（入队/补传/队列清单），
       首屏并行预取、渲染后到齐即触发 outboxBoot，apiWrite 离线路径有 ensureOutboxReady 兜底。
-      全部仍在 SW 预缓存清单，CACHE 滚号 v23。 */
+      全部仍在 SW 预缓存清单，CACHE 滚号 v23。
+   —— 首屏第六轮：generate.js（课程/行海/图志学习页共用）与 imports.css / prism.css / boost.css 移出首屏，
+      分别挂进 course/sea/atlas、imports、prism、debate/lobby/game 路由组按需加载（首屏少 3 CSS + 1 JS），
+      资源仍在 SW 预缓存清单，CACHE 滚号 v38。 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -32,14 +35,17 @@ test('index.html：启动脚本全部 defer，路由专属样式与重脚本不�
   assert.equal((html.match(/<script /g) || []).length, scripts.length, '只允许外链脚本，不允许内联阻塞脚本');
   const blocking = [...html.matchAll(/<script (?![^>]*\bdefer\b)[^>]*src="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(blocking, [], '以下启动脚本缺少 defer：' + blocking.join(', '));
-  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js', 'focus.js', 'outbox.js']) {
+  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js', 'focus.js', 'outbox.js', 'generate.js']) {
     assert.ok(!scripts.includes(gone), gone + ' 应改为按需加载，不应出现在首屏脚本里');
   }
   assert.ok(scripts.includes('ai-client.js'), 'ai-client.js 必须随首屏（练习/导入/错题/行海共用其 AI 导出）');
   for (const s of scripts) assert.ok(exists(s), 'index.html 引用了不存在的脚本 ' + s);
-  for (const css of ['debate.css', 'sea.css', 'constellation.css', 'tide.css', 'route.css', 'compass.css', 'folio.css']) {
+  for (const css of ['debate.css', 'sea.css', 'constellation.css', 'tide.css', 'route.css', 'compass.css', 'folio.css', 'imports.css', 'prism.css', 'boost.css']) {
     assert.ok(!html.includes('href="' + css + '"'), css + ' 应改为按需加载，不应阻塞首屏渲染');
   }
+  // 首屏第六轮：三项懒加载样式 + generate.js 不再占首屏请求
+  assert.equal([...html.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"/g)].length, 7, '首屏样式只留 7 份（含 theme-bridge）');
+  assert.ok(!scripts.includes('generate.js'), 'generate.js 随课程/行海/图志路由加载');
   // 首屏第五轮：专注模式整组（focus.css 78KB + focus.js 81KB）移出关键路径，按 focus 组懒加载。
   assert.doesNotMatch(html, /href="focus\.css"|src="focus\.js"/, 'focus.css 与 focus.js 不再随首屏下发');
   // 顺序不变量：核心 → AI 基础 → 工作区 → 路由资源 → 应用
@@ -54,18 +60,20 @@ test('index.html：启动脚本全部 defer，路由专属样式与重脚本不�
 
 test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之后，SW 预缓存齐全且滚号 v23', () => {
   const ra = pub('route-assets.js');
-  assert.match(ra, /sea:\{css:\['sea\.css','constellation\.css'\],js:\['connections\.js','sea\.js','constellation\.js'\]\}/, '海图依赖 SeaGraph 随行海组加载');
+  assert.match(ra, /sea:\{css:\['sea\.css','constellation\.css'\],js:\['generate\.js','connections\.js','sea\.js','constellation\.js'\]\}/, '海图依赖 SeaGraph 随行海组加载（含生成面板脚本）');
   for (const page of ['debate', 'lobby', 'game']) {
-    assert.match(ra, new RegExp(page + ":\\{css:\\['debate\\.css'\\],js:\\['debate\\.js','boost\\.js'\\]\\}"),
-      page + ' 组应含 debate.css、debate.js、boost.js');
+    assert.match(ra, new RegExp(page + ":\\{css:\\['debate\\.css','boost\\.css'\\],js:\\['debate\\.js','boost\\.js'\\]\\}"),
+      page + ' 组应含 debate.css、boost.css、debate.js、boost.js');
   }
+  assert.match(ra, /atlas:\{css:\[\],js:\['generate\.js','ae-kit\.js','atlas\.js'\],shadowCss:\['atlas\.css'\]\}/, '图志组带生成面板脚本');
+  assert.match(ra, /course:\{css:\['sea\.css'\],js:\['generate\.js'\]\}/, '课程页按需加载 generate.js');
   assert.match(ra, /tide:\{css:\['tide\.css'\],js:\[\]\}/, '记忆潮汐样式只在 tide 路由加载');
   assert.match(ra, /route:\{css:\['route\.css'\],js:\['prism\.js','route\.js'\]\}/, '航线卡按需加载（含 prismSplit 依赖）');
   assert.match(ra, /tutor:\{css:\[\],js:\['tutor\.js'\]\}/, '助手抽屉首次点开才加载');
-  assert.match(ra, /prism:\{css:\[\],js:\['prism\.js'\]\}/, '棱镜对照首次触发才加载');
+  assert.match(ra, /prism:\{css:\['prism\.css'\],js:\['prism\.js'\]\}/, '棱镜对照首次触发才加载（样式随组）');
   assert.match(ra, /transfer:\{css:\[\],js:\['transfer\.js'\]\}/, '备份/导入备份/分享首次触发才加载');
   assert.match(ra, /weekly:\{css:\[\],js:\['weekly\.js'\]\}/, '周航迹路由组带 weekly.js 按需脚本');
-  assert.match(ra, /imports:\{css:\[\],js:\['imports\.js'\]\}/, '导入/建课/校对组带 imports.js 按需脚本');
+  assert.match(ra, /imports:\{css:\['imports\.css'\],js:\['imports\.js'\]\}/, '导入/建课/校对组带 imports.css 与 imports.js 按需加载');
   assert.match(ra, /focus:\{css:\['focus\.css'\],js:\['focus\.js'\]\}/, '专注模式样式与脚本整组按需加载');
   assert.match(ra, /outbox:\{css:\[\],js:\['outbox\.js'\]\}/, '离线写队列 outbox 按需加载');
   assert.match(ra, /study:\{css:\['compass\.css','folio\.css'\],js:\['compass\.js','folio\.js','practice-templates\.js','practice-room\.js'\],shadowCss:/, '练习室组带 compass/folio 的 JS 与 CSS');
@@ -73,9 +81,9 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v37';/);
-  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'focus.js'",
-    "'sea.css'", "'constellation.css'", "'debate.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'"]) {
+  assert.match(sw, /const CACHE = 'zhiyu-static-v38';/);
+  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'focus.js'", "'generate.js'",
+    "'sea.css'", "'constellation.css'", "'debate.css'", "'imports.css'", "'prism.css'", "'boost.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
   }
 });
