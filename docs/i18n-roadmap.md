@@ -23,6 +23,11 @@
   - en.route.js（route.js + prism.js，prism 组共用）· en.outbox.js（outbox.js）
 - 上下文键：`t(s, vars, ctx)` 第三参查 `LANGS.en['ctx|中文原句']`（未登记回退普通键，zh 态忽略 ctx）。
   用于同字异义：`route|解析` = Parse（航线导入按钮）与 `解析` = Explanation（题目解析标题）共存不覆盖。
+- P2 后端协商：`com.zhiyu.web.ApiMessages` 在 HTTP 出口按 `Accept-Language` 二选一（最高优先级为 en → 英文；
+  缺省/zh/未知语言 → 中文原句逐字节不变），覆盖 Guard/Auth 过滤器、ApiErrorAdvice、AuthController 提示与邮件、
+  SSE error、生成任务 error/currentLabel；`ERR_MAP` 继续兜底旧服务端或未命中串。
+- 官网双语：`site/index.html` 保持中文原文（仅加 `/en/` 切换入口与 hreflang），`site/en/index.html` 为完整英文落地页
+  （`/en/`，相对资源 `../site.css`、`../assets/*`）；`tests/site-en.test.js` 锁双语互指、资源/锚点与英文页零残留中文。
 
 ## 未覆盖面 / 有意不译债务账（已枚举，非盲区）
 
@@ -36,7 +41,7 @@
 | 6 | 非文案数据：connections.js 9 组中文停用词表、fragments.js maskSpot 字符集 `的了在有和与就都还也只` | 分词/挖空算法数据 | 不译（译了算法坏）；覆盖门禁逐条登记例外 |
 | 7 | 本机中文文件名：`启动知屿行舟.cmd` / `接入模型.cmd`（core.js/app.js/generate.js） | 「请使用『启动知屿行舟.cmd』打开完整版。」等 | 文件名是本机中文世界产物，英译=坏译；整句保留中文。allowlist 留 1 条 + 覆盖门禁逐条例外 |
 | 8 | route-assets.js 3 条内部加载 Error（样式/脚本加载失败） | `new Error('样式加载失败：'+href)` | 只用于 reject 判重试，从不渲染；覆盖门禁登记例外 |
-| 9 | 后端消息 / 官网英文版 | ApiErrorAdvice 等 6 处已中性化；ERR_MAP 只覆盖前端高频错误 | 路线图最后阶段再议（Accept-Language 协商），本变更 Non-Goal |
+| 9 | 后端消息 / 官网英文版 | P2 已收口：HTTP 错误/提示与生成任务错误按 `Accept-Language` 协商（默认中文不变，en 返回英文表，未登记原句诚实回落）；前端 request/流式/离线补传显式带语言头，ERR_MAP 保留为前端兜底；官网新增 `site/en/index.html`（/en/）与中英切换 | 已完成（本地提交，随下次发版上线） |
 | 10 | 页内不同路由同字异义：`份`（shelf=sources / catalog=items）、`道`（atlas= items / wrong=wrong answers） | 两页词表不会同页加载 | 各自按页面语境分译；同会话跨页导航时后载组会覆盖（影响可忽略），如成问题再升格上下文键 |
 
 ## 门禁（tests/i18n.test.js）
@@ -57,7 +62,7 @@
 3. **P1c** workspace.js 首页/底栏 —— 完成（v34）。
 4. **P1d** qingdeng / weekly / transfer / imports / methods / atlas / darkroom / sea / wrong-book / shelf / catalog —— 完成（v34）。
 5. **P1e** practice-room / quiz / compass / folio / hub / focus / tutor / route / outbox / core 余量 / app 设置页 —— 完成（v35）。
-6. **P2** 后端消息协商 + 官网 EN（另立变更）—— 未开始。
+6. **P2** 后端消息协商 + 官网 EN —— 完成（本地提交，待随下次发版部署）。
 
 > 语言文件按组拆分：`public/lang/en.<group>.js` 随批新增 `LANG_GROUPS` 行 +
 > sw PRECACHE 收录 + CACHE 滚号（deploy.md 七步纪律）。

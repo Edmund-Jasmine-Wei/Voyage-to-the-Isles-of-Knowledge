@@ -473,6 +473,21 @@ test('DELETE 遇 404 视同已删、create 撞"编号已存在"视同成功，�
   assert.equal(JSON.parse(s).quarantine.length, 0, '视同成功绝不进"待处理"清单');
 });
 
+// —— i18n P2：后端按 Accept-Language 返回英文原因时，离线重放的幂等/冲突判定仍要认 ——
+test('英文后端原因同样识别：already exists 视同成功，modified elsewhere 走冲突裁决', async () => {
+  const app = await offlineApp().bootOnline();
+  app.idb._directSeed([
+    { method: 'POST', url: '/api/courses', body: { id: 'c9', name: 'Dup' }, kind: 'courses' },
+  ]);
+  app.routes['POST /api/courses'] = { status: 409, json: { error: 'Course ID already exists.' } };
+  await app.run('outboxReplay()');
+  await app.flush();
+  assert.equal(app.idb._rows().length, 0, '英文 already exists 同样视同成功删行');
+  assert.equal(app.run('outboxIsConflict({reason:"This thread was modified elsewhere. Refresh and try again."})'), true);
+  assert.equal(app.run('outboxIsConflict({reason:"Conflict on server"})'), true);
+  assert.equal(app.run('outboxIsConflict({reason:"Validation failed"})'), false);
+});
+
 // —— 4.1 四态切换 ——
 test('四态切换：normal / offlineSnapshot / volatile（无快照）/ bootError 各走各路', async () => {
   const online = await offlineApp().bootOnline();

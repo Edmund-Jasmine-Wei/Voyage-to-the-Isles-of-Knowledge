@@ -180,7 +180,7 @@ public class AuthFilter extends OncePerRequestFilter {
         response.setStatus(status);
         response.setContentType("application/json; charset=utf-8");
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("error", message);
+        body.put("error", ApiMessages.localize(request, message));
         if (login != null) {
             body.put("login", login);
         }

@@ -29,7 +29,7 @@
     try {
       res = await fetch('/api/ai/stream', {
         method:'POST',
-        headers:{'Content-Type':'application/json'},
+        headers:{'Content-Type':'application/json','Accept-Language':lang()==='en'?'en':'zh-CN'},
         body:JSON.stringify({system, prompt:JSON.stringify(payload)})
       });
     } catch (e) {

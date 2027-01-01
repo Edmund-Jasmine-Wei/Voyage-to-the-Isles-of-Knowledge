@@ -49,6 +49,8 @@ public class AuthController {
     private static final String BAD_RESET_LINK = "重置链接无效或已过期，请重新申请。";
     private static final String MAIL_SUBJECT = "知屿行舟 密码重置";
     private static final String MAIL_CHANGED_SUBJECT = "知屿行舟 密码已修改";
+    private static final String MAIL_SUBJECT_EN = "ZhiYu Voyage password reset";
+    private static final String MAIL_CHANGED_SUBJECT_EN = "ZhiYu Voyage password changed";
     /** 收件地址长度上限（RFC 5321 的邮箱上限），也是单次请求体里可能出现的最大邮箱。 */
     private static final int MAX_MAIL = 254;
 
@@ -155,11 +157,15 @@ public class AuthController {
         if (uid != null && mail != null && !mail.isBlank()) {
             // 只有拿到可靠收件地址才真的挂一个活令牌，没人收的令牌不留 30 分钟窗口
             String token = accounts.issueResetToken(uid, mail);
-            mailer.send(mail, MAIL_SUBJECT, resetMail(resetLink(request, token)));
+            if (ApiMessages.prefersEnglish(request)) {
+                mailer.send(mail, MAIL_SUBJECT_EN, resetMailEn(resetLink(request, token)));
+            } else {
+                mailer.send(mail, MAIL_SUBJECT, resetMail(resetLink(request, token)));
+            }
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
-        out.put("message", FORGOT_MESSAGE);
+        out.put("message", ApiMessages.localize(request, FORGOT_MESSAGE));
         ApiController.write(response, request, out);
     }
 
@@ -183,13 +189,17 @@ public class AuthController {
         }
         accounts.resetPasswordByToken(grant.uid(), password);
         if (!grant.mail().isBlank()) {
-            mailer.send(grant.mail(), MAIL_CHANGED_SUBJECT, changedMail());
+            if (ApiMessages.prefersEnglish(request)) {
+                mailer.send(grant.mail(), MAIL_CHANGED_SUBJECT_EN, changedMailEn());
+            } else {
+                mailer.send(grant.mail(), MAIL_CHANGED_SUBJECT, changedMail());
+            }
         }
         // 会话已整体吊销，顺手把手里那枚废 Cookie 清掉，别让浏览器带着它反复碰壁
         response.addHeader("Set-Cookie", sessionCookie("", 0, https(request)));
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
-        out.put("message", "密码已重置，请用新密码登录。");
+        out.put("message", ApiMessages.localize(request, "密码已重置，请用新密码登录。"));
         ApiController.write(response, request, out);
     }
 
@@ -251,10 +261,25 @@ public class AuthController {
                 + "<p>链接 30 分钟内有效，只用一次。若不是你本人申请，请忽略这封邮件，你的口令不会被改动。</p>";
     }
 
+    /** 英文重置邮件正文（Accept-Language: en 时发送）；与中文版同义，不含任何凭据。 */
+    static String resetMailEn(String link) {
+        return "<p>You requested a password reset for ZhiYu Voyage.</p>"
+                + "<p><a href=\"" + link + "\">Reset your password</a></p>"
+                + "<p>The link is valid for 30 minutes and can be used once. "
+                + "If you did not request this, ignore this email; your password will not be changed.</p>";
+    }
+
     /** 改密成功通知：只有事实与提醒，同样不含任何凭据。 */
     static String changedMail() {
         return "<p>你的知屿行舟口令刚刚被修改。</p>"
                 + "<p>如果这不是你本人的操作，请立刻用备用码重新找回并改回口令——本次重置已使原有登录状态与备用码全部失效。</p>";
+    }
+
+    /** 英文改密通知（Accept-Language: en 时发送）。 */
+    static String changedMailEn() {
+        return "<p>Your ZhiYu Voyage password was just changed.</p>"
+                + "<p>If this was not you, immediately recover your account with a backup code and change "
+                + "your password — this reset has invalidated all existing sign-ins and backup codes.</p>";
     }
 
     /**

@@ -23,6 +23,13 @@ h1,h2{font-family:var(--serif);letter-spacing:.5px}
 .nav a:hover{color:var(--gold2)}
 .nav .gh{border:1px solid #2c4a58;border-radius:99px;padding:5px 15px;color:#c6d6d8}
 .nav .gh:hover{border-color:var(--gold);color:var(--gold2)}
+.nav .lang{border:1px solid #2c4a58;border-radius:99px;padding:5px 10px;color:#c6d6d8;font-weight:600}
+.nav .lang:hover{border-color:var(--gold);color:var(--gold2)}
+html[lang="en"]{--serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif;--sans:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+html[lang="en"] h1,html[lang="en"] h2{letter-spacing:0}
+html[lang="en"] .hero h1{line-height:1.12;letter-spacing:-.5px}
+html[lang="en"] .hero .sub{max-width:720px}
+html[lang="en"] .faq summary:before{content:"Q"}
 
 /* 英雄区 */
 .hero{background:
@@ -120,5 +127,11 @@ footer{background:var(--navy);color:#8aa0a8;padding:26px 0 34px;font-size:13.5px
 }
 @media (max-width:620px){
   .steps,.grid{grid-template-columns:1fr}
-  .nav a:not(.gh){display:none}
+  .nav{gap:10px}
+  .nav a:not(.gh):not(.lang){display:none}
+  html[lang="en"] .word{font-size:15px;letter-spacing:.2px}
+  html[lang="en"] .nav .gh,html[lang="en"] .nav .lang{padding:5px 8px;font-size:13px}
+}
+@media (max-width:360px){
+  html[lang="en"] .word{font-size:14px;letter-spacing:0}
 }

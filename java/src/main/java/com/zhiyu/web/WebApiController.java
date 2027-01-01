@@ -503,7 +503,9 @@ public class WebApiController {
     public void generation(@PathVariable("id") String id, HttpServletRequest request,
                            HttpServletResponse response) throws IOException {
         requireCourse(id);
-        ApiController.write(response, request, generator().stateForCourse(id));
+        Map<String, Object> state = generator().stateForCourse(id);
+        ApiMessages.localizeJobState(request, state);
+        ApiController.write(response, request, state);
     }
 
     @PostMapping("/api/generation/{jobId}/cancel")

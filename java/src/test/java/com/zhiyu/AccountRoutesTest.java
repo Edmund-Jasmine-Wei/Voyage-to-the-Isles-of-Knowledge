@@ -170,6 +170,24 @@ class AccountRoutesTest {
     }
 
     @Test
+    void errorMessagesNegotiateEnglishViaAcceptLanguage() throws Exception {
+        Resp gate = call("GET", "/api/workspace", null, null, "Accept-Language", "en-US,en;q=0.9");
+        assertEquals(401, gate.status(), gate.text());
+        assertEquals("Please sign in first.", gate.json().get("error"));
+        assertEquals(Boolean.TRUE, gate.json().get("login"));
+
+        Resp loginEn = call("POST", "/api/auth/login", map("name", "nobody", "password", "wrongpass-2026"),
+                null, "Accept-Language", "en");
+        assertEquals(401, loginEn.status(), loginEn.text());
+        assertEquals("Invalid username or password.", loginEn.json().get("error"));
+
+        Resp loginZh = call("POST", "/api/auth/login", map("name", "nobody", "password", "wrongpass-2026"),
+                null, "Accept-Language", "zh-CN,zh;q=0.9,en;q=0.8");
+        assertEquals(401, loginZh.status(), loginZh.text());
+        assertEquals("用户名或密码不正确。", loginZh.json().get("error"));
+    }
+
+    @Test
     void registrationSignInsWithSessionCookie() throws Exception {
         Resp resp = post("/api/auth/register", map("name", "航海士", "password", PASSWORD));
         assertEquals(200, resp.status(), resp.text());

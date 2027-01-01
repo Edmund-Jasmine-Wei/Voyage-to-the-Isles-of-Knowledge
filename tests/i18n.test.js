@@ -562,6 +562,26 @@ test('core.js request()：en 态命中 ERR_MAP 替换（含配额占位），未
   assert.equal(e5.message, '用户名或密码不正确。', '中文态零行为变化：即使表在，也不查 ERR_MAP');
 });
 
+test('core.js request() 显式携带 Accept-Language：en 偏好发 en、中文偏好发 zh-CN', async () => {
+  const seen = [];
+  const fetchFail = async (url, opts) => {
+    seen.push(opts && opts.headers);
+    return { ok: false, status: 401, json: async () => ({ error: 'x' }) };
+  };
+  const en = coreApp({ prefs: { 'zhiyu.lang': 'en' }, fetch: fetchFail });
+  await en.run(`request('POST','/api/auth/login',{}).then(()=>null,e=>e)`);
+  assert.equal(seen.at(-1) && seen.at(-1)['Accept-Language'], 'en');
+  const zh = coreApp({ prefs: { 'zhiyu.lang': 'zh' }, fetch: fetchFail });
+  await zh.run(`request('POST','/api/auth/login',{}).then(()=>null,e=>e)`);
+  assert.equal(seen.at(-1) && seen.at(-1)['Accept-Language'], 'zh-CN');
+  const ai = read('ai-client.js');
+  assert.ok(ai.includes("'Accept-Language':lang()==='en'?'en':'zh-CN'"), '流式直连 /api/ai/stream 同样协商语言');
+  const outbox = read('outbox.js');
+  assert.ok(outbox.includes("'Accept-Language':lang()==='en'?'en':'zh-CN'"), '离线补传重放同样协商语言');
+  assert.ok(outbox.includes('/已存在|already exists/i'), '离线补传的已存在幂等判定兼容英文后端原因');
+  assert.ok(outbox.includes('/别处被修改|冲突|已被修改|modified elsewhere|conflict/i'), '离线冲突裁决判定兼容英文后端原因');
+});
+
 test('评审 i18n-7 续：四文件已接线文件禁止把 t 用作局部变量/解构参数', () => {
   const forms = [
     [/\b(?:const|let|var)\s+t\s*=/, 'const/let/var t ='],

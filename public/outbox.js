@@ -73,7 +73,7 @@ async function outboxProbe(){
 }
 function outboxSend(row){
  let ctl=null,timer=null;
- const opts={method:row.method,headers:{'Content-Type':'application/json','X-Op-Id':row.opId}};
+ const opts={method:row.method,headers:{'Content-Type':'application/json','X-Op-Id':row.opId,'Accept-Language':lang()==='en'?'en':'zh-CN'}};
  if(row.body!==undefined)opts.body=JSON.stringify(row.body);
  if(typeof AbortController!=='undefined'){ctl=new AbortController();opts.signal=ctl.signal;timer=setTimeout(()=>{try{ctl.abort()}catch{}},OUTBOX_SEND_TIMEOUT)}
  let job;
@@ -145,7 +145,7 @@ async function outboxDrain(){
    return{sent,stopped:'server'};
   }
   const reason=await outboxReason(res);
-  if(claimed.method==='POST'&&(status===400||status===409)&&/已存在/.test(reason)){await idbRun('outbox','readwrite',o=>o.delete(row.seq));sent++;continue} // create 撞已存在视同成功，对账以服务端为准
+  if(claimed.method==='POST'&&(status===400||status===409)&&/已存在|already exists/i.test(reason)){await idbRun('outbox','readwrite',o=>o.delete(row.seq));sent++;continue} // create 撞已存在视同成功，对账以服务端为准
   await idbRun('outbox','readwrite',o=>o.put({...claimed,status:'quarantine',reason:reason||t('服务器返回了状态 {n}。',{n:status})})); // 403/409/其余 4xx 显式出队到"待处理"，绝不静默丢
  }
  return{sent,stopped:null};
@@ -208,7 +208,7 @@ async function outboxSummary(){
  out.total=rows.length;
  return out;
 }
-const outboxIsConflict=r=>/别处被修改|冲突|已被修改/.test(String((r&&r.reason)||''));
+const outboxIsConflict=r=>/别处被修改|冲突|已被修改|modified elsewhere|conflict/i.test(String((r&&r.reason)||''));
 function outboxQuarantineHtml(rows){
  if(!rows||!rows.length)return `<p class="dim">${h(t('没有待处理的记录。'))}</p>`;
  return `<ul class="outbox-list">${rows.map(r=>`<li class="outbox-row"><div class="flex"><b>${h(t(OUTBOX_KINDS[r.kind]||'记录')+' · '+String(r.reason||t('补传失败。')))}</b><small class="dim">${h(String(r.url||''))}${r.queued?' · '+h(String(new Date(r.queued).toLocaleString())):''}</small></div>${

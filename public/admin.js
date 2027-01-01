@@ -27,7 +27,7 @@
   toastTimer=setTimeout(()=>{toastEl.hidden=true},ms);
  }
  async function api(path,{method='GET',body}={}){
-  const opts={method,credentials:'same-origin',headers:{}};
+  const opts={method,credentials:'same-origin',headers:{'Accept-Language':'zh-CN'}};
   if(body!==undefined){opts.headers['Content-Type']='application/json';opts.body=JSON.stringify(body)}
   const response=await fetch(path,opts);
   const text=await response.text();

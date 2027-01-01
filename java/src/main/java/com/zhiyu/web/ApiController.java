@@ -68,7 +68,7 @@ public class ApiController {
             throw new Problem("当前任务较多，请稍后再试。", 429);
         }
         try {
-            ai.stream(Req.jsonValue(request, MIB), new SseListener(response));
+            ai.stream(Req.jsonValue(request, MIB), new SseListener(request, response));
         } finally {
             AI_SLOTS.release();
         }
@@ -76,10 +76,12 @@ public class ApiController {
 
     /** SSE 写出器：open() 先落头并 flush，之后每个事件立即 flush 才能逐段到达浏览器。 */
     private static final class SseListener implements AiProxy.StreamListener {
+        private final HttpServletRequest request;
         private final HttpServletResponse response;
         private java.io.OutputStream out;
 
-        SseListener(HttpServletResponse response) {
+        SseListener(HttpServletRequest request, HttpServletResponse response) {
+            this.request = request;
             this.response = response;
         }
 
@@ -112,7 +114,7 @@ public class ApiController {
 
         @Override
         public void error(String message) throws IOException {
-            send(Map.of("error", message));
+            send(Map.of("error", ApiMessages.localize(request, message)));
         }
     }
 

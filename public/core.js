@@ -147,7 +147,7 @@ async function request(method,url,body,raw=false,opId){
  if(offlineSnapshot&&method!=='GET'&&!outboxRoute(method,url)){
   const e=Error(t('该功能离线时不可用，联网后重试。'));e.offline=true;e.disabled=true;throw e;
  }
- const opts={method,headers:{}};
+ const opts={method,headers:{'Accept-Language':lang()==='en'?'en':'zh-CN'}};
  if(opId)opts.headers['X-Op-Id']=String(opId);
  if(body!==undefined){opts.headers['Content-Type']=raw?'application/octet-stream':'application/json';opts.body=raw?body:JSON.stringify(body)}
  const isWrite=String(method).toUpperCase()!=='GET',epochAt=swrEpoch;

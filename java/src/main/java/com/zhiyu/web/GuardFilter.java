@@ -231,7 +231,7 @@ public class GuardFilter extends OncePerRequestFilter {
             return;
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("error", message);
+        body.put("error", ApiMessages.localize(request, message));
         response.getOutputStream().write(PyJson.dumps(body).getBytes(StandardCharsets.UTF_8));
     }
 }

@@ -118,7 +118,7 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 
 ## 官网静态托管（12-27 起）
 
-- 布局：`www.zhiyuxingzhou.online` = 官网落地页（Caddy file_server 出 `/opt/zhiyu/site`）；裸域 = App（反代 8080）；github.io 保留为镜像不再主推
+- 布局：`www.zhiyuxingzhou.online` = 官网落地页（Caddy file_server 出 `/opt/zhiyu/site`）；`/en/` = 官网英文版（`site/en/index.html`，与中文页头部语言入口互指）；裸域 = App（反代 8080）；github.io 保留为镜像不再主推
 - **改官网必同步两处**：`git push`（Pages 镜像自动重建）+ 把 `site/` 重新打包上传 `/opt/zhiyu/site`（tar → 字节校验 → 解压覆盖，零停机）
 - **Caddy 改动纪律**：先 `cp /etc/caddy/Caddyfile /etc/caddy/Caddyfile.pre-<本次事由>`，`caddy validate` 通过才 `systemctl reload caddy`，失败立即回拷重载。现存回滚链：`.before-20261226-052132 / .pre-dl / .pre-site / .pre-site2`
 
