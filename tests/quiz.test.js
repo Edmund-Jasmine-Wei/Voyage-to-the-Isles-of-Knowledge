@@ -362,5 +362,5 @@ test('五处收束出口全部经 streakLineHtml；措辞只在 core.js 拼出�
     assert.doesNotMatch(read(f), /本轮最长连对/, f + '：收束句只许由 core.js 单点拼出，防五处漂移');
   }
   assert.equal((coreSource.match(/本轮最长连对 \{n\} 题/g) || []).length, 1);
-  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v35'/); // 内页批：全站内页英文文案迁移（17 份按组词表入 PRECACHE），滚号 v34→v35
+  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v36'/); // i18n P2：后端语言协商 + 前端语言头 + 官网英文版，滚号 v35→v36
 });
