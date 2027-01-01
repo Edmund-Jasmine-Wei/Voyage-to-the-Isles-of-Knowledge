@@ -39,11 +39,12 @@ function renderAuthGate(){
  const header=$('#header'),foot=$('#foot');
  if(header)header.innerHTML='';
  if(foot)foot.innerHTML='';
- if(main)main.innerHTML='';
+ // 登录门接管画面：清空并隐藏 #app（<main>），登录门自身作为唯一 main 地标，读屏只读得到登录内容
+ if(main){main.innerHTML='';main.hidden=true;}
  if(modal&&modal.close){try{modal.close();modal.innerHTML=''}catch{}}
  if(!authRoot){
   const root=document.createElement('div');
-  root.id='auth-gate';root.className='ag-root';
+  root.id='auth-gate';root.className='ag-root';root.setAttribute('role','main');
   document.body.appendChild(root);
   authRoot=root;
  }
@@ -77,7 +78,8 @@ function authRenderGate(){
  </ul>
  ${authNotice?`<p class="ag-banner" role="status" id="ag-notice">${h(t(authNotice))}</p>`:''}
  ${typeof offlineSnapshot!=='undefined'&&offlineSnapshot?`<p class="ag-banner" role="status">${h(t('当前处于离线状态：登录、注册与找回密码需联网后使用。'))}</p>`:''}
- <div class="ag-tabs"><button type="button" class="ag-tab" id="ag-tab-login">${h(t('登录'))}</button><button type="button" class="ag-tab" id="ag-tab-register">${h(t('注册'))}</button></div>
+ <div class="ag-tabs" role="tablist" aria-label="${h(t('登录或注册'))}"><button type="button" role="tab" class="ag-tab" id="ag-tab-login" aria-controls="ag-panel" aria-selected="true">${h(t('登录'))}</button><button type="button" role="tab" class="ag-tab" id="ag-tab-register" aria-controls="ag-panel" aria-selected="false" tabindex="-1">${h(t('注册'))}</button></div>
+ <div id="ag-panel" role="tabpanel" aria-labelledby="ag-tab-login">
  <form id="auth-form" autocomplete="on">
   <label class="ag-field"><span>${h(t('用户名'))}</span><input id="ag-name" type="text" maxlength="24" autocomplete="username" placeholder="${h(t('2–24 个字符'))}"></label>
   <label class="ag-field"><span>${h(t('密码'))}</span><input id="ag-pass" type="password" maxlength="72" autocomplete="current-password" placeholder="${h(t('至少 8 位'))}"></label>
@@ -87,12 +89,17 @@ function authRenderGate(){
   <p class="ag-error" id="ag-error" role="alert" hidden></p>
   <button type="submit" class="ag-submit" id="ag-submit">${h(t('登录'))}</button>
  </form>
+ </div>
  <p class="ag-guest"><button type="button" class="ag-ghost" id="ag-guest">${h(t('先以游客身份体验'))}</button></p>
  <p class="ag-links"><button type="button" class="ag-link" id="ag-forget">${h(t('忘记密码？'))}</button><a class="ag-link" href="privacy.html" target="_blank" rel="noopener">${h(t('隐私与数据说明'))}</a></p>
  <p class="ag-note">${h(t('数据存于本服务器，账户之间相互隔离。忘记口令可用备用码重设{extra}。',{extra:authMail?t('，也可让服务器发一封重置邮件'):''}))}</p></div>`;
  const t1=$('#ag-tab-login'),t2=$('#ag-tab-register'),form=$('#auth-form');
  if(t1)t1.onclick=()=>authSetTab('login');
  if(t2)t2.onclick=()=>authSetTab('register');
+ // 页签键盘协议：← → 切换并移动焦点，Home / End 到首尾
+ const tabKeys=e=>{let to='';if(e.key==='ArrowRight'||e.key==='ArrowLeft')to=authMode==='login'?'register':'login';else if(e.key==='Home')to='login';else if(e.key==='End')to='register';if(!to)return;e.preventDefault();authSetTab(to);const el=$('#ag-tab-'+to);if(el)el.focus();};
+ if(t1)t1.addEventListener('keydown',tabKeys);
+ if(t2)t2.addEventListener('keydown',tabKeys);
  if(form)form.onsubmit=e=>{if(e&&e.preventDefault)e.preventDefault();authSubmit()};
  const forget=$('#ag-forget');if(forget)forget.onclick=()=>authRenderRecover();
  const guest=$('#ag-guest');if(guest)guest.onclick=()=>{if(typeof startGuestMode==='function')startGuestMode();};
@@ -105,8 +112,9 @@ function authRenderGate(){
 function authSetTab(mode){
  authMode=mode==='register'?'register':'login';
  const t1=$('#ag-tab-login'),t2=$('#ag-tab-register'),submit=$('#ag-submit'),pass=$('#ag-pass'),err=$('#ag-error');
- if(t1)t1.className='ag-tab'+(authMode==='login'?' on':'');
- if(t2)t2.className='ag-tab'+(authMode==='register'?' on':'');
+ if(t1){t1.className='ag-tab'+(authMode==='login'?' on':'');t1.setAttribute('aria-selected',authMode==='login'?'true':'false');t1.tabIndex=authMode==='login'?0:-1}
+ if(t2){t2.className='ag-tab'+(authMode==='register'?' on':'');t2.setAttribute('aria-selected',authMode==='register'?'true':'false');t2.tabIndex=authMode==='register'?0:-1}
+ const pnl=$('#ag-panel');if(pnl)pnl.setAttribute('aria-labelledby',authMode==='register'?'ag-tab-register':'ag-tab-login');
  if(submit)submit.textContent=authMode==='register'?t('注册'):t('登录');
  if(pass&&pass.setAttribute)pass.setAttribute('autocomplete',authMode==='register'?'new-password':'current-password');
  const mrow=$('#ag-mail-row');if(mrow)mrow.hidden=authMode!=='register';// 邮箱只在注册时采集

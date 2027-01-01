@@ -1,14 +1,14 @@
 /* 海岸画册首页（移植自 A 提案）：海天 hero + 课程切换 + 课程/错题双栏 */
 .ah-guide{display:none}
 /* 首页首屏节奏：hero 收矮（原 30vw/470 让「我的课程」整段掉出首屏），压缩周航迹卡留白，让 1440×950 首屏能看到「我的课程」抬头与第一门课。 */
-.ah-bay{position:relative;isolation:isolate;background:#c9e7f3 url('assets/coast.webp') 62% 55%/cover no-repeat;border-radius:var(--round);min-height:clamp(296px,23.3vw,400px);display:flex;align-items:flex-end;overflow:hidden;box-shadow:var(--shadow)}
+.ah-bay{position:relative;isolation:isolate;background:#c9e7f3 url('assets/coast-1440.webp') 62% 55%/cover no-repeat;border-radius:var(--round);min-height:clamp(280px,21vw,340px);display:flex;align-items:flex-end;overflow:hidden;box-shadow:var(--shadow)}
 .ah-bay:before{content:"";position:absolute;inset:0;background:linear-gradient(105deg,#f4fbfa6e,#f4fbfa14 46%,transparent 68%);z-index:-1}
 /* 下内边距须给底部 16px 的轮播胶囊（‹ 1/3 ›）留出 40px 高度 + 间隙，否则 768–1440 宽下胶囊会压住「开始复习」按钮底边 */
-.ah-banner{padding:clamp(24px,3vw,44px) clamp(24px,4vw,64px) clamp(64px,4.6vw,72px);width:min(62%,640px);color:var(--ink)}
+.ah-banner{padding:clamp(22px,2.8vw,40px) clamp(24px,4vw,64px) clamp(62px,4.2vw,68px);width:min(62%,640px);color:var(--ink)}
 .ah-metric{display:flex;align-items:center;flex-wrap:wrap;gap:2px 10px;font-size:14px;font-weight:550;color:#284858}
 .ah-metric:before{content:"";width:8px;height:8px;border-radius:50%;background:#d15c36}
 .ah-metric i{width:17px;height:1px;background:#79959c}
-.ah-banner h1{font:900 clamp(38px,4.6vw,72px)/1.18 var(--serif);letter-spacing:.05em;color:#0f3345;-webkit-text-stroke:.8px;margin:13px 0;max-width:100%;overflow-wrap:anywhere}
+.ah-banner h1,.ah-banner h2{font:900 clamp(38px,4.6vw,72px)/1.18 var(--serif);letter-spacing:.05em;color:#0f3345;-webkit-text-stroke:.8px;margin:13px 0;max-width:100%;overflow-wrap:anywhere}
 .ah-banner p{font-size:clamp(14px,1.05vw,17px);letter-spacing:.02em;color:#244858;max-width:36ch}
 .ah-btns{display:flex;align-items:center;gap:24px;margin-top:clamp(18px,2vw,28px);flex-wrap:wrap}
 .ah-btns .start{height:48px;border-radius:32px;padding:0 24px 0 28px;gap:16px;background:#103e4a;color:#fff;font-size:15px;box-shadow:0 3px 9px #112c4022}
@@ -70,16 +70,20 @@
 .ah-retest{margin-top:14px;padding-top:16px;border-radius:0;background:none;color:var(--ink);font-weight:600;font-size:13px;justify-content:flex-start;min-height:44px;height:auto;max-width:100%;white-space:normal;text-align:left;line-height:1.35;gap:8px}
 .ah-retest:hover{color:#107586}
 @media(max-width:980px){
- .ah-bottom{grid-template-columns:minmax(0,1.5fr) minmax(210px,1fr);column-gap:26px}
- .ah-pad{padding-left:20px}
  .ah-banner{width:72%}
  .ah-prog{min-width:88px}
+}
+/* 701–980px（大屏手机横屏 / 小平板 / 窄窗口）：课程与错题改为上下堆叠，
+   避免右栏被压到 226–298px、题干截断；桌面 ≥981px 才启用双栏卡片 */
+@media(min-width:701px) and (max-width:980px){
+ .ah-bottom{display:block;padding-top:22px}
+ .ah-pad{border:0;border-top:1px solid var(--line);padding:20px 0 0;margin-top:4px}
 }
 @media(max-width:700px){
  .ah-bay{min-height:390px;align-items:flex-end}
  .ah-bay:before{background:linear-gradient(180deg,#eef8f733,#eef8f7cc 55%,#eef8f7f2)}
  .ah-banner{width:100%;padding:20px 18px 66px}
- .ah-banner h1{font-size:clamp(32px,8.4vw,44px)}
+ .ah-banner h1,.ah-banner h2{font-size:clamp(32px,8.4vw,44px)}
  .ah-btns .start{height:42px;font-size:14px;padding:0 18px;gap:12px}
  .ah-control{bottom:16px;left:18px}
  .ah-bottom{display:block;padding-top:22px}
@@ -115,7 +119,7 @@
  #weekly-slot .wc-cells.cols-4 .wc-cell .sub{font-size:11px}
 }
 
-@media(max-width:700px){.ah-browse,.ah-link{min-height:36px}}
+@media(max-width:700px){.ah-browse,.ah-link{min-height:40px}}
 /* study-aids D2：新手三步引导卡——一次性、可关、不阻塞；视觉家族对齐 .ah-guide。 */
 .ah-onboard{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:16px 2px 0;padding:10px 14px;border:1px solid var(--line);border-radius:var(--round);background:var(--surface);box-shadow:var(--shadow)}
 .ah-ob-head{display:flex;align-items:center;gap:14px;font-weight:700;color:var(--ink)}
@@ -129,4 +133,64 @@
  .ah-ob-head{gap:10px;font-size:14px}
  .ah-ob-steps{gap:7px}
  .ah-ob-step{padding:8px 12px;font-size:12.5px;gap:6px}
+}
+
+/* ——— 2027-01 优化：触达尺寸 / 错题口径 / 零状态周航迹 ——— */
+.ah-browse,.ah-link{min-height:40px}
+.wc-more{min-height:40px;align-items:center}
+.ah-live{display:block}
+.ah-preview{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:12px;font-weight:600;white-space:nowrap}
+.ah-preview-note{margin:10px 0 0;padding:8px 10px;border-radius:9px;background:var(--hover);color:var(--muted);font-size:12.5px;line-height:1.65}
+#weekly-slot .wk-idle{padding:11px 20px 9px}
+#weekly-slot .wk-idle .wc-head{border-bottom:0;padding-bottom:0;margin-bottom:0}
+.wc-fold{margin-top:2px}
+.wc-fold>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:38px;cursor:pointer;list-style:none;color:var(--text);font-size:13px;line-height:1.5}
+.wc-fold>summary::-webkit-details-marker{display:none}
+.wc-fold>summary:hover .wc-fold-act{text-decoration:underline;text-underline-offset:3px}
+.wc-fold-msg{min-width:0}
+.wc-fold-act{display:inline-flex;align-items:center;gap:4px;flex:none;color:var(--accent);font-size:12.5px;font-weight:600;white-space:nowrap}
+.wc-fold-ico{transition:transform .2s}
+.wc-fold[open] .wc-fold-ico{transform:rotate(180deg)}
+.wc-fold[open]>.wc-fold-body{padding-top:12px}
+.wc-fold-body{margin-top:8px;border-top:1px solid var(--line)}
+@media(max-width:700px){
+ #weekly-slot .wk-idle{padding:10px 14px 6px}
+ .wc-fold>summary{flex-wrap:wrap;gap:2px 10px}
+}
+
+/* 2027-01 响应式背景：手机下载 960w（29KB）而非 2172w（80KB） */
+@media(max-width:760px){.ah-bay{background-image:url('assets/coast-960.webp')}}
+
+/* ——— 2027-01 桌面首页双栏重排 ———
+   顺序：主视觉 → 「我的课程 / 错题回顾」双栏 → 本周航迹 → 循证入口 → 新手引导 → 课程资料；
+   手机端保持原顺序（主视觉 → 循证 → 本周航迹 → 课程/错题 → 资料），不受影响。 */
+.home-flow{display:flex;flex-direction:column}
+@media(max-width:980px){
+ .hf-hero{order:1}
+ .hf-guide{order:2}
+ #weekly-slot{order:3}
+ .hf-cols{order:4}
+ .hf-onboard{order:5}
+ .hf-sources{order:6}
+}
+@media(min-width:981px){
+ .hf-hero{order:1}
+ .hf-cols{order:2}
+ #weekly-slot{order:3}
+ .hf-guide{order:4}
+ .hf-onboard{order:5}
+ .hf-sources{order:6}
+ .ah-bottom{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(320px,1fr);column-gap:clamp(20px,2.4vw,36px);padding:16px 0 10px;align-items:start}
+ .ah-bottom>section{background:var(--surface);border:1px solid var(--line);border-radius:var(--round);padding:14px 20px 10px;box-shadow:var(--shadow);min-width:0}
+ .ah-bottom>.ah-pad{border-left:0;padding-left:20px}
+ .ah-bottom .ah-head{margin-bottom:6px}
+ .ah-bottom .ah-course{padding:13px 0}
+ .ah-guide{display:flex;align-items:center;gap:11px;margin-top:14px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+ .ah-guide:hover{border-color:var(--accent)}
+ .ah-guide-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:10px;background:var(--soft);color:var(--accent)}
+ .ah-guide-copy{flex:1;min-width:0}
+ .ah-guide-copy b{font-size:14px;font-weight:650;color:var(--ink)}
+ .ah-guide-tag{display:inline-grid;place-items:center;padding:1px 7px;margin-right:6px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:10.5px;font-weight:700}
+ .ah-guide-copy small{display:inline;margin-left:8px;font-size:12.5px;color:var(--dim)}
+ .ah-guide-go{display:flex;flex:none;color:var(--muted)}
 }

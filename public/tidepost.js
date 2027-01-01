@@ -638,7 +638,7 @@
       '<p class="hand" data-hero="sheetQuote">“' + esc(entry.sheetQuote) + '”</p>' +
       '<span class="letter-stage__sheet-sign" data-hero="sheetSign">— ' + esc(entry.sender) + '</span>' +
       '</div>' +
-      '<article class="envelope" role="group" aria-label="' + h(t('当前预览的潮信：{title}，寄自 {sender}',{title:entry.title,sender:entry.sender})) + '" style="--stamp-bg:' + esc(entry.stampBg) + ';--stamp-ink:' + esc(entry.stampInk) + '">' +
+      '<div class="envelope" role="group" aria-label="' + h(t('当前预览的潮信：{title}，寄自 {sender}',{title:entry.title,sender:entry.sender})) + '" style="--stamp-bg:' + esc(entry.stampBg) + ';--stamp-ink:' + esc(entry.stampInk) + '">' +
       '<div class="envelope__top">' +
       '<div class="letter-stage__index"><span data-hero="no">No. ' + noLabel + '</span><small data-hero="date">' + esc(entry.kindLabel) + '</small></div>' +
       stampSvg(entry.glyph, 'postageMask36') +
@@ -653,7 +653,7 @@
       '</div>' +
       '<span class="envelope__stripe" aria-hidden="true"></span>' +
       '<span class="wax-seal" aria-hidden="true">' + h(t('潮')) + '</span>' +
-      '</article>' +
+      '</div>' +
       '</div>';
   }
 
@@ -664,7 +664,7 @@
       '<p class="hand">' + h(t('上传一份资料，编好考点以后，这里就会出现第一封潮信。')) + '</p>' +
       '<span class="letter-stage__sheet-sign">' + h(t('— 知屿 · 潮信邮局')) + '</span>' +
       '</div>' +
-      '<article class="envelope" role="group" aria-label="' + h(t('潮信墙暂时没有可拆的潮信')) + '" style="--stamp-bg:#0D4A3E;--stamp-ink:#FAF6E8">' +
+      '<div class="envelope" role="group" aria-label="' + h(t('潮信墙暂时没有可拆的潮信')) + '" style="--stamp-bg:#0D4A3E;--stamp-ink:#FAF6E8">' +
       '<div class="envelope__top">' +
       '<div class="letter-stage__index"><span>No. —</span><small>' + h(t('暂无潮信')) + '</small></div>' +
       stampSvg(t('信'), 'postageMask36') +
@@ -679,7 +679,7 @@
       '</div>' +
       '<span class="envelope__stripe" aria-hidden="true"></span>' +
       '<span class="wax-seal" aria-hidden="true">' + h(t('潮')) + '</span>' +
-      '</article>' +
+      '</div>' +
       '</div>';
   }
 

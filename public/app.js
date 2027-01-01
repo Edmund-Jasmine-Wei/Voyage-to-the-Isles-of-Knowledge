@@ -97,7 +97,7 @@ function applyWeeklyLazy(){
    return true;
   }
   const slot=document.getElementById('weekly-slot');
-  if(slot&&Array.isArray(route)&&route[0]==='home')slot.innerHTML=weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly'});
+  if(slot&&Array.isArray(route)&&route[0]==='home')slot.innerHTML=weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly',compact:true});
   return true;
  }catch{return false}
 }
@@ -269,7 +269,7 @@ function bootBanner(){
  // offlineSnapshot（offline-mode D2）：中性提示而非"数据会丢"的红色警告——这里展示的是本人真实缓存数据。
  if(typeof offlineSnapshot!=='undefined'&&offlineSnapshot)return `<div class="note offline-note">${txt('离线模式：正在使用已缓存的 {n} 门课程，练习记录将联网后自动补传。',{n:typeof state!=='undefined'&&Array.isArray(state.courses)?state.courses.length:0})}${retry}</div>`;
  if(volatile)return local?'<div class="note error">'+txt('未连接本机服务，当前为临时模式，刷新后数据不会保留。请使用「{file}」打开。',{file:launcherFile})+retry+'</div>':'<div class="note error">'+txt('未连接服务器，当前为临时模式，刷新后数据不会保留。请检查网络后重试。')+retry+'</div>';
- if(bootError)return `<div class="note error">${txt(local?'本机服务异常：{err}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。':'服务器异常：{err}。为避免覆盖数据，写入操作会失败，请稍后重试或联系站点管理员。',{err:h(bootError)})}${retry}</div>`;
+ if(bootError){const bootErrText=String(bootError==null?'':bootError).replace(/[。.！!？?]+$/,'');return `<div class="note error">${txt(local?'本机服务异常：{err}。为避免覆盖数据，写入操作会失败，请查看服务窗口日志后重启服务。':'服务器异常：{err}。为避免覆盖数据，写入操作会失败，请稍后重试或联系站点管理员。',{err:h(bootErrText)})}${retry}</div>`;}
  return '';
 }
 // 首屏已用本账号快照渲染时，再触发后台静默刷新（SWR）；失败/非快照启动时什么都不做。
@@ -287,7 +287,10 @@ async function retryBoot(){
   await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err}),ensureFocusForPref()]);
  }catch(err){bootFailure=err}
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||t('页面资源加载失败。');main.innerHTML=bootBanner();return}
- if(bootFailure){bootError=(bootFailure&&bootFailure.message)||t('服务未能返回工作区数据。');main.innerHTML=bootBanner();return}
+ if(bootFailure){
+  if(bootFailure.login)return; // 未登录（401）是正常状态：登录门已接管画面，绝不渲染「服务器异常」横幅
+  bootError=(bootFailure&&bootFailure.message)||t('服务未能返回工作区数据。');main.innerHTML=bootBanner();return
+ }
  render(false);
  bootOutbox(); // 重试连接成功后同样要"打开即补"（D7 三路触发之 boot），outbox 模块到齐后执行
  swrAfterRender();
@@ -296,6 +299,7 @@ async function retryBoot(){
 }
 function startGuestMode(){
  const gate=document.getElementById('auth-gate');if(gate)gate.remove();
+ if(main)main.hidden=false;// 登录门卸载：恢复 #app 主地标可见（renderAuthGate 期间它被隐藏）
  if(typeof authRoot!=='undefined'){try{authRoot=null}catch{}}
  // 游客模式不写快照也不读快照（D1）：进游客态必须退出 offlineSnapshot，回到示例数据的游客语义。
  assetBootError='';bootError='';volatile=true;guestMode=true;offlineSnapshot=false;accountMode=false;accountAdmin=false;ai={ai:false};
@@ -306,7 +310,7 @@ function startGuestMode(){
  try{history.replaceState(null,'','#home')}catch{}
  route=['home'];
  render();
- notify('游客模式：可浏览示例课程与自测，记录不会保存。',5000);
+ // 游客语义由页面顶部常驻的提示条承担；不再叠一条 5 秒浮动 toast 压住首屏内容
 }
 function render(scroll=true){
  const prior=route;
@@ -609,7 +613,10 @@ window.addEventListener('hashchange',async()=>{
   await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err}),ensureFocusForPref()]);
  }catch(err){bootFailure=err}
  if(assetFailure){assetBootError=(assetFailure&&assetFailure.message)||t('页面资源加载失败。');main.innerHTML=bootBanner();return}
- if(bootFailure){bootError=(bootFailure&&bootFailure.message)||t('服务未能返回工作区数据。');main.innerHTML=bootBanner();return}
+ if(bootFailure){
+  if(bootFailure.login)return; // 未登录（401）是正常状态：登录门已接管画面，绝不渲染「服务器异常」横幅
+  bootError=(bootFailure&&bootFailure.message)||t('服务未能返回工作区数据。');main.innerHTML=bootBanner();return
+ }
  // 回访瞬时打开：initDB({swr:true}) 命中本账号快照时先出首屏，渲染完再后台静默刷新最新数据。
  render();
  // D7 三路触发之一：boot 完成即尝试补传（内部先探测 /healthz，不在网/旧后端都安全跳过）。

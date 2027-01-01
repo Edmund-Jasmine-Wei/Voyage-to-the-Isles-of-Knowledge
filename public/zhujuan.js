@@ -360,17 +360,17 @@
               <ol class="method-list">
                 <li>
                   <span class="method-num" aria-hidden="true">${h(t("一"))}</span>
-                  <h4>${h(t("辨误"))}</h4>
+                  <h3>${h(t("辨误"))}</h3>
                   <p>${h(t("看回题干与上次作答，找出没答对的那一步。"))}</p>
                 </li>
                 <li>
                   <span class="method-num" aria-hidden="true">${h(t("二"))}</span>
-                  <h4>${h(t("对读"))}</h4>
+                  <h3>${h(t("对读"))}</h3>
                   <p>${h(t("翻回原文，找到出处，把正确的那句话读完整。"))}</p>
                 </li>
                 <li>
                   <span class="method-num" aria-hidden="true">${h(t("三"))}</span>
-                  <h4>${h(t("复验"))}</h4>
+                  <h3>${h(t("复验"))}</h3>
                   <p>${h(t("合上答案，再选一次。练对，才让这一则从记里移走。"))}</p>
                 </li>
               </ol>

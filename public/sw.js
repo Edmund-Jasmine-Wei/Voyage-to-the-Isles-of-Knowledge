@@ -7,7 +7,7 @@
    —— 未列入 PRECACHE 的同源 GET 仍 network-first（成功顺手影子缓存、断网回退缓存）。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
    缓存名随发版滚动（v3→…→v41：首屏第八轮——离线快照层（镜像成对读取/快照回灌/课程离线下载/SWR 后台刷新）从 core.js 拆出 offline.js 按需加载），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v41';
+const CACHE = 'zhiyu-static-v42';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。
@@ -18,11 +18,14 @@ const PRECACHE = [
   'style.css', 'shell.css', 'sea.css', 'imports.css', 'quiz.css', 'fragments.css', 'home.css',
   'constellation.css', 'folio.css', 'compass.css', 'prism.css', 'debate.css', 'route.css', 'tide.css',
   'boost.css', 'mobile.css', 'focus.css', 'theme-bridge.css',
+  'hub.css', 'methods.css', 'darkroom.css', 'qingdeng.css', 'tidepost.css', 'workbook.css', 'zhujuan.css',,
   // index.html 首屏脚本 + 按需路由/助手脚本（全部静态脚本清单）
   'samples.js', 'engine.js', 'icons.js', 'core.js', 'offline.js', 'outbox.js', 'ai-client.js', 'views.js', 'practice.js', 'compass.js', 'prism.js',
   'debate.js', 'route.js', 'tide.js', 'imports.js', 'tutor.js', 'transfer.js', 'generate.js', 'workspace.js',
   'connections.js', 'sea.js', 'fragments.js', 'constellation.js', 'folio.js', 'boost.js', 'weekly.js',
   'route-assets.js', 'app.js', 'focus.js',
+  // 主题页模块（按需加载，2027-01 补入预缓存清单）
+  'ae-kit.js', 'hub.js', 'methods.js', 'darkroom.js', 'qingdeng.js', 'tidepost.js', 'workbook.js', 'zhujuan.js',
   // 登录门（账户模式动态注入）
   'auth.css', 'auth.js',
   // 英文叠加词表（i18n-foundation D6）：仅 en 态由页面注入执行，但必须预缓存（spec 钉死）——
@@ -45,7 +48,7 @@ const PRECACHE = [
   'assets/book0.svg', 'assets/book1.svg', 'assets/book2.svg', 'assets/book3.svg',
   // 壳页面经 CSS/JS 直接引用的四张图（coast=首页英雄区背景、voyage=焦点卡背景、atlas-map=星图地图、court-bg=海难法庭实景背景）：
   // 首访即断网时若不预缓存，壳能开但明显破相（对抗验收 FE-7）。
-  'assets/coast.webp', 'assets/voyage.webp', 'assets/atlas-map.webp', 'assets/court-bg.webp',
+  'assets/coast.webp', 'assets/voyage.webp', 'assets/atlas-map.webp', 'assets/court-bg.webp', 'assets/coast-960.webp', 'assets/coast-1440.webp',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/icon-maskable-192.png', 'assets/icons/icon-maskable-512.png',
 ];

@@ -303,7 +303,7 @@ test('weekly.js 顶层零副作用：纯定义文件，可被任意接线时机�
   const idx = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
   assert.doesNotMatch(idx, /<script src="weekly\.js"/, 'weekly.js 不再随首屏脚本阻塞下载');
   const ws = fs.readFileSync(path.join(__dirname, '../public/workspace.js'), 'utf8');
-  assert.match(ws, /<div id="weekly-slot">\$\{typeof weeklyCardHtml==='function'\?weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly'\}\):''\}<\/div>/, 'home 卡已插占位槽');
+  assert.match(ws, /<div id="weekly-slot">\$\{typeof weeklyCardHtml==='function'\?weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly',compact:true\}\):''\}<\/div>/, 'home 卡已插占位槽');
   const ap = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
   assert.match(ap, /page==='weekly'\?weeklyPageHtml\(/, '详情页路由已挂');
   assert.match(ap, /function scheduleWeeklyLazy\(\)\{/, '首页空闲补载接线');

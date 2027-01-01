@@ -1,9 +1,12 @@
 /* 账户模式登录/注册门（account-system）。全屏不透明覆盖层，夜航蓝底 + 鎏金标题 + 宋体。
    仅在账户模式由 core.js 动态注入，默认模式下此文件不会被请求。 */
-.ag-root{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;overflow:auto;
+/* 2027-01 修复：原为 flex 居中 + overflow:auto。卡片高于视口（横屏 / 软键盘 / 矮窗口）时
+   居中会把顶部裁到视口上方且 scrollTop 回不到——改为纵向流 + 卡片 margin:auto，
+   空间足够时仍居中，空间不足时自动从顶部开始并可整层滚动。 */
+.ag-root{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;
  background:radial-gradient(130% 100% at 72% -12%,#16385a 0%,#0e1c26 46%,#071320 100%);
- font-family:"Songti SC","STSong","SimSun","Noto Serif SC",serif;padding:24px}
-.ag-card{width:min(420px,100%);box-sizing:border-box;margin:auto;padding:42px 38px 30px;text-align:center;
+ font-family:"Songti SC","STSong","SimSun","Noto Serif SC",serif;padding:max(24px,env(safe-area-inset-top)) 24px max(24px,env(safe-area-inset-bottom))}
+.ag-card{flex:0 0 auto;width:min(420px,100%);box-sizing:border-box;margin:auto;padding:42px 38px 30px;text-align:center;
  border:1px solid rgba(217,160,91,.26);border-radius:18px;background:rgba(10,26,38,.84);
  box-shadow:0 30px 80px rgba(0,0,0,.55);backdrop-filter:blur(6px)}
 .ag-mark{width:54px;height:54px;border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
@@ -19,6 +22,7 @@
 .ag-tabs{display:flex;gap:10px;margin-bottom:22px;border-bottom:1px solid rgba(143,168,191,.24)}
 .ag-tab{flex:1;padding:10px 4px;border:0;border-bottom:2px solid transparent;background:none;
  color:#8fa8bf;font:inherit;font-size:15px;letter-spacing:.2em;text-indent:.2em;cursor:pointer}
+.ag-tab:hover{color:#eed7a7}
 .ag-tab.on{color:#eed7a7;border-bottom-color:#d9a05b}
 .ag-field{display:block;text-align:left;margin-bottom:14px}
 .ag-field span{display:block;margin-bottom:6px;color:#8fa8bf;font-size:13px;letter-spacing:.12em}
@@ -31,7 +35,7 @@
 .ag-submit{width:100%;margin-top:4px;padding:12px;border:0;border-radius:12px;cursor:pointer;
  background:linear-gradient(135deg,#e2ba74,#c08c4c);color:#14202e;font:inherit;font-size:16px;font-weight:700;
  letter-spacing:.42em;text-indent:.42em;box-shadow:0 10px 26px rgba(217,160,91,.24)}
-.ag-submit:hover:not(:disabled){filter:brightness(1.06)}
+.ag-submit:hover:not(:disabled){filter:brightness(1.06);color:#14202e}
 .ag-submit:disabled{opacity:.62;cursor:default}
 .ag-note{margin:20px 0 0;color:#6e88a1;font-size:12px;line-height:1.7}
 /* 侧栏底部“退出登录”（仅账户模式渲染）。沿用壳层变量，与 .profile 同一视觉族。 */
@@ -44,7 +48,7 @@
 .ag-links{margin:14px 0 0;text-align:center}
 /* honest-polish 1.2：卡底行内链接补齐 ≥36px 触点（原 padding:2px 高约 21px，触屏难按）。 */
 .ag-link{border:0;background:none;color:#9fb6cb;font:inherit;font-size:13px;letter-spacing:.06em;
- cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 10px;
+ cursor:pointer;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:8px 10px;
  border-radius:6px;text-decoration:underline dotted;text-underline-offset:3px}
 .ag-link:hover{color:#eed7a7}
 .ag-banner{margin:0 0 18px;padding:10px 12px;border-radius:10px;text-align:left;font-size:13px;line-height:1.6;
@@ -53,10 +57,11 @@
  color:#cfe6d8;background:rgba(94,158,124,.14);border:1px solid rgba(120,190,150,.3)}
 .ag-mail{margin-top:20px;padding-top:16px;border-top:1px solid rgba(143,168,191,.2);text-align:left}
 .ag-mail-head{margin:0 0 12px;color:#8fa8bf;font-size:13px;line-height:1.7}
+.ag-mail-head b{color:#eed7a7;font-weight:600}
 /* min-height:36px：游客体验钮与找回系列钮的触屏触地下限（honest-polish 1.2）。 */
 .ag-ghost{width:100%;min-height:36px;padding:11px;border-radius:11px;cursor:pointer;font:inherit;font-size:14px;letter-spacing:.1em;
  border:1px solid rgba(217,160,91,.42);background:transparent;color:#e2c48d}
-.ag-ghost:hover:not(:disabled){background:rgba(217,160,91,.12)}
+.ag-ghost:hover:not(:disabled){background:rgba(217,160,91,.14);color:#f4dfb2;border-color:rgba(217,160,91,.72)}
 .ag-ghost:disabled{opacity:.6;cursor:default}
 .ag-row{display:flex;gap:10px;margin:6px 0 14px}
 .ag-row .ag-ghost{width:auto;flex:1}
@@ -76,4 +81,15 @@
 }
 
 .ag-sep{border:0;border-top:1px solid var(--line);margin:6px 0}
-.ag-opt{font-size:11px;color:var(--muted);font-weight:400;margin-left:6px}
+.ag-field .ag-opt{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;border:1px solid rgba(143,168,191,.34);
+ color:#a8bfd2;font-size:11px;line-height:1.65;font-weight:400;vertical-align:2px}
+.ag-root :focus-visible{outline-color:#e8c088}
+
+/* 矮屏（横屏手机 / 小窗）：先收起三条价值点，把表单顶进首屏 */
+@media (max-height:560px){
+ .ag-points{display:none}
+ .ag-card{padding:22px 24px 20px}
+ .ag-title{font-size:24px;margin-top:6px}
+ .ag-sub{margin-bottom:12px}
+}
+@media (max-height:420px){.ag-mark{display:none}.ag-note{display:none}}

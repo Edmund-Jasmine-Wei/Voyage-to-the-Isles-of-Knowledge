@@ -89,7 +89,19 @@ function header(){
 }
 function mobileMenu(){
  const dark=document.documentElement.dataset.theme==='dark';
- pop('更多功能',`<nav class="aux-nav">${btn('search-all','搜索全部资料','search','white')}${navLink('methods')}${navLink('game')}${btn('paste','粘贴文本','paste','white')}${btn('ai','学习助手','ai','white')}${btn('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','white')}${btn('settings','设置与备份','gear','white')}<a href="https://zhiyuxingzhou.online/dl/zhiyu-latest.apk" target="_blank" rel="noopener">${ico('download',21)}<span>${h(t('下载安卓 App'))}</span></a>${guestMode?`<button type="button" class="btn white" data-do="guest-login">${h(t('登录 / 注册'))}</button>`:accountMode?`<button type="button" class="btn white" id="m-codes">${h(t('备用码'))}</button><button type="button" class="btn white" id="m-logout">${h(t('退出登录'))}</button>`:''}</nav>`,'compact');
+ const chev=ico('right',16);
+ const row=(action,label,icon,desc='')=>`<button type="button" class="mm-row" data-do="${action}">${ico(icon,19)}<span class="mm-copy"><b>${h(t(label))}</b>${desc?`<small>${h(t(desc))}</small>`:''}</span>${chev}</button>`;
+ const link=(href,label,icon,attrs='',desc='')=>`<a class="mm-row" href="${href}" ${attrs}>${ico(icon,19)}<span class="mm-copy"><b>${h(t(label))}</b>${desc?`<small>${h(t(desc))}</small>`:''}</span>${chev}</a>`;
+ const accountRows=accountMode
+  ?`<button type="button" class="mm-row" id="m-codes">${ico('lock',19)}<span class="mm-copy"><b>${h(t('备用码'))}</b></span>${chev}</button><button type="button" class="mm-row" id="m-logout">${ico('left',19)}<span class="mm-copy"><b>${h(t('退出登录'))}</b></span>${chev}</button>`
+  :(guestMode?row('guest-login','登录 / 注册','lock','保存你的资料和错题'):'');
+ // 2027-01 修复：原面板把操作按钮（btn white 大胶囊）与导航行（裸行）混排。统一成「图标 + 名称 + 白话说明 + 箭头」的两组列表。
+ pop('更多功能',`<div class="mm-wrap">
+  <p class="mm-group" id="mm-g-tools">${h(t('工具'))}</p>
+  <nav class="mm-list" aria-labelledby="mm-g-tools">${row('search-all','搜索全部资料','search','课程、资料、错题和页面')}${link('#methods','循证 · 科学方法','flask','','先看怎么学')}${link('#game','海难法庭','flag','','用出题来检验记忆')}${row('paste','粘贴文本','paste','直接把讲义或笔记贴进来')}${row('ai','学习助手','ai','讲解、答疑、出题')}${link('https://zhiyuxingzhou.online/dl/zhiyu-latest.apk','下载安卓 App','download','target="_blank" rel="noopener"','把知屿行舟装进手机')}</nav>
+  <p class="mm-group" id="mm-g-account">${h(t('账户'))}</p>
+  <nav class="mm-list" aria-labelledby="mm-g-account">${row('theme',dark?'切换到浅色':'切换到深色',dark?'sun':'moon','浅色 / 深色')}${row('settings','设置与备份','gear','导出课程包，管理账户')}${accountRows}</nav>
+ </div>`,'compact');
  const ml=$('#m-logout');if(ml)ml.onclick=()=>authLogout();
  const mc=$('#m-codes');if(mc)mc.onclick=()=>{closeModal();if(typeof authOpenCodes==='function')authOpenCodes()};
  applyOfflineGate(); // 更多功能面板里的上传/粘贴/AI 同样受离线置灰（authApp 测试桩 querySelectorAll 返回 []，无副作用）
@@ -184,30 +196,36 @@ function home(){
  if(!cur)return empty('book','还没有课程','从一份资料开始：上传课件或粘贴笔记，会自动建课并安排今天的练习。也可以先从观澜添加示例课。',`<div class="inline">${btn('import','上传资料开始','upload')}${btn('new','新建课程','','white small')}</div>`)+onboardCard(null)+homeGuide();
  const tp=todayPlan(cur),wrongPts=cur.points.filter(missed),allWrong=state.courses.filter(x=>x.sample==null).reduce((a,x)=>a+stats(x).wrong,0);
  const at=order.indexOf(cur);
- return `<section class="ah-bay"><div class="ah-banner" aria-live="polite">
+ return `<h1 class="sr-only">${h(t('我的资料'))}</h1>
+ <div class="home-flow">
+ <section class="ah-bay hf-hero" aria-label="${h(t('今日复习'))}"><div class="ah-banner">
   <div class="ah-metric">${h(t('今日复习'))}<i></i><span>${deadline(cur)}</span></div>
-  <h1 title="${h(cur.name)}">${h(cur.name)}</h1>
+  <div class="ah-live" aria-live="polite" aria-atomic="true">
+  <h2 class="ah-title" title="${h(cur.name)}">${h(cur.name)}</h2>
   <p>${cur.points.length?tp.points.length?h(t('还有 {n} 个考点待复习{wrong}。',{n:tp.points.length,wrong:wrongPts.length?t('，先回顾 {n} 道错题',{n:wrongPts.length}):''})):h(t('今天的考点都复习完了，去行海串一串吧。')):h(t('为这门课添加资料，就能开始整理考点。'))}</p>
+  </div>
   <div class="ah-btns">${btn('study',cur.points.length?'开始复习':'添加资料','flash','start',`data-c="${h(cur.id)}" data-mode="${cur.points.length?'today':'add'}"`)}<a class="ah-browse" href="#course/${h(cur.id)}/files">${ico('book',17)}${h(t('翻阅资料'))}</a></div>
  </div>${order.length>1?`<div class="ah-control">${iconBtn('home-prev','left','上一门课')}<b>${at+1}</b><span>/ ${order.length}</span>${iconBtn('home-next','right','下一门课')}</div>`:''}</section>
- ${onboardCard(cur)}
- ${homeGuide()}
- <div id="weekly-slot">${typeof weeklyCardHtml==='function'?weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly'}):''}</div>
- <div class="ah-bottom">
+ <div class="hf-onboard">${onboardCard(cur)}</div>
+ <div class="hf-guide">${homeGuide()}</div>
+ <div id="weekly-slot">${typeof weeklyCardHtml==='function'?weeklyCardHtml(computeWeekly(state,dateKey()),{href:'#weekly',compact:true}):''}</div>
+ <div class="ah-bottom hf-cols">
   <section><div class="ah-head"><h2>${h(t('我的课程'))}</h2><label class="sort">${ico('sort',15)}<select id="sort" aria-label="${h(t('课程排序'))}">${pick([['recent','最近学习'],['exam','考试时间'],['mastered','按已练对']],ui.sort)}</select>${ico('down',14)}</label></div>
    ${order.map(c=>courseRow(c,c===cur)).join('')}</section>
-  <section class="ah-pad"><div class="ah-head"><h2>${h(t('错题回顾'))}</h2><a class="ah-link" href="#wrong">${h(t('全部 {n} 道',{n:allWrong}))} ${ico('right',15)}</a></div>
+  <section class="ah-pad"><div class="ah-head"><h2>${h(t('错题回顾'))}</h2>${allWrong===0&&wrongPts.length?`<span class="ah-preview">${h(t('示例预览'))}</span>`:`<a class="ah-link" href="#wrong">${h(t('全部 {n} 道',{n:allWrong}))} ${ico('right',15)}</a>`}</div>
    ${wrongPts.length?wrongPts.slice(0,4).map(p=>`<a class="ah-note" href="#atlas/${h(cur.id)}/${h(p.id)}"><b>${h(p.blank||p.title)}</b><span class="ah-src">${ico('book',14)}${h(p.section)}</span></a>`).join(''):!allWrong?`<p class="dim">${h(t('暂时没有待重练的错题，继续保持。'))}</p>`:`<p class="dim">${h(t('这门课没有错题，其他课程的错题在错题本里。'))}</p>`}
+   ${allWrong===0&&wrongPts.length?`<p class="ah-preview-note">${h(t('你还没有自己的错题：上面 {n} 道来自示例课程，{tail}',{n:wrongPts.length,tail:(typeof guestMode!=='undefined'&&guestMode)?t('登录后会自动收进这里。'):t('做错后会自动收进这里。')}))}</p>`:''}
    ${stats(cur).wrong?btn('study','重练本课错题','flip','ah-retest',`data-c="${h(cur.id)}" data-mode="wrong"`):''}</section>
  </div>
- ${recentSources()}`;
+ <div class="hf-sources">${recentSources()}</div>
+ </div>`;
 }
 function courseRow(c,cur){
  const st=stats(c),tp=todayPlan(c),sample=c.sample!=null;
  return `<article class="ah-course${cur?' current':''}${sample?' is-sample':''}">
   <button type="button" class="ah-co-main" data-do="select-book" data-c="${h(c.id)}" aria-pressed="${cur}" title="${h(c.name)}">${bookArt(c)}
    <span class="ah-subject"><b>${h(c.name)}${sample?`<span class="sample">${h(t('示例'))}</span>`:''}</b>
-   <span class="ah-faded">${sample?h(t('示例课程 · 可自测，不计入你的战绩')):`${t('{n} 份资料',{n:c.sources.length})}　${tp.points.length?t('{n} 个待复习',{n:tp.points.length}):t('今日已完成')}`}</span></span></button>
+   <span class="ah-faded">${sample?h(t('示例课程 · 不计入你的战绩')):`${t('{n} 份资料',{n:c.sources.length})}　${tp.points.length?t('{n} 个待复习',{n:tp.points.length}):t('今日已完成')}`}</span></span></button>
   ${sample?`<span class="ah-prog"><span class="ah-prog-name chip gray">${h(t('示例'))}</span></span>`:`<span class="ah-prog"><span class="ah-prog-name">${h(t('已练对'))} <strong>${st.known}/${st.n}</strong></span><span class="track" style="--pct:${st.percent}%"><i></i></span></span>`}
   <a class="ah-shortcut" href="#atlas/${h(c.id)}" aria-label="${h(t('进入 {name}',{name:c.name}))}">${ico('arrow',17)}</a></article>`;
 }

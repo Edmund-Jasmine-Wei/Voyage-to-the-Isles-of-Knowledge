@@ -56,7 +56,7 @@
   .ah-guide-tag{display:inline-grid;place-items:center;padding:1px 7px;border-radius:999px;background:var(--soft);color:var(--accent);font-size:10.5px;font-weight:700;line-height:1.5}
   .ah-guide-copy small{display:block;margin-top:3px;color:var(--dim);font-size:11.5px;line-height:1.55}
   .ah-guide-go{display:flex;flex:none;color:var(--muted)}
-  .ah-banner h1{font-size:clamp(33px,8.6vw,42px);line-height:1.2;letter-spacing:.02em;margin:10px 0 8px}
+  .ah-banner h1,.ah-banner h2{font-size:clamp(33px,8.6vw,42px);line-height:1.2;letter-spacing:.02em;margin:10px 0 8px}
   .ah-banner p{font-size:13.5px;line-height:1.7;max-width:34ch}
   .ah-btns{gap:12px;margin-top:16px}
   .ah-btns .start{height:46px;border-radius:16px;flex:1 1 auto;justify-content:center;padding:0 16px;gap:10px;box-shadow:0 10px 24px -16px #103e4a}

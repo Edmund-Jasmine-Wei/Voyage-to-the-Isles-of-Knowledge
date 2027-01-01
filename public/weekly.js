@@ -136,7 +136,7 @@ function computeMilestones(state, marks) {
 function weeklyMilestonesHtml(stateRef, marks) {
   const list = computeMilestones(stateRef, marks);
   if (!list.length) return '';
-  return `<div class="sect-h"><h3>${h(t('航程里程碑'))}</h3><s></s><em>${h(t('只记第一次 · 服务端留档，换设备不虚报'))}</em></div>
+  return `<div class="sect-h"><h2>${h(t('航程里程碑'))}</h2><s></s><em>${h(t('只记第一次 · 服务端留档，换设备不虚报'))}</em></div>
    <ol class="facts">${list.map(m => `<li class="fact"><span class="when"><b>${h(t('{m}月{d}日 达成',{m:wkM(m.day),d:wkD(m.day)}))}</b></span><span class="what">${h(t(m.label))}</span><span class="out aid">${h(t('第一次'))}</span></li>`).join('')}</ol>`;
 }
 
@@ -272,12 +272,12 @@ function weeklyStyle(){ return `
 .dt-bar{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;padding-bottom:14px;border-bottom:2px solid var(--ink);margin-bottom:22px}
 .dt-back{font-size:12.5px;color:var(--muted);display:inline-flex;gap:5px;align-items:center}
 .dt-back:hover{color:var(--accent)}
-.dt-bar h2{font-size:22px;letter-spacing:.06em;margin:0}
+.dt-bar h2,.dt-bar h1{font-size:22px;letter-spacing:.06em;margin:0}
 .dt-bar .period{font-size:12.5px;color:var(--muted);margin-left:auto}
 .dt-bar .period b{color:var(--warm);font-weight:600}
 .sect-h{display:flex;align-items:baseline;gap:10px;margin:26px 0 4px}
 .sect-h:first-of-type{margin-top:0}
-.sect-h h3{font-size:15.5px;letter-spacing:.1em;margin:0}
+.sect-h h3,.sect-h h2{font-size:15.5px;letter-spacing:.1em;margin:0}
 .sect-h s{flex:1;height:1px;background:var(--line);min-width:14px}
 .sect-h em{font-style:normal;font-size:11px;color:var(--dim);letter-spacing:.05em}
 .s-sea{fill:var(--soft)}.s-wave{fill:none;stroke:var(--line)}
@@ -369,14 +369,14 @@ function weeklyCardHtml(data, opts){
   const p = 'wkg-';
   const cells = [];
   cells.push({ n: wkInt(data.fragments && data.fragments.count), lab: t('拾碎片'),
-    sub: data.fragments && data.fragments.count ? t('来自 {n} 份资料',{n:wkInt(data.fragments.sources)}) : t('本周没有拾取') });
+    sub: data.fragments && data.fragments.count ? t('来自 {n} 份资料',{n:wkInt(data.fragments.sources)}) : t('本周没有拾取 · 收进笔记的碎片') });
   cells.push({ n: wkInt(data.threads && data.threads.count), lab: t('串新线'),
-    sub: data.threads && data.threads.count ? t('含 {n} 条碎片',{n:wkInt(data.threads.frags)}) : t('本周没有新线') });
+    sub: data.threads && data.threads.count ? t('含 {n} 条碎片',{n:wkInt(data.threads.frags)}) : t('本周没有新线 · 把碎片连成线索') });
   const cs = data.cases || {};
   const caseSub = [cs.won ? t('{n} 案胜',{n:cs.won}) : '', cs.draw ? t('{n} 险胜',{n:cs.draw}) : '', cs.hold ? t('{n} 休庭',{n:cs.hold}) : ''].filter(Boolean).join(' · ');
-  cells.push({ n: wkInt(cs.total), unit: t('案'), lab: t('过堂'), sub: caseSub || t('本周没有开庭') });
+  cells.push({ n: wkInt(cs.total), unit: t('案'), lab: t('过堂'), sub: caseSub || t('本周没有开庭 · 闭卷自测') });
   if (data.reclaimed != null) cells.push({ n: wkInt(data.reclaimed.count), lab: t('捞回沉没'), sub: t('排期已推进') });
-  if (data.stable != null) cells.push({ n: wkInt(data.stable.count), lab: t('稳住的考点'), sub: t('按潮汐估算在安全线上'), hl: true });
+  if (data.stable != null) cells.push({ n: wkInt(data.stable.count), lab: t('稳住的考点'), sub: t('按潮汐估算在安全线上 · 还记得住的考点'), hl: true });
 
   const gridW = 900, x0 = 70, dx = 130;
   const act = [], miss = [];
@@ -400,12 +400,11 @@ function weeklyCardHtml(data, opts){
   const flag = `<g style="color:var(--wk-gold)"><line x1="${lastX + 20}" y1="58" x2="${lastX + 20}" y2="14" stroke="currentColor" stroke-width="1.5"/><path d="M${lastX + 20} 14 L${lastX + 46} 20.5 L${lastX + 20} 27 Z" fill="currentColor" opacity=".88"/>${wkGlyph(p, 'c', `translate(${lastX + 20} 36) scale(.72)`)}</g><text class="tk-lab" x="${lastX + 34}" y="102" text-anchor="middle">${h(t('周末'))}</text>`;
 
   const footSuffix = (opts.current !== false && data.todayOrdinal) ? t(' —— 今天是第 {n} 天。',{n:data.todayOrdinal}) : '。';
-  return `<article class="wk-card" aria-label="${h(t('本周航迹'))}">
- ${weeklyStyle()}${weeklyGlyphs(p)}
- <div class="wc-head"><h2>${h(t('本周航迹'))}</h2>
+ const idle = !cells.some(c => Number(c.n) > 0);
+ const wcHead = `<div class="wc-head"><h2>${h(t('本周航迹'))}</h2>
   <span class="wc-period">${wkPeriodText(data)}</span>
-  <a class="wc-more" href="${h(opts.href || '#weekly')}">${h(t('查看完整航线'))}<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">${wkGlyph(p, 'r')}</svg></a></div>
- <div class="wc-cells cols-${cells.length}" role="list" aria-label="${h(t('本周五项计数'))}">
+  <a class="wc-more" href="${h(opts.href || '#weekly')}">${h(t('查看完整航线'))}<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">${wkGlyph(p, 'r')}</svg></a></div>`;
+ const wcBody = `<div class="wc-cells cols-${cells.length}" role="list" aria-label="${h(t('本周五项计数'))}">
   ${cells.map(c => `<div class="wc-cell${c.hl ? ' hl' : ''}" role="listitem"><div class="n">${c.n}${c.unit ? '<small>' + h(c.unit) + '</small>' : ''}</div><div class="lab">${h(c.lab)}</div><div class="sub">${h(c.sub)}</div></div>`).join('')}
  </div>
  <div class="wc-track">
@@ -423,10 +422,26 @@ function weeklyCardHtml(data, opts){
   <p class="wc-quote"><svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true" style="color:var(--accent)">${wkGlyph(p, 'q')}</svg><span>${wkQuoteHtml(data.footnote)}${footSuffix}</span></p>
   <span class="wc-true">${h(t('所有数字来自你自己的学习记录'))}${data.excludedSamples ? h(t('（示例课程不计入）')) : ''}</span>
  </div>
- <p class="wc-note">${h(t('计数按练习与判决记录如实汇总；「稳住」按记忆潮汐模型 R = e'))}<sup>−t/S</sup>${h(t(' 估算，与记忆潮汐页同源 —— 估算，不是测量。'))}</p>
+ <p class="wc-note">${h(t('计数按练习与判决记录如实汇总；「稳住」按记忆潮汐模型 R = e'))}<sup>−t/S</sup>${h(t(' 估算，与记忆潮汐页同源 —— 估算，不是测量。'))}</p>`;
+ // 2027-01 修复：首页遇到「零状态」（四项计数全为 0）时，整张卡收成一行——标题 / 周期 / 一句空态 / 展开明细；
+ // 七日航程条、口径说明、计数格收进 <details>，展开后与原来完全一致。详情页（不传 compact）不折叠。
+ if (idle && opts.compact) {
+  const dayNote = data.todayOrdinal ? ' ' + t('今天是第 {n} 天。',{n:data.todayOrdinal}) : '';
+  return `<article class="wk-card wk-idle" aria-label="${h(t('本周航迹'))}">
+ ${weeklyStyle()}${weeklyGlyphs(p)}
+ ${wcHead}
+ <details class="wc-fold">
+  <summary><span class="wc-fold-msg">${h(t('这周还没有记录，从一节课开始吧。'))}${h(dayNote)}</span><span class="wc-fold-act">${h(t('展开明细'))}<svg class="wc-fold-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span></summary>
+  <div class="wc-fold-body">${wcBody}</div>
+ </details>
+</article>`;
+ }
+ return `<article class="wk-card" aria-label="${h(t('本周航迹'))}">
+ ${weeklyStyle()}${weeklyGlyphs(p)}
+ ${wcHead}
+ ${wcBody}
 </article>`;
 }
-
 /* —— 屏 B · 单周详情页 ——
    航线 SVG：站点 = 案卷（点）与线索（菱形）；捞回站待 reclaimed 有数据后自动出现。
    「说过的事实」：history + debates（外加串线行）按日归并，每行日期 / 名称 / 结果。
@@ -561,7 +576,7 @@ function weeklyPageHtml(data, prevData){
    <div class="vs-grid cols-${cur5.length}">${vsCells}</div>
   </div>`;
 
-  const sectRoute = `<div class="sect-h"><h3>${h(t('本周航线'))}</h3><s></s><em>${h(stCount ? t('{cases} 案过堂 · {threads} 线串成',{cases:wkInt(cs.total),threads:wkInt(data.threads.count)}) + (data.reclaimed != null ? t(' · {n} 处打捞',{n:wkInt(data.reclaimed.count)}) : '') + t(' · 站点为案卷与线索，波浪为氛围') : t('这一周还没有站点 · 波浪为氛围'))}</em></div>`;
+  const sectRoute = `<div class="sect-h"><h2>${h(t('本周航线'))}</h2><s></s><em>${h(stCount ? t('{cases} 案过堂 · {threads} 线串成',{cases:wkInt(cs.total),threads:wkInt(data.threads.count)}) + (data.reclaimed != null ? t(' · {n} 处打捞',{n:wkInt(data.reclaimed.count)}) : '') + t(' · 站点为案卷与线索，波浪为氛围') : t('这一周还没有站点 · 波浪为氛围'))}</em></div>`;
   const blankArt = `<svg class="art" viewBox="0 0 420 150" role="img" aria-label="${h(t('空航迹：一条虚线从出发锚点延伸向远方，末端是金罗盘旗，中间没有站点。'))}">
    <path class="s-trail" d="M28 118 C120 108 180 112 240 104 C300 96 340 92 388 80" stroke-width="1.3" stroke-dasharray="1 7" stroke-linecap="round" opacity=".65"/>
    <path class="s-wave" d="M0 128 C80 122 150 130 230 124 C310 118 370 126 420 121" stroke-width="1"/>
@@ -586,7 +601,7 @@ function weeklyPageHtml(data, prevData){
   if (isBlank) {
     return `<div class="wk-page">
  ${weeklyStyle()}${weeklyGlyphs(p)}
- <div class="dt-bar">${back}<h2>${h(seasonTitle)}</h2><span class="period">${h(periodNote)}</span></div>
+ <div class="dt-bar">${back}<h1>${h(seasonTitle)}</h1><span class="period">${h(periodNote)}</span></div>
  <div class="blank">${blankArt}
   <h4>${h(t('这是你的第一段航程，还没有历史可对照。'))}</h4>
   <p>${h(t('练习记录攒下第一条之后，航线图上就会多出第一个站点；'))}<br>${h(t('到第二周，这里会出现与上周的数字对照。'))}</p>
@@ -600,14 +615,14 @@ function weeklyPageHtml(data, prevData){
   }
   return `<div class="wk-page">
  ${weeklyStyle()}${weeklyGlyphs(p)}
- <div class="dt-bar">${back}<h2>${h(seasonTitle)}</h2><span class="period">${h(periodNote)}</span></div>
+ <div class="dt-bar">${back}<h1>${h(seasonTitle)}</h1><span class="period">${h(periodNote)}</span></div>
  ${sectRoute}
  <div style="padding:8px 0 2px">${routeSvg}</div>
  ${legend}
- <div class="sect-h"><h3>${h(t('说过的事实'))}</h3><s></s><em>${h(t('每条记录一行 · 只写日期、名称与结果'))}</em></div>
+ <div class="sect-h"><h2>${h(t('说过的事实'))}</h2><s></s><em>${h(t('每条记录一行 · 只写日期、名称与结果'))}</em></div>
  <ol class="facts">${facts}</ol>
  ${msBlock}
- <div class="sect-h"><h3>${h(t('对照上周'))}</h3><s></s><em>${h(prevData ? t('{fm}月{fd}日 — {tm}月{td}日 · 只有数字差，没有评判',{fm:wkM(prevData.from),fd:wkD(prevData.from),tm:wkM(prevData.to),td:wkD(prevData.to)}) : t('本周暂无上周对照'))}</em></div>
+ <div class="sect-h"><h2>${h(t('对照上周'))}</h2><s></s><em>${h(prevData ? t('{fm}月{fd}日 — {tm}月{td}日 · 只有数字差，没有评判',{fm:wkM(prevData.from),fd:wkD(prevData.from),tm:wkM(prevData.to),td:wkD(prevData.to)}) : t('本周暂无上周对照'))}</em></div>
  ${vsBlock}
  ${note}
 </div>`;

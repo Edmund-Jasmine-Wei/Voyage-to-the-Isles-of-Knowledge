@@ -683,7 +683,7 @@ test('账户模式已登录：顶栏与移动菜单出现退出登录，登出�
   assert.match(rail, /我的账户/);
   assert.equal(typeof app.nodes.get('#logout-btn').onclick, 'function', '按钮已直接绑定（不走 app.js 的 data-do 分发）');
   app.run('mobileMenu()');
-  assert.match(app.nodes.get('#modal').innerHTML, /id="m-logout"[^>]*>退出登录</);
+  assert.match(app.nodes.get('#modal').innerHTML, /id="m-logout"[^>]*>[\s\S]{0,600}?退出登录/);
   assert.equal(typeof app.nodes.get('#m-logout').onclick, 'function');
   assert.match(app.nodes.get('#modal').innerHTML, /href="https:\/\/zhiyuxingzhou\.online\/dl\/zhiyu-latest\.apk"[^>]*target="_blank"/, '更多功能钉死安卓 App 自有域名直链');
   await app.run('authLogout()');

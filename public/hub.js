@@ -63,7 +63,7 @@ function learnHub(){
   </a>`).join('');
   return `<div class="hub-page hub-page--day">
     <header class="hub-hero hub-hero--day" aria-labelledby="hub-learn-title">
-      <img class="hub-coast" src="assets/coast.webp" width="2172" height="724" alt="" aria-hidden="true" decoding="async">
+      <img class="hub-coast" src="assets/coast-1440.webp" srcset="assets/coast-960.webp 960w, assets/coast-1440.webp 1440w, assets/coast.webp 2172w" sizes="100vw" width="2172" height="724" alt="" aria-hidden="true" fetchpriority="high" decoding="async">
       <div class="hub-veil" aria-hidden="true"></div>
       <div class="hub-hero-copy">
         <p class="hub-kicker">${h(t('卷一 · 晨岸'))}</p>
@@ -74,7 +74,7 @@ function learnHub(){
     <div class="hub-body">
       ${hubResumeHTML()}
       <section class="hub-contents" aria-labelledby="hub-learn-places">
-        <div class="hub-contents-head"><h3 id="hub-learn-places">${h(t('四处可去'))}</h3><span>${h(t('按你此刻想做的事'))}</span></div>
+        <div class="hub-contents-head"><h2 id="hub-learn-places">${h(t('四处可去'))}</h2><span>${h(t('按你此刻想做的事'))}</span></div>
         <nav class="hub-place-list" aria-label="${h(t('知新去处'))}">${places}</nav>
       </section>
     </div>
@@ -101,7 +101,7 @@ function reviewHub(){
     <div class="hub-body hub-body--night">
       ${empty?`<div class="hub-night-empty"><p>${h(t('没有要回看的。今晚很静，也很好。'))}</p><a class="hub-text-action" href="#learn">${h(t('去知新'))}${ico('arrow',16)}</a></div>`:''}
       <section aria-labelledby="hub-review-places">
-        <div class="hub-night-head"><h3 id="hub-review-places">${h(t(empty?'三处都在':'今夜可去'))}</h3><span>${h(t(empty?'可以慢慢来':'挑一处就好'))}</span></div>
+        <div class="hub-night-head"><h2 id="hub-review-places">${h(t(empty?'三处都在':'今夜可去'))}</h2><span>${h(t(empty?'可以慢慢来':'挑一处就好'))}</span></div>
         <nav class="hub-night-list" aria-label="${h(t('温故去处'))}">${rows}</nav>
       </section>
       <p class="hub-night-quiet">${h(t('潮水会记得你停在哪里。'))}</p>

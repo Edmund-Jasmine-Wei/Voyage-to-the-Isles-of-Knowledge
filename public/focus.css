@@ -592,7 +592,7 @@ body.fx-shell #app.fx-app.fx-fallback > .fx-mobile-nav {
   background-color: #d9e8e7;
   background-image:
     linear-gradient(90deg, rgba(243, 238, 226, .97) 0%, rgba(243, 238, 226, .92) 32%, rgba(243, 238, 226, .62) 47%, rgba(243, 238, 226, .08) 67%, transparent 100%),
-    url("assets/coast.webp");
+    url("assets/coast-1440.webp");
   background-position: center, center;
   background-size: cover;
   box-shadow: 0 16px 40px rgba(22, 48, 53, .1), 0 2px 5px rgba(22, 48, 53, .05);
@@ -1247,7 +1247,7 @@ body.fx-shell #app.fx-app.fx-fallback > .fx-mobile-nav {
   .fx-page-inner { padding-top: 24px; }
   .fx-hero { grid-template-columns: 1fr; min-height: 0; background-image:
     linear-gradient(180deg, rgba(243, 238, 226, .94) 0%, rgba(243, 238, 226, .86) 46%, rgba(243, 238, 226, .68) 67%, rgba(243, 238, 226, .93) 100%),
-    url("assets/coast.webp");
+    url("assets/coast-1440.webp");
     background-position: center, 58% 70%;
   }
   .fx-hero-copy { padding: 30px 24px 18px; }

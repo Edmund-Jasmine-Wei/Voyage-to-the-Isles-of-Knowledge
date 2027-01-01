@@ -105,7 +105,7 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v41';/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v42';/);
   for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'offline.js'", "'focus.js'", "'generate.js'", "'practice.js'",
     "'sea.css'", "'constellation.css'", "'debate.css'", "'imports.css'", "'prism.css'", "'boost.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'", "'quiz.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
@@ -146,8 +146,8 @@ test('首屏第四轮：imports.js 首次触发懒加载，weekly.js 路由直�
   assert.ok(!/case 'import':return importDialog\(/.test(app), '不再直接调用可能尚未加载的 importDialog');
   assert.ok(!/case 'new':return courseSettings\(/.test(app), '不再直接调用可能尚未加载的 courseSettings');
   // weekly.js：首页占位槽 + 空闲补卡；专注模式同步补刷
-  assert.match(ws, /<div id="weekly-slot">\$\{typeof weeklyCardHtml==='function'\?weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly'\}\):''\}<\/div>/);
-  assert.match(app, /function applyWeeklyLazy\(\)\{[\s\S]*?const slot=document\.getElementById\('weekly-slot'\);[\s\S]*?slot\.innerHTML=weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly'\}\)/);
+  assert.match(ws, /<div id="weekly-slot">\$\{typeof weeklyCardHtml==='function'\?weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly',compact:true\}\):''\}<\/div>/);
+  assert.match(app, /function applyWeeklyLazy\(\)\{[\s\S]*?const slot=document\.getElementById\('weekly-slot'\);[\s\S]*?slot\.innerHTML=weeklyCardHtml\(computeWeekly\(state,dateKey\(\)\),\{href:'#weekly',compact:true\}\)/);
   assert.match(app, /function scheduleWeeklyLazy\(\)\{[\s\S]*?weeklyLazyScheduled[\s\S]*?requestIdleCallback\(run,\{timeout:1200\}\)/);
   assert.match(app, /if\(page==='home'\)scheduleWeeklyLazy\(\);/);
   assert.ok((app.match(/scheduleWeeklyLazy\(\);/g) || []).length >= 3, 'boot/retryBoot/render 均要能调度周航迹补载');
@@ -256,7 +256,8 @@ test('首屏图片体积上限：英雄图/焦点图/品牌图/星图已压缩�
     assert.ok(bytes > 1024 && bytes <= max, f + ' 体积 ' + bytes + ' 超过上限 ' + max + '（请保持压缩后的版本）');
   }
   // 首页英雄区与焦点卡的背景图仍由 CSS 引用，且都在 SW 预缓存清单里
-  assert.ok(pub('home.css').includes("assets/coast.webp"));
+  assert.ok(pub('home.css').includes("assets/coast-1440.webp"));
+  assert.ok(pub('home.css').includes("assets/coast-960.webp"));
   assert.ok(pub('focus.css').includes("assets/voyage.webp"));
   const sw = pub('sw.js');
   for (const f of ['assets/coast.webp', 'assets/voyage.webp', 'assets/atlas-map.webp', 'assets/logo-mark.png']) {

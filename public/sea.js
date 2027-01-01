@@ -358,7 +358,7 @@ function seaView(c){
    <button type="button" class="v-menu" aria-label="${h(t('学习导航'))}" aria-expanded="false" aria-controls="v-navlist">${ico('menu',20)}</button>
   </div>
  </header>
- <main class="v-atlas">
+ <div class="v-atlas">
   <section class="v-sky" aria-label="${h(t('知识星图'))}">
    <canvas id="v-field" aria-hidden="true"></canvas>
    <div class="v-top">
@@ -376,7 +376,7 @@ function seaView(c){
    </div>
   </section>
   <aside class="v-reading" aria-label="${h(t('考点讲解'))}">${seaReadingHTML(c,pts,edges,byId,p,index)}</aside>
- </main>
+ </div>
 </div>`;
 }
 // In-place selection: the sky stays put, only the reading column and wires move.

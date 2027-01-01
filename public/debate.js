@@ -482,9 +482,9 @@ function debateView() {
    <div class="db-sea" aria-hidden="true"></div>
    <svg class="db-boat" viewBox="0 0 90 82" aria-hidden="true"><use href="#db-boat"/></svg>
    <svg class="db-moon" viewBox="0 0 60 60" aria-hidden="true"><use href="#db-moon"/></svg>
-   <main class="db-main">
+   <div class="db-main">
     ${d.phase === 'verdict' ? dbVerdict() : d.phase === 'review' ? dbReview() : d.phase === 'defer' ? dbAsk(true) : dbAsk()}
-   </main>
+   </div>
   </div>`;
 }
 function renderDebate() {
@@ -733,7 +733,7 @@ function lobbyView() {
     <span class="db-rt">GAME · 01 · ADMIRALTY COURT</span>
     <h1 class="db-title">海难法庭<span class="db-badge">利维坦的法庭</span></h1>
    </header>
-   <main class="lb-main-wrap">
+   <div class="lb-main-wrap">
     <div class="lb-hero">
      <h2>沉船之上，<em>只剩你的嘴替你辩护。</em></h2>
      <p>你的每一次「串成线索」，都是装进弹匣的一颗子弹。<b>线索越厚，利维坦越难把你问倒。</b></p>
@@ -741,6 +741,6 @@ function lobbyView() {
     </div>
     ${cards || `<div class="lb-none"><p>${(typeof guestLocked==='function'&&guestLocked())?'登录后，港口才会为你亮起。':'港口空着——还没有线索。'}</p><p class="dim">${(typeof guestLocked==='function'&&guestLocked())?'拾取碎片、串成线索、登堂辩护都要先有自己的空间。注册后即可开庭。':'先去资料里拾取碎片，把它们串成一条线，法庭随时为你亮灯。'}</p>${(typeof guestLocked==='function'&&guestLocked())?'<button type="button" class="lb-open" data-do="guest-login">登录 / 注册 ▸</button>':'<a class="lb-open" href="#threads">去串线索 ▸</a>'}</div>`}
     ${ts.length && !armed ? '<p class="lb-hint">所有弹匣都是空的——点开任意一条卷宗，把碎片串进来才能开庭。</p>' : ''}
-   </main>
+   </div>
   </div>`;
 }

@@ -122,4 +122,11 @@ registerLang('en',{
   '今天还没有记录 —— 空着就是空着':'No record today yet — blank stays blank',
   '。计数口径：过堂 = 答辩判决按时间落入本周；碎片 / 线索按拾取与串成时间；稳住按记忆潮汐模型（R = e':'. How counts work: court = debate verdicts that fall in this week by time; fragments / threads by the time they were picked and strung; stability estimated for this week with the memory tide model (R = e', // [ glossary 碎片+线索+潮汐 ]
   '）在本周内的状态估算，与「记忆潮汐」页同源 —— 估算，不是测量；不打分，不预测。':') from each point\'s state this week, same source as the Memory tide page — an estimate, not a measurement; no scoring, no predicting.', // [ glossary 潮汐 ]
+  '本周没有拾取 · 收进笔记的碎片':'No fragments collected this week — snippets saved from your notes.',
+  '本周没有新线 · 把碎片连成线索':'No new threads this week — connect fragments into a line of inquiry.',
+  '本周没有开庭 · 闭卷自测':'No closed-book review this week.',
+  '按潮汐估算在安全线上 · 还记得住的考点':'Estimated above the safe line by the memory-tide model — review points you still remember.',
+  '今天是第 {n} 天。':'Day {n} of the week.',
+  '这周还没有记录，从一节课开始吧。':'No records this week — start with one course.',
+  '展开明细':'Show details',
 });

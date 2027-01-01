@@ -169,7 +169,7 @@
   gap:12px;
   margin-bottom:7px;
 }
-.hub-contents-head h3{
+.hub-contents-head h3,.hub-contents-head h2{
   margin:0;
   color:var(--hub-title);
   font-family:var(--serif);
@@ -238,7 +238,7 @@
 .hub-night-empty .hub-text-action{margin-top:2px;color:var(--hub-ivory);border-bottom-color:rgba(239,209,153,.52)}
 .hub-night-empty .hub-text-action:hover{color:var(--hub-ivory)}
 .hub-night-head{margin:9px 0 7px}
-.hub-night-head h3{
+.hub-night-head h3,.hub-night-head h2{
   margin:0;
   color:var(--hub-ivory);
   font-family:var(--serif);

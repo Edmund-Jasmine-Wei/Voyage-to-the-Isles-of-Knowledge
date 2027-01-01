@@ -618,7 +618,7 @@
                 </div>
               </section>
 
-              <aside class="plan-side" aria-label="${h(t('灯下的安排'))}">
+              <div class="plan-side" aria-label="${h(t('灯下的安排'))}">
                 <article class="lamp-card">
                   <p class="kicker">${h(t('灯下课业'))}</p>
                   <h3>${h(t('一盏灯，读完这一页。'))}</h3>
@@ -650,7 +650,7 @@
                   </div>
                   <div class="bamboo-chart bars" id="activityChart" role="img" aria-label="${h(activityAria())}">${activityHTML()}</div>
                 </article>
-              </aside>
+              </div>
             </div>
 
             <footer class="paper__foot">

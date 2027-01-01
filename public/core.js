@@ -662,8 +662,9 @@ async function showAuthGate(){
  // auth.js 取不到（半截部署等）：给出可见原因，不留白屏黑洞。
  try{
   const d=document.createElement('div');
-  d.id='auth-gate';d.className='ag-root';
+  d.id='auth-gate';d.className='ag-root';d.setAttribute('role','main');
   d.innerHTML=`<div class="ag-card"><h1 class="ag-title">${h(t('知屿行舟'))}</h1><p class="ag-sub">${h(t('登录界面加载失败，请刷新页面重试。'))}</p></div>`;
+  try{const m=document.getElementById('app');if(m){m.innerHTML='';m.hidden=true}}catch{}
   document.body.appendChild(d);
  }catch{}
 }

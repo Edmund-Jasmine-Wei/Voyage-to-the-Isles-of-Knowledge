@@ -143,7 +143,6 @@ registerLang('en',{
   '已更新考点和练习。':'Review points and practice updated.', // [ glossary 考点 ]
   '已回退到上一版 AI 内容。':'Rolled back to the previous AI content.',
   '已换回本地模板题面。':'Local template wording restored.',
-  '游客模式：可浏览示例课程与自测，记录不会保存。':'Guest mode: sample courses and self-tests are browsable, but nothing is saved.', // [ glossary ]
   '游客模式仅可浏览示例课程；请登录后上传、保存或使用 AI。':'Guest mode only browses sample courses. Sign in to upload, save or use AI.', // [ glossary ]
   '登录已过期。未同步的记录仍完好保存在本机，重新登录后会自动继续补传。':'Your session expired. Unsynced records are safe on this device and will keep syncing after you sign in again.',
   '网络连接已断开。本次及之后的操作先记入离线队列，恢复联网后自动补传。':'Connection lost. Actions are queued on this device and will sync automatically once you are back online.',
@@ -1023,6 +1022,20 @@ registerLang('en',{
   '丢弃这条记录':'Discard this record',
   '丢弃后这条记录将从本机永久删除，不会补传到服务器，也无法恢复。':'Once discarded, this record is permanently deleted from this device, will not be uploaded to the server, and cannot be recovered.',
   '确认丢弃':'Confirm discard',
+  '课程、资料、错题和页面':'Courses, materials, wrong answers and pages',
+  '用出题来检验记忆':'Test what you remember by generating questions',
+  '直接把讲义或笔记贴进来':'Paste handouts or notes straight in',
+  '讲解、答疑、出题':'Explain, answer and generate questions',
+  '把知屿行舟装进手机':'Install ZhiYu Voyage on Android',
+  '浅色 / 深色':'Light / Dark',
+  '导出课程包，管理账户':'Export course packs and manage your account',
+  '保存你的资料和错题':'Save your materials and wrong answers',
+  '循证 · 科学方法':'Evidence-based · scientific methods',
+  '账户':'Account',
+  '示例预览':'Sample preview',
+  '你还没有自己的错题：上面 {n} 道来自示例课程，{tail}':'You have no wrong answers of your own: the {n} above are from sample courses. {tail}',
+  '登录后会自动收进这里。':'Once you sign in, they will be collected here automatically.',
+  '做错后会自动收进这里。':'Missed ones will be collected here automatically.',
 });
 
 /* 后端中文错误映射表（i18n-batch2 D1；只在 en 态 request() 命中时替换）。

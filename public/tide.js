@@ -104,11 +104,11 @@ function tideView() {
      <span class="td-date">${shortDate(today)}</span>
     </div>
    </header>
-   <main class="td-main">
+   <div class="td-main">
     <h2 class="td-h2">${h(t('三天后会丢什么'))}<span class="td-sub">${h(t('退潮前打捞'))}</span></h2>
     <p class="td-rule">${h(t('沉没线 = 保持率 60%；到期（排期≤今天）一律沉 · 本机计算 · 不上传 · 不预测分数'))}</p>
     ${body}
-   </main>
+   </div>
   </div>`;
 }
 /* —— 波浪路径：周期 720 无缝循环 —— */
