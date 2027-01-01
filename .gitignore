@@ -7,3 +7,5 @@ __pycache__/
 *.iml
 .vscode/
 design-preview/
+node_modules/
+dist/

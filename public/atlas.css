@@ -220,9 +220,9 @@ button{transition:color .18s,background .18s,transform .18s}button:hover{color:#
 .kp-state.on{color:#1f6b52;background:#e2f0e7}
 .ko-metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-top:11px}
 .ko-m{background:#faf7ef;border:1px solid #e9e2d2;border-radius:9px;padding:7px 9px 6px;min-width:0}
-.ko-m span{display:block;font-size:11px;color:#8a7a5c;line-height:1.45;white-space:nowrap}
+.ko-m span{display:block;font-size:11px;color:#7a6a4d;line-height:1.45;white-space:nowrap}
 .ko-m b{display:block;font:700 16px/1.35 Georgia,"Songti SC",serif;color:#1c2f3a;font-variant-numeric:tabular-nums}
-.ko-m b em{font-style:normal;font:500 10.5px/1 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#8a7a5c;margin-left:1px}
+.ko-m b em{font-style:normal;font:500 10.5px/1 "Segoe UI","Microsoft YaHei UI",sans-serif;color:#7a6a4d;margin-left:1px}
 .kp-body .clasp{margin-top:12px;padding-bottom:0;gap:8px}
 .folio .kp-sea{margin-left:auto;font-size:12.5px;font-weight:650;color:var(--sea);white-space:nowrap;min-height:36px;display:inline-flex;align-items:center;gap:4px}
 .folio .kp-sea:hover{color:var(--red)}

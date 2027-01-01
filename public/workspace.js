@@ -254,7 +254,7 @@ function activity(){
  <div class="stat-note">${state.courses.some(c=>c.sample!=null)?h(t('已排除示例课程的学习记录')):h(t('按练习作答次数统计'))}</div>`;
 }
 function bookArt(c){
- return `<img src="assets/book${Number(c.cover)%4||0}.svg" draggable="false" alt="">`;
+ return `<img src="${['assets/book0.svg','assets/book1.svg','assets/book2.svg','assets/book3.svg'][Number(c.cover)%4||0]}" draggable="false" alt="">`;
 }
 function studyLinks(c){
  return `<div class="study-links"><a class="btn soft" href="#atlas/${h(c.id)}">${ico('island',18)}${h(t('知屿'))}<span>${h(t('学考点'))}</span></a>

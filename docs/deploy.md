@@ -154,3 +154,21 @@ ZHIYU_MAIL_FROM=noreply@你的域名
 - **限流**：找回按账户 5 分钟 1 次、按 IP 每小时 5 次；输错也要等，文案已提示用户。
 - 生产已验证：注册发码、码重设+旧会话吊销、绑定邮箱、forgot 实发到 QQ 邮箱收信。
 
+## 前端 immutable 构建与发布（v44 起）
+
+- **构建**：仓库根目录执行 `node tools/build.mjs`（或 `npm run build`），输入 `public/`、输出干净的 `dist/`；esbuild 固定 `0.28.2` 压缩全部 CSS/JS，内容与图片资源按内容哈希 8 位命名（`name.<8hex>.ext`）；`index.html`、`sw.js`、`manifest.webmanifest`、`admin.html`、`404.html`、`privacy.html` 保持原名。构建会自动把源 `zhiyu-static-vN` +1 并同步写进 `index.html` 的 `zhiyu-build` 和 `sw.js` 的 `CACHE` 桶。
+- **引用重写与门禁**：`dist` 内 HTML/CSS/JS、manifest、`sw.js` PRECACHE 中的引用全部替换为哈希路径（含压缩后无引号 `url(...)` 兜底替换）。构建末尾内置完整性门禁，任一不过非零退出：
+  1. 所有静态字面量引用在 `dist` 中存在、无孤儿文件、PRECACHE 每项存在；
+  2. 禁止产物中出现被 `${...}` 截断的动态 `assets/` 路径（如 `assets/book${i}.svg`——必须写成完整字面量数组按下标取，封面 `book0–3.svg` 即按此改造）；
+  3. `route-assets.js` 的 `GROUPS`/`LANG_GROUPS` 全部按需 CSS/JS 必须已进 SW `PRECACHE`——保证**进应用后切页**由 SW cache-first 瞬时命中、离线也能切，且哈希名与内容一一对应，发版后不会串旧或 404。
+- **Caddy 缓存矩阵（`zhiyuxingzhou.online`）**：
+  - `@hashed`（`path_regexp \.[0-9a-f]{8}\.(css|js|webp|png|svg|ico|woff2)$`）→ `Cache-Control: public, max-age=31536000, immutable`
+  - `@staticapp`（常规静态扩展名 + `not path_regexp` 排除哈希）→ `Cache-Control: public, max-age=3600`（保留给并存旧文件与回滚）——两个匹配器互斥，杜绝 header 排序覆盖
+  - `/sw.js`、`/manifest.webmanifest`、`/`、`/index.html`、`/404.html`、`/admin.html`、`/privacy.html` → `Cache-Control: no-cache`
+  - `reverse_proxy` 块内保留 `header_down -Cache-Control` 防后端头叠加成双头。
+- **并存式部署顺序（不重启 Java、不动 jar）**：
+  1. 备份线上 `public` 到 `public.pre-rNN`；
+  2. 只把新增哈希文件（临时文件 sha256 校验后 `mv` 原子就位）上传到 `/opt/zhiyu/public`，**旧未哈希文件原样保留**；先直连 `127.0.0.1:8080` 抽样回读确认 Java 对新文件即时可读且字节一致；
+  3. Caddy 备份 → `caddy validate` → `systemctl reload caddy`，验证哈希 immutable、旧名 3600、切换文件 no-cache 均为单条头；
+  4. 最后原子替换 3 个切换文件 `index.html`、`sw.js`、`manifest.webmanifest`，公网逐字节回读 `/` 与三文件确认切换完成。
+- **秒级回滚**：只需把 `public.pre-rNN` 里的上述 **3 个切换文件**拷回 `/opt/zhiyu/public`（临时文件 + `mv`）。旧未哈希 CSS/JS 从未被删除，旧壳立即可用；已在内存中运行旧壳的用户切页也不会 404。演练恢复：把本版 3 个切换文件重新放回即回到新版。

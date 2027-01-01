@@ -25,7 +25,7 @@ function courseSettings(c){
   ${courseFields(c)}
   <fieldset class="covers"><legend>${h(t('课程封面'))}</legend><div>
    ${Array.from({length:4},(_,i)=>{const coverLabel=t('封面 {n}',{n:i+1});return `<label><input name="cover" type="radio" value="${i}" aria-label="${h(coverLabel)}" ${(c?.cover??3)===i?'checked':''}>
-    <img src="assets/book${i}.svg" alt=""><span>${ico('check',14)}</span></label>`}).join('')}
+    <img src="${['assets/book0.svg','assets/book1.svg','assets/book2.svg','assets/book3.svg'][i]}" alt=""><span>${ico('check',14)}</span></label>`}).join('')}
   </div></fieldset>
   ${c?`<div class="course-tools">${btn('share','分享课程','download','white small',`data-c="${h(c.id)}"`)}
    ${btn('remove','删除课程','trash','clear-danger small',`data-c="${h(c.id)}"`)}</div>`:''}
