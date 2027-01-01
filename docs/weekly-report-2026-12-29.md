@@ -53,14 +53,16 @@
 
 ## 明账（2027-01-01 收口更新）
 
-- **已完成（12-29 之后 → 2027-01-01，线上 r20 / `zhiyu-static-v38`）**：
+- **已完成（12-29 之后 → 2027-01-01，线上 r22 / `zhiyu-static-v40`）**：
   - i18n：内页英文 v34/v35 全量迁移；P2 后端 `Accept-Language` 协商 + 前端语言头 + 官网英文版 `/en/`（v36 / r18）
   - 学习助手体验：回答复制、引用回跳原文、移动端全屏与尺寸记忆（已完成并带测试）
   - 无障碍与键盘可达（v37 / r19）：弹窗焦点圈闭/关闭还原焦点、跳至主内容、路由标题读屏播报、toast live region、全局高对比焦点环
   - 首屏第六轮（v38 / r20）：`generate.js` 与 `imports.css` / `prism.css` / `boost.css` 转路由懒加载，首屏少 4 请求（约 20.4KB 原始 / 7.1KB gzip），首屏脚本 13→12、样式 10→7
   - 工程收口：`atlas-lights`、`study-aids` 两个 OpenSpec 旧变更同步主规格并归档（`atlas-lights` 保留 2 项历史人工目检/真机项未勾留痕）
+  - 首屏第七轮（v39 / r21）：`practice.js` 与 `quiz.css` 转路由懒加载（`route-assets.js` 新增 practice 组，`withQuizLoad` 入口兜底；`app.js` 加 timer 守卫、无效 study 路由回落 course），首屏少 2 请求（约 37.5KB 原始 / 12.8KB gzip）；r21 纯静态热替换 9 个 public 文件并逐文件公网 sha256 回读一致
+  - 无障碍收尾（v40 / r22）：专注导航抽屉、错题抽屉、交卷弹窗、暗房抽屉补齐 `aria-modal`、焦点圈闭与关闭还原焦点，`tests/a11y.test.js` 覆盖；r22 纯静态热替换 7 个 public 文件（jar 不变、逐文件 sha256 回读一致）；全量 node 测试 319 全绿
 - **仍待**：
-  - 首屏后续可继续评估 `core.js` 离线快照/镜像层拆分、`fragments.js` / `practice.js` / `tide.js` 按路由懒加载
+  - 首屏后续可继续评估 `core.js` 离线快照/镜像层拆分、`fragments.js` / `tide.js` 按路由懒加载
   - 飞行模式八步真机清单（`docs/offline-field-test.md`）仍等站长手机一验
   - 海难法庭胜诉回写记忆系统（`mark('court')`）仍是练习室评审记下的开放接缝
 
