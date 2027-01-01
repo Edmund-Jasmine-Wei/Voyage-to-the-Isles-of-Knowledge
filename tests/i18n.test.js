@@ -615,7 +615,7 @@ test('上下文键（t 第三参 ctx）：同字异义按场景取译、查不�
 
 test('sw：CACHE v9、PRECACHE 收录 lang/en.core.js、不留 v8 旧号', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v39'/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v40'/);
   assert.doesNotMatch(sw, /zhiyu-static-v8/);
   assert.ok(sw.includes("'lang/en.core.js'"), '词表进预缓存（离线切英文不至于两手空空）');
   // 内页批：全部按组词表都要进 PRECACHE（en 态按需注入，断网时缺表=静默回中文）

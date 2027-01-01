@@ -1004,6 +1004,15 @@
     if (edge) edge.setAttribute('aria-expanded', open ? 'true' : 'false');
     const rail = document.getElementById('fx-rail');
     if (!rail) return;
+    if (open) {
+      rail.setAttribute('role', 'dialog');
+      rail.setAttribute('aria-modal', 'true');
+      rail.setAttribute('aria-label', t('主导航'));
+    } else {
+      rail.removeAttribute('role');
+      rail.removeAttribute('aria-modal');
+      rail.removeAttribute('aria-label');
+    }
     if (fxDrawerCollapsed() && !open) rail.setAttribute('aria-hidden', 'true');
     else rail.removeAttribute('aria-hidden');
   }
@@ -1309,7 +1318,11 @@
   document.addEventListener('click', fxClick);
   document.addEventListener('pointerdown', fxDrawerPointerDown);
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && document.body.classList.contains('fx-drawer-open')) {
+    if (!document.body.classList.contains('fx-drawer-open')) return;
+    if (event.key === 'Tab') {
+      const rail = document.getElementById('fx-rail');
+      if (rail && typeof trapFocusIn === 'function') trapFocusIn(rail, event);
+    } else if (event.key === 'Escape') {
       event.preventDefault();
       fxCloseDrawer();
     }

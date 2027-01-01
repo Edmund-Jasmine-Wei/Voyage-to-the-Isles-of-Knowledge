@@ -32,7 +32,7 @@ function darkroomMount(){
     <section class="bench"><div id="pad"></div>
      <aside><div class="striphead"><h2 id="roll"></h2><button id="all" type="button"></button></div><div id="shelf"></div></aside></section>
    </div>
-   <dialog id="drawer" aria-label="${h(t('选择对照碎片'))}"><div class="striphead"><h2>${h(t('挑选对照碎片'))}</h2><button class="square" id="quit" type="button" aria-label="${h(t('关闭'))}"></button></div>
+   <dialog id="drawer" aria-modal="true" aria-label="${h(t('选择对照碎片'))}"><div class="striphead"><h2>${h(t('挑选对照碎片'))}</h2><button class="square" id="quit" type="button" aria-label="${h(t('关闭'))}"></button></div>
     <div class="tools"><button id="seta" type="button">${h(t('替换 A'))}</button><button id="setb" type="button">${h(t('替换 B'))}</button><input type="search" placeholder="${h(t('搜课程或关键词'))}" id="query" aria-label="${h(t('搜索碎片'))}"></div>
     <div id="picks"></div></dialog>
   </div>`;
@@ -41,7 +41,7 @@ function darkroomMount(){
  const dr=q('#darkroom'), drawer=q('#drawer');
  const deckTools=q('.decktop>.tools');
  const kt=AE.attachKt(shadow,'#b7522f');
- let rack=[],pair=[],mode=1,testing=false,seen=[],checked=false,slot=0;
+ let rack=[],pair=[],mode=1,testing=false,seen=[],checked=false,slot=0,drawerReturn=null;
  let draft=null,draftKey='',pulseTimer=0;
 
  function flash(text){
@@ -310,8 +310,20 @@ function darkroomMount(){
  }
  function openDrawer(i){
   slot=i;q('#query').value='';listDrawer();
-  if(!drawer.open)drawer.showModal();
+  if(!drawer.open){
+   const active=shadow.activeElement||document.activeElement;
+   drawerReturn=active&&active!==document.body&&active!==shadow.host&&typeof active.focus==='function'?active:null;
+   drawer.showModal();
+  }
  }
+ drawer.addEventListener('keydown',e=>{if(typeof trapFocusIn==='function')trapFocusIn(drawer,e)});
+ drawer.addEventListener('close',()=>{
+  const back=drawerReturn;drawerReturn=null;
+  const active=shadow.activeElement||document.activeElement;
+  if(back&&back.isConnected!==false&&typeof back.focus==='function'&&(!active||active===document.body||active===shadow.host||active===drawer||drawer.contains(active))){
+   try{back.focus({preventScroll:true})}catch{}
+  }
+ });
  function atlasHref(){
   const sel=typeof selectedCourse==='function'?selectedCourse():null;
   const cid=(pair[0]&&pair[0].courseId)||(sel&&sel.id)||(rack[0]&&rack[0].courseId)||(state.courses&&state.courses[0]&&state.courses[0].id);

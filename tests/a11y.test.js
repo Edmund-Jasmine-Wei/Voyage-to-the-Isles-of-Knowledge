@@ -139,6 +139,33 @@ test('壳内自定义弹层：AE 弹窗 / 学习助手抽屉 / 偏航记录均�
   assert.match(compass, /drawer\.addEventListener\('keydown', e => \{ if \(typeof trapFocusIn === 'function'\) trapFocusIn\(drawer, e\); \}\);/);
 });
 
+test('剩余弹层：专注导航抽屉、错题抽屉、交卷弹窗、暗房抽屉补齐模态语义与焦点圈闭/还原', () => {
+  const focus = read('focus.js');
+  assert.match(focus, /rail\.setAttribute\('role', 'dialog'\)/);
+  assert.match(focus, /rail\.setAttribute\('aria-modal', 'true'\)/);
+  assert.match(focus, /rail\.setAttribute\('aria-label', t\('主导航'\)\)/);
+  assert.match(focus, /rail\.removeAttribute\('role'\)/);
+  assert.match(focus, /if \(event\.key === 'Tab'\) \{[\s\S]*?trapFocusIn\(rail, event\)/);
+  assert.match(focus, /const edge = document\.querySelector\('\.fx-edge'\);[\s\S]*?edge\.focus\(\{ preventScroll: true \}\)/);
+  const wb = read('workbook.js');
+  assert.match(wb, /<dialog class="wb-drawer" aria-modal="true" aria-label="\$\{h\(t\('错题目录'\)\)\}">/);
+  assert.match(wb, /drawer\.onkeydown=e=>\{if\(typeof trapFocusIn==='function'\)trapFocusIn\(drawer,e\)\}/);
+  assert.match(wb, /const back=drawerReturn;drawerReturn=null;/);
+  assert.match(wb, /back\.focus\(\{preventScroll:true\}\)/);
+  const pr = read('practice-room.js');
+  assert.match(read('practice-templates.js'), /<dialog id="handinDialog" aria-modal="true" aria-labelledby="handinTitle" aria-describedby="handinCopy">/);
+  assert.match(pr, /let timerId=null,dialogKind='submit',dialogReturn=null;/);
+  assert.match(pr, /dialog\.addEventListener\('keydown',e=>\{if\(typeof trapFocusIn==='function'\)trapFocusIn\(dialog,e\)\}\);/);
+  assert.match(pr, /const back=dialogReturn;dialogReturn=null;/);
+  assert.match(pr, /if\(back&&back\.isConnected!==false[\s\S]*?back\.focus\(\{preventScroll:true\}\)/);
+  const dr = read('darkroom.js');
+  assert.match(dr, /<dialog id="drawer" aria-modal="true" aria-label="\$\{h\(t\('选择对照碎片'\)\)\}">/);
+  assert.match(dr, /drawerReturn=null/);
+  assert.match(dr, /drawer\.addEventListener\('keydown',e=>\{if\(typeof trapFocusIn==='function'\)trapFocusIn\(drawer,e\)\}\);/);
+  assert.match(dr, /const back=drawerReturn;drawerReturn=null;/);
+  assert.match(dr, /back\.focus\(\{preventScroll:true\}\)/);
+});
+
 test('焦点可见性：全局高对比焦点环、输入框焦点光晕与隐藏读屏工具类', () => {
   const css = read('style.css');
   assert.match(css, /:focus-visible\{outline:3px solid var\(--accent\);outline-offset:3px\}/);

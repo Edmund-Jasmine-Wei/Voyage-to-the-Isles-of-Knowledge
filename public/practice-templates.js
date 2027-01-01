@@ -144,7 +144,7 @@ window.PRACTICE_TEMPLATES = {
   <section class="exam-result" id="result" hidden tabindex="-1"></section>
 </div>
 
-<dialog id="handinDialog" aria-labelledby="handinTitle" aria-describedby="handinCopy">
+<dialog id="handinDialog" aria-modal="true" aria-labelledby="handinTitle" aria-describedby="handinCopy">
   <div class="modal-card">
     <p class="modal-kicker">${h(t('限时测验'))}</p>
     <h2 id="handinTitle">${h(t('现在交卷？'))}</h2>

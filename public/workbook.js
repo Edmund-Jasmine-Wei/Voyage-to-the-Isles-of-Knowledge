@@ -24,7 +24,7 @@ const symbols=[
  // Keep a snapshot of the round. A correct answer leaves the main wrong list
  // immediately, but its explanation stays available until this view is left.
  const shades=['#4e9189','#8289bb','#d39a53'];
- let all,shown,item,folded;
+ let all,shown,item,folded,drawerReturn=null;
  const root=()=>$('#wb');
  const front=row=>row.s?questionWord(row.s):row.p.title;
  function prepare(p){
@@ -53,7 +53,7 @@ const symbols=[
      <div class="wb-row wb-progress"></div>
     </aside>
     <div class="wb-desk"><div id="wb-bar"></div><article class="wb-paper"></article></div>
-    <dialog class="wb-drawer" aria-label="${h(t('错题目录'))}"></dialog>
+    <dialog class="wb-drawer" aria-modal="true" aria-label="${h(t('错题目录'))}"></dialog>
   </section>`;
  }
  function directory(){
@@ -267,6 +267,7 @@ const symbols=[
   if(!target)return;
   const {wb,key,i}=target.dataset,drawer=$('.wb-drawer'),index=shown.indexOf(item);
   if(wb==='open'){
+   if(!drawer.open)drawerReturn=document.activeElement&&document.activeElement!==document.body&&typeof document.activeElement.focus==='function'?document.activeElement:null;
    drawer.append($('.wb-register'));drawer.showModal();revealEntry();return;
   }
   if(wb==='close'){drawer.close();return}
@@ -322,8 +323,16 @@ const symbols=[
   const desk=root();
   if(!desk)return;
   const drawer=$('.wb-drawer'),aside=$('.wb-register');
-  drawer.onclose=()=>desk.prepend(aside);
+  drawer.onclose=()=>{
+   desk.prepend(aside);
+   const back=drawerReturn;drawerReturn=null;
+   const active=document.activeElement;
+   if(back&&back.isConnected!==false&&typeof back.focus==='function'&&(!active||active===document.body||active===drawer||drawer.contains(active))){
+    try{back.focus({preventScroll:true})}catch{}
+   }
+  };
   drawer.onclick=e=>{if(e.target===drawer)drawer.close()};
+  drawer.onkeydown=e=>{if(typeof trapFocusIn==='function')trapFocusIn(drawer,e)};
   desk.onclick=click;
   $('#wb-search').oninput=$('#wb-filter').onchange=filter;
   desk.oninput=e=>{

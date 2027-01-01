@@ -362,5 +362,5 @@ test('五处收束出口全部经 streakLineHtml；措辞只在 core.js 拼出�
     assert.doesNotMatch(read(f), /本轮最长连对/, f + '：收束句只许由 core.js 单点拼出，防五处漂移');
   }
   assert.equal((coreSource.match(/本轮最长连对 \{n\} 题/g) || []).length, 1);
-  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v39'/); // 首屏第七轮：practice.js 与 quiz.css 转路由/按需懒加载，滚号 v38→v39
+  assert.match(read('sw.js'), /const CACHE = 'zhiyu-static-v40'/); // 无障碍收尾：剩余弹层模态语义与焦点还原，滚号 v39→v40
 });

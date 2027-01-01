@@ -457,7 +457,7 @@ function setupMock(ctx){
  const dialogBack=q(root,'#dialogBack'),dialogConfirm=q(root,'#dialogConfirm'),dialogCopy=q(root,'#handinCopy'),dialogTitle=q(root,'#handinTitle');
  const dialogNote=q(dialog,'.modal-note');
  const totalSec=items.length*60;
- let timerId=null,dialogKind='submit';
+ let timerId=null,dialogKind='submit',dialogReturn=null;
  function stopTimer(){if(timerId!==null){clearInterval(timerId);timerId=null;}}
  ctx.stopTimer=stopTimer;
 
@@ -581,6 +581,7 @@ function setupMock(ctx){
    dialogBack.textContent=t('继续作答');
    dialogConfirm.textContent=t('退出测验');
   }
+  if(!dialog.open)dialogReturn=document.activeElement&&document.activeElement!==document.body&&typeof document.activeElement.focus==='function'?document.activeElement:null;
   if(dialog.open)dialog.close();
   dialog.showModal();
  }
@@ -589,7 +590,7 @@ function setupMock(ctx){
   st.finished=true;
   st.autoSubmit=!!autoSubmit;
   stopTimer();
-  if(dialog.open)dialog.close();
+  if(dialog.open){dialogReturn=null;dialog.close();}
   const now=Date.now(),leftMs=Math.max(0,a.deadline-now);
   st.used=Math.max(0,Math.min(totalSec,totalSec-Math.ceil(leftMs/1000)));
   const flat=[];
@@ -670,14 +671,24 @@ function setupMock(ctx){
  dialogConfirm.addEventListener('click',()=>{
   if(dialogKind==='exit'){
    stopTimer();
+   dialogReturn=null;
    dialog.close();
    goHome(a);
   }else{
+   dialogReturn=null;
    dialog.close();
    finishExam(false);
   }
  });
  dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
+ dialog.addEventListener('keydown',e=>{if(typeof trapFocusIn==='function')trapFocusIn(dialog,e)});
+ dialog.addEventListener('close',()=>{
+  const back=dialogReturn;dialogReturn=null;
+  const active=document.activeElement;
+  if(back&&back.isConnected!==false&&typeof back.focus==='function'&&(!active||active===document.body||dialog.contains(active))){
+   try{back.focus({preventScroll:true})}catch{}
+  }
+ });
  result.addEventListener('click',e=>{
   const again=e.target.closest('[data-mock-again]');
   if(again)withStudyLoad(again,()=>launchStudy(a.c,'mock'));
