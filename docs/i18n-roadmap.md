@@ -53,7 +53,7 @@
   `_meta.ceiling` 已从 175 降到 8（7 条海难法庭 + 1 条本机中文文件名），git 基线逐条锁死只减不增。
 - 内页批覆盖门禁：已迁移 UI 文件（core/app/views/workspace/auth/imports + 全部内页组脚本）中
   含中文字符串字面量必须入合并词表；例外仅限本节债务账 #6/#7/#8 逐条登记的串。
-- sw：全部 `lang/en.*.js` 进 PRECACHE；CACHE 与本文件批注随发版滚号（当前 `zhiyu-static-v40`）。
+- sw：全部 `lang/en.*.js` 进 PRECACHE；CACHE 与本文件批注随发版滚号（当前 `zhiyu-static-v41`）。
 
 ## 批次进度
 

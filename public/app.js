@@ -121,6 +121,24 @@ function ensureOutboxLazy(){
 function bootOutbox(){
  ensureOutboxLazy().then(ok=>{if(ok&&typeof outboxBoot==='function')try{outboxBoot()}catch{}});
 }
+// 首屏第八轮：offline.js（离线快照回灌/本课离线下载/SWR 后台刷新）移出关键路径，boot 并行预取；
+// 离线下载入口先补载再执行，失败如实提示不假装开始下载；后台刷新等它就绪后再触发。
+let offlineLazyPromise=null;
+function ensureOfflineLazy(){
+ if(typeof restoreOfflineStudy==='function'&&typeof downloadCourseOffline==='function'&&typeof swrRevalidate==='function')return Promise.resolve(true);
+ if(offlineLazyPromise)return offlineLazyPromise;
+ offlineLazyPromise=ensureRouteAssets('offline').then(
+  ()=>{const ok=typeof restoreOfflineStudy==='function'&&typeof downloadCourseOffline==='function'&&typeof swrRevalidate==='function';if(!ok)offlineLazyPromise=null;return ok},
+  ()=>{offlineLazyPromise=null;return false}
+ );
+ return offlineLazyPromise;
+}
+async function downloadOfflineLazy(c){
+ if(typeof ensureOfflineReady!=='function'||!(await ensureOfflineReady())||typeof downloadCourseOffline!=='function'){
+  notify(t('离线内容暂时无法下载，请检查网络后重试。'),5000);return;
+ }
+ return downloadCourseOffline(c);
+}
 // 专注偏好已开：boot 阶段先载入 focus 组再渲首屏，避免休闲页闪一下再切专注；
 // 默认休闲模式：首屏渲染后的空闲帧再补载 focus 组，加载完成补挂入口按钮（已开专注则整页重渲套用）。
 let focusLazyScheduled=false;
@@ -255,13 +273,16 @@ function bootBanner(){
  return '';
 }
 // 首屏已用本账号快照渲染时，再触发后台静默刷新（SWR）；失败/非快照启动时什么都不做。
-function swrAfterRender(){
- if(typeof swrPending!=='undefined'&&swrPending&&typeof swrRevalidate==='function')swrRevalidate().catch(()=>{});
+async function swrAfterRender(){
+ if(typeof swrPending==='undefined'||!swrPending)return;
+ if(typeof ensureOfflineLazy==='function')await ensureOfflineLazy();
+ if(typeof swrRevalidate==='function')swrRevalidate().catch(()=>{});
 }
 async function retryBoot(){
  volatile=false;bootError='';assetBootError='';offlineSnapshot=false;
  let assetFailure=null,bootFailure=null;
  ensureOutboxLazy();
+ ensureOfflineLazy();
  try{
   await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err}),ensureFocusForPref()]);
  }catch(err){bootFailure=err}
@@ -525,7 +546,7 @@ document.addEventListener('click',e=>{
  case 'study':return withQuizLoad(el,()=>launchStudy(c,d.mode,p));
  case 'study-type':return withQuizLoad(el,()=>launchTypeStudy(c,d.type));
  case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':case 'variant':return quizAction(action,d);
- case 'download-offline':return withStudyLoad(el,()=>downloadCourseOffline(c),t('正在下载离线内容…'));
+ case 'download-offline':return withStudyLoad(el,()=>downloadOfflineLazy(c),t('正在下载离线内容…'));
  case 'backup':return openTransferLazy('backup',el);
  case 'restore':return openTransferLazy('restore',el);
  case 'share':return openTransferLazy('share',el,c);
@@ -583,6 +604,7 @@ window.addEventListener('hashchange',async()=>{
  try{document.documentElement.lang=lang()==='en'?'en':'zh-CN';const sk=document.querySelector('.skip-link');if(sk)sk.textContent=t(sk.textContent)}catch{} // 语言标记：供 CSS 英文窄屏适配（html[lang="en"]）与读屏；skip-link 在静态 HTML 里，boot 时套 t()
  let assetFailure=null,bootFailure=null;
  ensureOutboxLazy(); // 首屏第五轮：outbox.js 与 boot 并行预取，不挡首屏；到齐后再补传
+ ensureOfflineLazy(); // 首屏第八轮：offline.js 与 boot 并行预取，不挡首屏；到齐后再做 SWR 刷新/离线下载
  try{
   await Promise.all([initDB({swr:true}),api('/api/status').then(res=>ai=res).catch(()=>{}),ensureHashAssets().catch(err=>{assetFailure=err}),ensureFocusForPref()]);
  }catch(err){bootFailure=err}

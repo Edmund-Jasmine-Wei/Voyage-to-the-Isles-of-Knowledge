@@ -916,6 +916,7 @@ registerLang('en',{
   '题目模块暂时无法加载，请检查网络后重试。':'The quiz module could not load. Check your connection and try again.',
   '本轮最长连对 {n} 题':'Longest correct streak this round: {n} questions',
   '当前未连接服务，无法下载离线内容。':'Not connected to the service right now; offline content cannot be downloaded.',
+  '离线内容暂时无法下载，请检查网络后重试。':'Offline content cannot be downloaded right now. Check your connection and try again.',
   '游客模式不写离线缓存，请登录后使用。':'Guest mode does not write the offline cache. Sign in to use it.',
   '已缓存本课 {points} 个考点题库、{sources} 份资料正文（约 {kb} KB）；{failed} 项失败，联网后可重试。':'Cached {points} review point question sets and {sources} material texts for this course (about {kb} KB); {failed} items failed and can be retried when online.',
   '离线内容已就绪：{points} 个考点题库、{sources} 份资料正文，约 {kb} KB。断网也能练习。':'Offline content is ready: {points} review point question sets and {sources} material texts, about {kb} KB. You can practice even without a network.',

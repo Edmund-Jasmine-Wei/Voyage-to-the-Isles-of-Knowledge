@@ -500,7 +500,7 @@ test('内页批覆盖门禁：已迁移 UI 文件的中文字面量全部入合�
   const MIGRATED = [
     'ae-kit.js', 'app.js', 'atlas.js', 'auth.js', 'compass.js', 'constellation.js', 'core.js',
     'darkroom.js', 'focus.js', 'folio.js', 'fragments.js', 'generate.js', 'hub.js', 'imports.js',
-    'methods.js', 'outbox.js', 'practice-room.js', 'practice-templates.js', 'practice.js', 'prism.js',
+    'methods.js', 'offline.js', 'outbox.js', 'practice-room.js', 'practice-templates.js', 'practice.js', 'prism.js',
     'qingdeng.js', 'route.js', 'sea.js', 'tide.js', 'tidepost-pages.js', 'tidepost.js', 'transfer.js',
     'views.js', 'weekly.js', 'workbook.js', 'workspace.js', 'zhujuan.js',
   ];
@@ -613,10 +613,10 @@ test('上下文键（t 第三参 ctx）：同字异义按场景取译、查不�
   assert.equal(zh.run(`t('解析',null,'route')`), '解析', 'zh 态 ctx 被忽略，恒等直通');
 });
 
-test('sw：CACHE v9、PRECACHE 收录 lang/en.core.js、不留 v8 旧号', () => {
+test('sw：CACHE v41、PRECACHE 收录 lang/en.core.js、不留 v8 旧号', () => {
   const sw = read('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v40'/);
-  assert.doesNotMatch(sw, /zhiyu-static-v8/);
+  assert.match(sw, /const CACHE = 'zhiyu-static-v41'/);
+  assert.doesNotMatch(sw, /zhiyu-static-v40/);
   assert.ok(sw.includes("'lang/en.core.js'"), '词表进预缓存（离线切英文不至于两手空空）');
   // 内页批：全部按组词表都要进 PRECACHE（en 态按需注入，断网时缺表=静默回中文）
   const langFiles = fs.readdirSync(path.join(__dirname, '..', 'public', 'lang')).filter(f => /^en\..+\.js$/.test(f)).sort();
@@ -666,7 +666,7 @@ test('评审 i18n-7：已接线 t() 的文件禁止把 t 用作局部变量/解�
     [/\[\s*[\w$]+\s*,\s*t\s*\]/, '[a, t] 解构'],
     [/\(\s*[\w$]+\s*,\s*t\s*[,)]/, '(x, t'],
   ];
-  for (const f of ['core.js', 'atlas.js', 'app.js', 'darkroom.js', 'workspace.js']) {
+  for (const f of ['core.js', 'offline.js', 'atlas.js', 'app.js', 'darkroom.js', 'workspace.js']) {
     const src = stripComments(read(f));
     for (const [re, why] of forms) {
       const m = src.match(new RegExp(re.source, 'gm'));

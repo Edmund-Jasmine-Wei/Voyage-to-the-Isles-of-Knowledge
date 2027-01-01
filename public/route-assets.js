@@ -31,6 +31,8 @@
   // 首屏第五轮：专注模式整组（样式+脚本）与离线写队列 outbox 移出首屏，按需/首屏后补载。
   focus:{css:['focus.css'],js:['focus.js']},
   outbox:{css:[],js:['outbox.js']},
+  // 首屏第八轮：离线快照层 offline.js（快照回灌/离线下载/SWR 后台刷新）移出首屏，按需/首屏后补载；文案仍在 en.core.js。
+  offline:{css:[],js:['offline.js']},
  weekly:{css:[],js:['weekly.js']},
  imports:{css:['imports.css'],js:['imports.js']},
   learn:{css:['hub.css'],js:['hub.js']},

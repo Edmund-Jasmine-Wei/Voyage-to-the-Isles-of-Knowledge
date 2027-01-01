@@ -19,7 +19,10 @@
       全部仍在 SW 预缓存清单，CACHE 滚号 v23。
    —— 首屏第六轮：generate.js（课程/行海/图志学习页共用）与 imports.css / prism.css / boost.css 移出首屏，
       分别挂进 course/sea/atlas、imports、prism、debate/lobby/game 路由组按需加载（首屏少 3 CSS + 1 JS），
-      资源仍在 SW 预缓存清单，CACHE 滚号 v38。 */
+      资源仍在 SW 预缓存清单，CACHE 滚号 v38。
+   —— 首屏第八轮：离线快照层（镜像成对读取/快照回灌/本课离线下载/SWR 后台刷新）从 core.js 拆出 offline.js
+      （route-assets offline 组），首屏并行预取、SWR 等它就绪、离线下载入口 ensureOfflineReady 兜底；
+      initDB 命中快照/离线态时先补载再回灌，加载失败跳过回灌不挡快照渲染。资源仍在 SW 预缓存清单，CACHE 滚号 v41。 */
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -35,7 +38,7 @@ test('index.html：启动脚本全部 defer，路由专属样式与重脚本不�
   assert.equal((html.match(/<script /g) || []).length, scripts.length, '只允许外链脚本，不允许内联阻塞脚本');
   const blocking = [...html.matchAll(/<script (?![^>]*\bdefer\b)[^>]*src="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(blocking, [], '以下启动脚本缺少 defer：' + blocking.join(', '));
-  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js', 'focus.js', 'outbox.js', 'generate.js', 'practice.js']) {
+  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js', 'focus.js', 'outbox.js', 'offline.js', 'generate.js', 'practice.js']) {
     assert.ok(!scripts.includes(gone), gone + ' 应改为按需加载，不应出现在首屏脚本里');
   }
   assert.ok(scripts.includes('ai-client.js'), 'ai-client.js 必须随首屏（练习/导入/错题/行海共用其 AI 导出）');
@@ -93,6 +96,7 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   assert.match(ra, /imports:\{css:\['imports\.css'\],js:\['imports\.js'\]\}/, '导入/建课/校对组带 imports.css 与 imports.js 按需加载');
   assert.match(ra, /focus:\{css:\['focus\.css'\],js:\['focus\.js'\]\}/, '专注模式样式与脚本整组按需加载');
   assert.match(ra, /outbox:\{css:\[\],js:\['outbox\.js'\]\}/, '离线写队列 outbox 按需加载');
+  assert.match(ra, /offline:\{css:\[\],js:\['offline\.js'\]\}/, '离线快照层 offline 按需加载');
   assert.match(ra, /practice:\{css:\['quiz\.css'\],js:\['practice\.js'\]\}/, 'practice 按需组带 quiz.css 与 practice.js');
   assert.match(ra, /study:\{css:\['quiz\.css','compass\.css','folio\.css'\],js:\['practice\.js','compass\.js','folio\.js','practice-templates\.js','practice-room\.js'\],shadowCss:/, '练习室组带 practice/compass/folio 的 JS 与 CSS');
   assert.match(ra, /wrong:\{css:\['workbook\.css','zhujuan\.css'\],js:\['practice\.js','workbook\.js','zhujuan\.js'\]\}/, '错题组带 practice.js');
@@ -101,8 +105,8 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v40';/);
-  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'focus.js'", "'generate.js'", "'practice.js'",
+  assert.match(sw, /const CACHE = 'zhiyu-static-v41';/);
+  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'offline.js'", "'focus.js'", "'generate.js'", "'practice.js'",
     "'sea.css'", "'constellation.css'", "'debate.css'", "'imports.css'", "'prism.css'", "'boost.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'", "'quiz.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
   }
@@ -187,6 +191,38 @@ test('首屏第五轮：focus 整组与 outbox.js 懒加载，补传延迟到模
   assert.ok(!focus.includes('focusSheet.media'), 'focus.js 不再依赖首屏 media=print 翻转变通');
 });
 
+test('首屏第八轮：离线快照层拆出 offline.js 按需加载，initDB/SWR/离线下载有补载兜底', () => {
+  const app = pub('app.js');
+  const core = pub('core.js');
+  const offline = pub('offline.js');
+  const html = pub('index.html');
+  for (const token of ['function idbPairEntries(', 'function offlineMirrorStudy(', 'function offlineMirrorText(',
+    'async function restoreOfflineStudy(', 'async function downloadCourseOffline(',
+    'function swrCanSilentApply(', 'function swrScheduleRetry(', 'async function swrRevalidateWork(', 'function swrRevalidate(']) {
+    assert.ok(offline.includes(token), 'offline.js 应承接 ' + token);
+  }
+  for (const gone of ['function idbPairEntries(', 'function offlineMirrorStudy(', 'function offlineMirrorText(',
+    'async function restoreOfflineStudy(', 'async function downloadCourseOffline(',
+    'function swrCanSilentApply(', 'function swrScheduleRetry(', 'async function swrRevalidateWork(', 'function swrRevalidate(']) {
+    assert.ok(!core.includes(gone), gone + ' 已从 core.js 拆出');
+  }
+  // 公共底座留在首屏：IDB 壳、账号键、镜像写口、快照可读性判断、outbox 计数与白名单
+  for (const keep of ['function openOffline(', 'function idbRun(', 'function idbPut(', 'function idbGet(', 'function idbDelPrefix(',
+    'function mirrorGet(', 'function offlineDrop(', 'function outboxRows(', 'function swrSnapshotUsable(', 'async function swrLoadStale(', 'function outboxRoute(']) {
+    assert.ok(core.includes(keep), keep + ' 应留在 core.js');
+  }
+  assert.match(core, /async function ensureOfflineReady\(\)\{[\s\S]*?ensureRouteAssets\('offline'\)[\s\S]*?typeof restoreOfflineStudy==='function'&&typeof downloadCourseOffline==='function'&&typeof swrRevalidate==='function'/);
+  assert.ok((core.match(/if\(await ensureOfflineReady\(\)\)await restoreOfflineStudy\(\);/g) || []).length >= 2, 'initDB 的快照/离线分支先补载再回灌，失败跳过不挡快照渲染');
+  assert.doesNotMatch(core, /\n\s+await restoreOfflineStudy\(\);/, 'core 的 restore 调用必须经 ensureOfflineReady 守卫');
+  assert.match(app, /function ensureOfflineLazy\(\)\{[\s\S]*?ensureRouteAssets\('offline'\)[\s\S]*?typeof restoreOfflineStudy==='function'&&typeof downloadCourseOffline==='function'&&typeof swrRevalidate==='function'/);
+  assert.ok((app.match(/ensureOfflineLazy\(\);/g) || []).length >= 2, 'boot 与 retryBoot 并行预取 offline.js');
+  assert.match(app, /async function swrAfterRender\(\)\{[\s\S]*?if\(typeof swrPending==='undefined'\|\|!swrPending\)return;[\s\S]*?await ensureOfflineLazy\(\);[\s\S]*?swrRevalidate\(\)/);
+  assert.match(app, /async function downloadOfflineLazy\(c\)\{[\s\S]*?await ensureOfflineReady\(\)[\s\S]*?return downloadCourseOffline\(c\);/);
+  assert.ok(app.includes("case 'download-offline':return withStudyLoad(el,()=>downloadOfflineLazy(c),"), '离线下载入口先补载 offline.js');
+  assert.ok(!/<script src="offline\.js"/.test(html), 'offline.js 不得进首屏脚本标签');
+  assert.ok(!html.includes('offline.js'), 'index.html 不直链 offline.js');
+});
+
 test('tutor 拆分：AI 基础函数随首屏 ai-client.js，抽屉脚本只含助手与工具并按需加载', () => {
   const ai = pub('ai-client.js');
   const tutor = pub('tutor.js');
@@ -246,4 +282,5 @@ test('回访瞬时打开契约：SW 预缓存 cache-first、发布窗口退回�
   assert.ok(app.includes('function swrAfterRender(){'), 'app.js 需在首屏渲染后触发后台刷新');
   assert.ok((app.match(/initDB\(\{swr:true\}\)/g) || []).length >= 2, 'boot 与 retryBoot 都要开启快照优先');
   assert.ok((app.match(/swrAfterRender\(\);/g) || []).length >= 2, 'boot 与 retryBoot 渲染后都要调 swrAfterRender');
+  assert.match(app, /async function swrAfterRender\(\)\{[\s\S]*?await ensureOfflineLazy\(\);[\s\S]*?swrRevalidate\(\)/, '后台刷新等 offline.js 到齐再触发');
 });

@@ -494,22 +494,6 @@ function idbDelPrefix(store,prefix){
   return r;
  });
 }
-// 取"键+值"成对：getAll 与 getAllKeys 在同一只读事务内按同一范围取，返回 [key,value] 数组对。
-// 不走 idbRun 的壳——那个壳只回单请求结果，这里需要两个请求一起收。
-function idbPairEntries(store,prefix){
- if(typeof IDBKeyRange==='undefined'||!offlineAllowed())return Promise.resolve([]);
- return openOffline().then(db=>{
-  if(!db)return [];
-  return new Promise(resolve=>{
-   try{
-    const tx=db.transaction(store,'readonly'),os=tx.objectStore(store),range=IDBKeyRange.bound(prefix,prefix+KEY_MAX);
-    const k=os.getAllKeys(range),v=os.getAll(range);
-    tx.oncomplete=()=>{const keys=k.result||[],vals=v.result||[];resolve(keys.map((key,i)=>[key,vals[i]]))};
-    tx.onerror=tx.onabort=()=>resolve([]);
-   }catch{resolve([])}
-  });
- });
-}
 // 对抗验收 FE-1 修复（账号归属）：outbox 行入队即记 ak；本设备的读写、重放、计数一律只认
 // 当前账号的行。登出不清队列（spec「仍要退出=放行且不清队列」），换号登录后前一号的行原样留存、
 // 一条不代发——旧账号重新登录时自动补传。跨账号静默丢数据/串号写入这条路从机制上封死。
@@ -534,62 +518,18 @@ function mirrorGet(method,url,json,r){
   if(m){idbPut('study',ak+'|'+m[1]+':'+m[2],{questions:(json&&json.questions)||[],flashcards:(json&&json.flashcards)||[],etag});return}
  }catch{}
 }
-// 内存已有但可能还没落过镜像（例如全量形态直接启动）：补一行镜像用的小门。
-function offlineMirrorStudy(cid,pid,study){if(offlineAllowed())return idbPut('study',encodeAk()+'|'+cid+':'+pid,study);return Promise.resolve(false)}
-function offlineMirrorText(cid,sid,text){if(offlineAllowed())return idbPut('texts',encodeAk()+'|'+cid+':'+sid,text);return Promise.resolve(false)}
 function offlineDrop(store,prefix){
  // 与 dropPointStudy/dropSourceText 连动：内存缓存作废，账号镜像同步清（D3）。整店清也限定本账号前缀。
  try{if(!offlineAllowed())return;idbDelPrefix(store,prefix?encodeAk()+'|'+prefix:encodeAk()+'|')}catch{}
 }
-// offlineSnapshot 启动：把已镜像的题库/正文直接灌回快照课程——pointHasStudy/sourceHasText 瞬真，零请求（D9）。
-async function restoreOfflineStudy(){
- try{
-  const ak=encodeAk(),head=ak.length+1;
-  const [study,texts]=await Promise.all([idbPairEntries('study',ak+'|'),idbPairEntries('texts',ak+'|')]);
-  for(const [key,val] of study){
-   const rest=String(key).slice(head),i=rest.indexOf(':');
-   if(i<0||!val)continue;
-   const c=getCourse(rest.slice(0,i)),p=(c?.points||[]).find(x=>x.id===rest.slice(i+1));
-   if(!p)continue;
-   if(Array.isArray(val.questions))p.questions=val.questions;
-   if(Array.isArray(val.flashcards))p.flashcards=val.flashcards;
-  }
-  for(const [key,val] of texts){
-   const rest=String(key).slice(head),i=rest.indexOf(':');
-   if(i<0||!val||!Array.isArray(val.pages))continue;
-   const c=getCourse(rest.slice(0,i)),s=(c?.sources||[]).find(x=>x.id===rest.slice(i+1));
-   if(s)s.pages=val.pages;
-  }
- }catch{}
-}
-// 课程页"下载本课离线内容"（tasks 2.3）：逐资料 ensureSourceText+逐考点 ensurePointStudy 预热，
-// request() 顺手落镜像；体积估算取本课镜像条目序列化长度（展示用途，配额账在组 3 的 D11）。
-async function downloadCourseOffline(c){
- if(!c)return;
- if(!canCacheOffline()){
-  notify(volatile||offlineSnapshot?'当前未连接服务，无法下载离线内容。':'游客模式不写离线缓存，请登录后使用。',6000);
-  return;
+// 首屏第八轮：离线快照层（镜像成对读取/快照回灌/本课离线下载/SWR 后台刷新编排）拆到 offline.js（route-assets offline 组）。
+// 启动命中快照或离线态时先补载；补载失败返回 false，调用方跳过题库/正文回灌、照常渲染工作区快照。
+async function ensureOfflineReady(){
+ if(typeof restoreOfflineStudy==='function'&&typeof downloadCourseOffline==='function'&&typeof swrRevalidate==='function')return true;
+ if(typeof ensureRouteAssets==='function'){
+  try{await ensureRouteAssets('offline')}catch{}
  }
- let srcReady=0,ptReady=0,failed=0;
- for(const s of c.sources||[]){
-  if(sourceHasText(s)){if(s.pages&&s.pages.length){srcReady++;offlineMirrorText(c.id,s.id,{pages:s.pages,etag:''})}}
-  else try{await ensureSourceText(c.id,s.id);srcReady++}catch{failed++}
- }
- for(const p of c.points||[]){
-  if(pointHasStudy(p)){ptReady++;offlineMirrorStudy(c.id,p.id,{questions:p.questions||[],flashcards:p.flashcards||[],etag:''})}
-  else try{await ensurePointStudy(c.id,p.id);ptReady++}catch{failed++}
- }
- let kb=0;
- try{
-  const [study,texts]=await Promise.all([idbPairEntries('study',encodeAk()+'|'+c.id+':'),idbPairEntries('texts',encodeAk()+'|'+c.id+':')]);
-  let bytes=0;
-  for(const [,v] of study)try{bytes+=JSON.stringify(v).length}catch{}
-  for(const [,v] of texts)try{bytes+=JSON.stringify(v).length}catch{}
-  kb=Math.max(1,Math.round(bytes/1024));
- }catch{}
- notify(failed
-  ?t('已缓存本课 {points} 个考点题库、{sources} 份资料正文（约 {kb} KB）；{failed} 项失败，联网后可重试。',{points:ptReady,sources:srcReady,kb,failed})
-  :t('离线内容已就绪：{points} 个考点题库、{sources} 份资料正文，约 {kb} KB。断网也能练习。',{points:ptReady,sources:srcReady,kb}),6500);
+ return typeof restoreOfflineStudy==='function'&&typeof downloadCourseOffline==='function'&&typeof swrRevalidate==='function';
 }
 // —— 离线写队列 outbox（offline-mode 组 3，design D4/D5/D7/D11）——
 // 白名单小 JSON 写离线入队、write-through 即时落盘；联网后"打开即补"：全局 FIFO 单条串行重放，
@@ -787,70 +727,8 @@ async function swrLoadStale(){
  try{snap=await idbGet('workspace',currentAccountKey())}catch{}
  return swrSnapshotUsable(snap)?snap:null;
 }
-function swrCanSilentApply(){
- try{
-  if(typeof document==='undefined')return true;
-  if(typeof modal!=='undefined'&&modal&&modal.open)return false;
-  const cl=document.body&&document.body.classList;
-  if(cl&&typeof cl.contains==='function'&&(cl.contains('as-open')||cl.contains('locked')))return false;
-  const ae=document.activeElement;
-  if(ae){const tag=String(ae.tagName||'').toUpperCase();if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||ae.isContentEditable)return false}
-  // 只在家页静默重绘：练习/法庭/航线等页持有进行中的内存态，不在用户操作中途整页换数据
-  return Array.isArray(route)&&route[0]==='home';
- }catch{return false}
-}
-function swrScheduleRetry(){
- if(typeof setTimeout!=='function')return;
- if(swrRetryTimer)clearTimeout(swrRetryTimer);
- swrRetryTimer=setTimeout(()=>{swrRetryTimer=null;if(swrPending)swrRevalidate()},swrRetryMs);
-}
-async function swrRevalidateWork(){
- if(guestMode||offlineSnapshot||volatile||!offlineAllowed()){swrPending=false;return false}
- let pending=0;
- try{pending=await offlineOutboxCount()}catch{}
- if(pending){swrPending=false;return false} // 本地有未补传写入：本地状态优先，不拿服务端旧值覆盖
- const epochAt=swrEpoch;
- let ws=null,err=null;
- try{ws=await apiGet('/api/workspace?summary=1')}catch(e){err=e}
- if(err){
-  swrPending=false;
-  if(err.login||err.status===401){
-   accountMode=true;
-   try{await showAuthGate()}catch{}
-   return false;
-  }
-  if(err.offline){
-   // 后台刷新发现断网：转入离线快照态（离线横幅、禁用面与写队列照常工作），已渲染的快照继续可用
-   offlineSnapshot=true;volatile=false;
-   try{await restoreOfflineStudy()}catch{}
-   try{if(typeof render==='function')render(false)}catch{}
-   try{if(typeof header==='function')header()}catch{}
-   return false;
-  }
-  // 服务端错误：保留上次缓存并如实提示，绝不假装刷新成功
-  try{notify(err&&err.message?t('刷新最新数据失败：{msg} 当前显示的是上次缓存的内容。',{msg:err.message}):t('刷新最新数据失败，当前显示的是上次缓存的内容。'),6000)}catch{}
-  return false;
- }
- if(swrEpoch!==epochAt){
-  // 在途期间本地完成了写入：这份响应可能不含刚写入的变更，作废并稍后重试
-  swrPending=true;swrScheduleRetry();return false;
- }
- const migrated=!ws.courses.length&&!ws.initialized;
- ws=await hydrateWorkspace(ws);
- if(!migrated&&swrEpoch!==epochAt){swrPending=true;swrScheduleRetry();return false}
- swrPending=false;
- if(!swrCanSilentApply())return false; // 非首页/弹窗/输入中：不打断当前操作（镜像已由 apiGet 落盘，下次进入即新）
- let changed=true;
- try{changed=JSON.stringify(state)!==JSON.stringify(ws)}catch{}
- state=ws;msProbe(ws);
- try{if(changed&&typeof render==='function')render(false);else if(typeof header==='function')header()}catch{}
- return true;
-}
-function swrRevalidate(){
- if(swrRunning||!swrPending)return Promise.resolve(false);
- swrRunning=true;
- return swrRevalidateWork().catch(()=>false).finally(()=>{swrRunning=false});
-}
+// 后台刷新编排（swrCanSilentApply/swrScheduleRetry/swrRevalidateWork/swrRevalidate）随离线快照层拆到 offline.js；
+// 首屏渲染后由 app.js swrAfterRender 经 ensureOfflineReady 补载再触发。
 async function initDB(opts){
  try{
   volatile=false;bootError='';offlineSnapshot=false;swrPending=false;
@@ -897,7 +775,7 @@ async function initDB(opts){
     if(snap){
      state=snap;offlineSnapshot=false;volatile=false;swrPending=true;
      msProbe(snap);
-     await restoreOfflineStudy();
+     if(await ensureOfflineReady())await restoreOfflineStudy();
      return;
     }
    }
@@ -916,7 +794,7 @@ async function initDB(opts){
    if(snap&&Array.isArray(snap.courses)){
     state=snap;offlineSnapshot=true;volatile=false;
     msProbe(snap);// 镜像自旧后端时同样没有字段：探针如实反映，回线补传后由真值刷新复位
-    await restoreOfflineStudy();
+    if(await ensureOfflineReady())await restoreOfflineStudy();
     return;
    }
    volatile=true;offlineSnapshot=false;

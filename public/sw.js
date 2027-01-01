@@ -6,8 +6,8 @@
       改走 network-first，避免「新壳 + 旧缓存脚本」混搭；新 SW 激活后自带新桶、标志归零。
    —— 未列入 PRECACHE 的同源 GET 仍 network-first（成功顺手影子缓存、断网回退缓存）。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
-   缓存名随发版滚动（v3→…→v40：无障碍收尾——专注导航抽屉/错题抽屉/交卷弹窗/暗房抽屉补齐模态语义与焦点还原），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v40';
+   缓存名随发版滚动（v3→…→v41：首屏第八轮——离线快照层（镜像成对读取/快照回灌/课程离线下载/SWR 后台刷新）从 core.js 拆出 offline.js 按需加载），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
+const CACHE = 'zhiyu-static-v41';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。
@@ -19,7 +19,7 @@ const PRECACHE = [
   'constellation.css', 'folio.css', 'compass.css', 'prism.css', 'debate.css', 'route.css', 'tide.css',
   'boost.css', 'mobile.css', 'focus.css', 'theme-bridge.css',
   // index.html 首屏脚本 + 按需路由/助手脚本（全部静态脚本清单）
-  'samples.js', 'engine.js', 'icons.js', 'core.js', 'outbox.js', 'ai-client.js', 'views.js', 'practice.js', 'compass.js', 'prism.js',
+  'samples.js', 'engine.js', 'icons.js', 'core.js', 'offline.js', 'outbox.js', 'ai-client.js', 'views.js', 'practice.js', 'compass.js', 'prism.js',
   'debate.js', 'route.js', 'tide.js', 'imports.js', 'tutor.js', 'transfer.js', 'generate.js', 'workspace.js',
   'connections.js', 'sea.js', 'fragments.js', 'constellation.js', 'folio.js', 'boost.js', 'weekly.js',
   'route-assets.js', 'app.js', 'focus.js',

@@ -149,7 +149,7 @@ function offlineApp(options = {}) {
     fetch: (url, o) => app.fetchImpl(url, o),
   };
   vm.createContext(context);
-  for (const name of options.files || ['samples', 'icons', 'core', 'outbox', 'workspace', 'fragments']) {
+  for (const name of options.files || ['samples', 'icons', 'core', 'offline', 'outbox', 'workspace', 'fragments']) {
     vm.runInContext(SRC(name), context);
   }
   app.run = js => vm.runInContext(js, context);
