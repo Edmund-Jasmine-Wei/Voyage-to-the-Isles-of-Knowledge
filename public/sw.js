@@ -7,7 +7,7 @@
    —— 未列入 PRECACHE 的同源 GET 仍 network-first（成功顺手影子缓存、断网回退缓存）。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
    缓存名随发版滚动（v3→…→v41：首屏第八轮——离线快照层（镜像成对读取/快照回灌/课程离线下载/SWR 后台刷新）从 core.js 拆出 offline.js 按需加载），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v42';
+const CACHE = 'zhiyu-static-v43';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。
@@ -60,7 +60,8 @@ const PRECACHED = new Set(PRECACHE.filter(p => p !== '/').map(p => (p.charAt(0) 
 let shellStale = false;
 
 function networkFirst(req) {
-  return fetch(req)
+  // 发布窗口（shellStale）时强制绕过 HTTP 缓存：顶层 header 的 max-age 旧副本不得混入「新壳 + 新脚本」
+  return fetch(req, shellStale ? { cache: 'reload' } : undefined)
     .then(reply => {
       if (reply && reply.ok && reply.type === 'basic' && !shellStale) {
         const copy = reply.clone();
@@ -94,7 +95,8 @@ self.addEventListener('install', e => {
   // 单个文件缺失（半截部署、改名漏同步）不许把整个 install 拖死：逐条 add、逐条吞错。
   e.waitUntil(
     caches.open(CACHE)
-      .then(store => Promise.all(PRECACHE.map(url => store.add(url).catch(() => {}))))
+      // cache:'reload'：预缓存安装绕过 HTTP 缓存（发版后 1h 内的旧副本不再进入 SW 桶，版本零滞后）
+      .then(store => Promise.all(PRECACHE.map(url => store.add(new Request(url, { cache: 'reload' })).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });

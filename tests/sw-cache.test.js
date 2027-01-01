@@ -77,7 +77,9 @@ async function bootSw(opts = {}) {
     skipWaiting() { return Promise.resolve(); },
     clients: { claim() { return Promise.resolve(); } },
   };
-  const context = { self, caches, fetch: fetchImpl, URL, Response: { error: () => mkRes('', { ok: false, type: 'error', status: 0 }) }, console };
+  const context = { self, caches, fetch: fetchImpl, URL, Response: { error: () => mkRes('', { ok: false, type: 'error', status: 0 }) }, console,
+    // SW 预缓存安装用 new Request(url, {cache:'reload'}) 绕过 HTTP 缓存；沙箱提供最小 Request 桩
+    Request: class { constructor(input, init) { this.url = typeof input === 'string' ? new URL(input, ORIGIN + '/').href : input.url; this.cache = (init && init.cache) || 'default'; } } };
   vm.createContext(context);
   vm.runInContext(SW_SRC, context);
   // 旧版本桶：activate 必须把它清掉
