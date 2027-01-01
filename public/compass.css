@@ -141,7 +141,7 @@ body:has(#dialrun) #app{margin-left:0;padding:0;max-width:none;width:100%}
 #dialrun .option:disabled{cursor:default;opacity:1}
 #dialrun #fill{width:100%;margin-top:12px;padding:13px 15px;border:1px solid #22354d;border-radius:10px;
  background:#0f1c2e;color:#e8eef7;font-size:16px}
-#dialrun #fill:focus{border-color:#c8b58c;outline:none;box-shadow:0 0 0 3px #efd19926}
+#dialrun #fill:focus{border-color:#c8b58c;outline:none;box-shadow:0 0 0 3px #efd19955}
 #dialrun .q-instruction{margin-top:12px;font-size:14px;color:var(--sub)}
 #dialrun .feedback{margin-top:13px;padding-top:12px;border-top:1px solid var(--rule);color:#c5d6eb}
 #dialrun .feedback .q-verdict{font-weight:650;font-size:15.5px;display:flex;align-items:center;gap:6px}

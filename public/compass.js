@@ -180,6 +180,10 @@ function bindCompass() {
   const btnEl = document.getElementById('cd-drift-btn'), drawer = document.getElementById('cd-drift'),
     veil = document.getElementById('cd-veil'), close = document.getElementById('cd-drift-close');
   if (!btnEl || !drawer) return;
+  if (!drawer.__trapBound) {
+    drawer.__trapBound = 1;
+    drawer.addEventListener('keydown', e => { if (typeof trapFocusIn === 'function') trapFocusIn(drawer, e); });
+  }
   const setOpen = open => {
     drawer.classList.toggle('open', open);
     veil.classList.toggle('on', open);

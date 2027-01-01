@@ -76,7 +76,7 @@ test('skip link and route focus hooks are wired', () => {
   const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
   const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
   assert.match(html, /class="skip-link"[^>]*data-do="skip-main"/);
-  assert.match(app, /case 'skip-main':return main\.focus\?\.\(\{preventScroll:true\}\)/);
+  assert.match(app, /case 'skip-main':main\.focus\?\.\(\);window\.scrollTo\?\.\(0,0\);return;/);
   assert.match(app, /if\(scroll&&changed&&prior\.length\)main\.focus\?\.\(\{preventScroll:true\}\)/);
 });
 

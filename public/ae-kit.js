@@ -115,21 +115,30 @@ function attachKt(shadow,accent){
  const dlg=shadow.querySelector('#kt');
  if(!dlg)return null;
  const host=shadow.host;
+ let opener=null;
  if(accent){dlg.style.setProperty('--kt',accent);host.style.setProperty('--kt',accent);}
  if(!dlg.__aeBound){
   dlg.__aeBound=true;
+  dlg.setAttribute('aria-modal','true');
+  dlg.addEventListener('keydown',e=>{if(typeof trapFocusIn==='function')trapFocusIn(dlg,e)});
   dlg.addEventListener('click',e=>{
    if(e.target.closest('[data-ae-close]')){if(dlg.open)dlg.close();}
   });
   dlg.addEventListener('click',e=>{
    if(e.target===dlg&&dlg.open)dlg.close();
   });
-  dlg.addEventListener('close',()=>host.classList.remove(MODAL_LOCK));
+  dlg.addEventListener('close',()=>{
+   host.classList.remove(MODAL_LOCK);
+   const back=opener;opener=null;
+   if(back&&back.isConnected!==false&&typeof back.focus==='function'){try{back.focus({preventScroll:true})}catch{}}
+  });
  }
  return {
   dialog:dlg,
   open(title,body,onMount){
    dlg.onclick=null;
+   if(!dlg.open)opener=(shadow.activeElement||document.activeElement)||null;
+   dlg.setAttribute('aria-labelledby','kt-title');
    dlg.innerHTML=`<div class="kt-top"><h2 id="kt-title">${h(title)}</h2><button type="button" data-ae-close aria-label="${h(t('关闭'))}">${ico('close',19)}</button></div><div class="kt-content">${body}</div>`;
    if(!dlg.open)dlg.showModal();else dlg.scrollTop=0;
    host.classList.add(MODAL_LOCK);

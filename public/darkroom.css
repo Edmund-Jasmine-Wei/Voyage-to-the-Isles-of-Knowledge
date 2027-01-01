@@ -75,7 +75,7 @@ button svg{flex:none}
 .striphead{height:37px}
 .striphead button{font-size:13px;color:#e8b494}
 #notes,#answer,.testcopy{display:block;width:100%;font:19px/36px var(--pen);border:0;border-radius:0;background:repeating-linear-gradient(transparent 0 35px,#e4d7c427 35px 36px);color:#f1dfc5;padding:0 4px;min-height:76px;margin:12px 0 10px;resize:vertical}
-#notes:focus,#answer:focus{outline:0;background:repeating-linear-gradient(transparent 0 35px,#e4aa7845 35px 36px)}
+#notes:focus,#answer:focus{outline:2px solid #c8864a;outline-offset:1px;background:repeating-linear-gradient(transparent 0 35px,#e4aa7845 35px 36px)}
 #notes::placeholder,#answer::placeholder{color:#a89a8c}
 .testline{font-size:12px;color:#b6a998}
 .testline button,.testline span{display:inline-flex;align-items:center;gap:6px}

@@ -271,7 +271,7 @@ body.as-resizing{user-select:none;cursor:ew-resize}
 .as-grip{position:absolute;left:0;top:0;bottom:0;width:12px;padding:0;border:0;background:transparent;cursor:ew-resize;touch-action:none;z-index:4}
 .as-grip::after{content:"";position:absolute;left:0;top:50%;width:3px;height:42px;margin-top:-21px;border-radius:0 3px 3px 0;background:transparent;transition:background-color .15s ease}
 .as-grip:hover::after,.as-grip:focus-visible::after{background:#8fb4b2}
-.as-grip:focus-visible{outline:none}
+.as-grip:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .as-grip:disabled{cursor:default;opacity:0;pointer-events:none}
 .as-top-acts{display:flex;align-items:center;gap:6px;flex:none}
 .as-size{height:32px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:11.5px;font-weight:650;white-space:nowrap;cursor:pointer}

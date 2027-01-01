@@ -113,7 +113,7 @@
 .why-edit{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}
 .why-edit input,.why-edit textarea{flex:1;min-width:200px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--text);padding:9px 12px;font:inherit;font-size:14px}
 .why-edit textarea{min-height:58px;resize:vertical}
-.why-edit input:focus-visible,.why-edit textarea:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px #14586722}
+.why-edit input:focus-visible,.why-edit textarea:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px #14586744}
 .gap-band{border:1px dashed #d9b48c;border-radius:12px;background:var(--warm-bg);padding:12px 15px}
 .gap-title{font:600 13px/1 var(--family);color:var(--warm);letter-spacing:.1em;margin-bottom:7px}
 .gap-row{display:flex;align-items:flex-start;gap:7px;font-size:13.5px;color:#7c4626;line-height:1.65;margin:4px 0}

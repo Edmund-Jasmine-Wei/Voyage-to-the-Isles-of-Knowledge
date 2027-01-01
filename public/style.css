@@ -29,8 +29,8 @@ button:disabled{cursor:default;opacity:.48}
 button:not(:disabled):active{transform:translateY(1px)}
 input,textarea,select{max-width:100%;background:var(--surface);border-radius:9px;padding:9px 12px;border:1px solid var(--line);outline:none;color:var(--ink)}
 select{cursor:pointer}input::placeholder,textarea::placeholder{color:var(--dim)}
-:focus-visible{outline:3px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:3px}
-input:focus,select:focus,textarea:focus,.search:focus-within{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+input:focus,select:focus,textarea:focus,.search:focus-within{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 26%,transparent)}
 #app:focus{outline:none}
 img,svg{flex:none;vertical-align:middle}
 [hidden]{display:none!important}
@@ -127,6 +127,7 @@ dialog.wide{width:min(820px,94vw)}dialog.compact{width:min(440px,94vw)}
 #toast.visible{visibility:visible;opacity:1;transform:translate(-50%,0)}
 .skip-link{position:fixed;left:12px;top:-80px;z-index:300;background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:10px;font-weight:650;box-shadow:0 8px 28px #0816312e}
 .skip-link:focus,.skip-link:hover{top:12px;color:var(--surface)}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
 .boot-retry{margin-left:10px}
 #results>p{margin:14px 0 6px}
 #results button{display:flex;align-items:center;gap:13px;width:100%;text-align:left;padding:12px;border-radius:10px}

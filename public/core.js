@@ -4,6 +4,19 @@ const escapeHTML=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;
 const h=escapeHTML, uid=()=>crypto.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
 const clone=o=>JSON.parse(JSON.stringify(o));
 const main=$('#app'), modal=$('#modal');
+let modalReturnFocus=null;
+// 焦点圈闭：Tab/Shift+Tab 在容器内首尾循环（#modal 与壳内自定义 dialog/抽屉共用）
+function trapFocusIn(container,e){
+ if(!container||!e||e.key!=='Tab')return;
+ const items=[...container.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(el=>!el.hidden&&el.getAttribute('aria-hidden')!=='true');
+ if(!items.length){e.preventDefault();container.focus?.();return}
+ const root=container.getRootNode?.();
+ const active=(root&&root.activeElement)||document.activeElement;
+ let idx=items.indexOf(active);
+ if(idx<0)idx=items.indexOf(document.activeElement);
+ if(e.shiftKey){if(idx<=0){e.preventDefault();items[items.length-1].focus()}}
+ else if(idx<0||idx===items.length-1){e.preventDefault();items[0].focus()}
+}
 // i18n-foundation D1/D2 —— 中文原句即 key 的运行时叠加层。
 // t(s,vars)：仅当界面语言为 en 且词表命中才替换；vars 为命名占位（{n} 等，解决语序模板），
 // 未命中的占位原样保留；查不到词条原样返回中文（未翻=中文，绝不空白/机翻）。
@@ -68,7 +81,7 @@ let fragmentDraft=null, fragmentContext=null;
 let ai={ai:false}, ui={list:false,sort:'recent',panel:'points',scope:'all',wrongCourse:'all'};
 // 出口内套 t()：151 条 toast 一次收口（i18n-foundation D1）。局部变量不得再叫 t——会遮蔽全局 t()。
 function notify(msg,ms=3000){
- const el=$('#toast'); (modal.open?modal:document.body).append(el); el.textContent=t(msg); el.className='visible';
+ const el=$('#toast'); (modal.open?modal:document.body).append(el); const text=t(msg); el.textContent=''; el.textContent=text; el.className='visible';
  clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.className='',ms);
 }
 // 钮名/悬浮名/读屏名统一经 t()（i18n P0「标签 aria」面收口；zh 恒等直通）
@@ -80,16 +93,24 @@ function btn(action,label,icon='',cls='primary',attrs=''){
  return `<button type="button" class="btn ${cls}" data-do="${action}" ${attrs}>${icon?ico(icon,18):''}${h(t(label))}</button>`
 }
 function closeModal(){
- document.body.append($('#toast'));modal.close();modal.innerHTML='';document.body.classList.remove('locked');
+ document.body.append($('#toast'));const back=modalReturnFocus;modalReturnFocus=null;
+ if(modal.open)modal.close();modal.innerHTML='';document.body.classList.remove('locked');
  fragmentDraft=null;fragmentContext=null;
+ if(back&&back.isConnected!==false&&typeof back.focus==='function'){try{back.focus({preventScroll:true})}catch{}}
 }
 function pop(title,html,cls=''){
- document.body.append($('#toast'));modal.className=cls;modal.innerHTML=`<div class="modal-head"><h2 id="modal-title">${h(t(title))}</h2>${iconBtn('close','close','关闭')}</div><div class="modal-body">${html}</div>`;
+ document.body.append($('#toast'));
+ if(!modal.open)modalReturnFocus=document.activeElement&&document.activeElement!==document.body?document.activeElement:null;
+ modal.className=cls;modal.innerHTML=`<div class="modal-head"><h2 id="modal-title">${h(t(title))}</h2>${iconBtn('close','close','关闭')}</div><div class="modal-body">${html}</div>`;
  if(!modal.open)modal.showModal();
  document.body.classList.add('locked');modal.scrollTop=0;
- modal.querySelector('[autofocus]')?.focus();
+ let target=modal.querySelector('[autofocus]');
+ if(!target)target=[...modal.querySelectorAll('.modal-body input:not([disabled]):not([type=hidden]),.modal-body textarea:not([disabled]),.modal-body select:not([disabled]),.modal-body button:not([disabled]),.modal-body a[href]')][0]
+  ||modal.querySelector('.modal-head button:not([disabled])');
+ (target||modal).focus?.({preventScroll:true});
 }
 modal.addEventListener('cancel',e=>{e.preventDefault();closeModal()});
+modal.addEventListener('keydown',e=>trapFocusIn(modal,e));
 function confirmBox(title,content,action,label='确认',danger=false){
  pop(title,`<div class="prose">${content}</div><div class="actions">${btn('close','取消','','soft')}<button class="btn ${danger?'danger':'primary'}" id="yes">${t(label)}</button></div>`,'compact');
  $('#yes').onclick=()=>{closeModal();action()};

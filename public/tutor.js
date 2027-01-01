@@ -1216,6 +1216,7 @@
     drawer.id = 'tutor-drawer';
     drawer.className = 'as-drawer';
     drawer.setAttribute('role', 'dialog');
+    drawer.setAttribute('aria-modal', 'true');
     drawer.setAttribute('aria-label', t('学习助手'));
     drawer.hidden = true;
     drawer.innerHTML = `<button type="button" class="as-grip" data-as-grip aria-label="${h(t('调整学习助手宽度，左右方向键可调节'))}" title="${h(t('拖动调整宽度'))}"></button>
@@ -1229,6 +1230,7 @@
       </form>
       <div class="as-foot" id="as-foot"></div>`;
     document.body.appendChild(drawer);
+    drawer.addEventListener('keydown', e => { if (typeof trapFocusIn === 'function') trapFocusIn(drawer, e); });
     const grip = drawer.querySelector('[data-as-grip]');
     if (grip) {
       grip.addEventListener('pointerdown', startResize);

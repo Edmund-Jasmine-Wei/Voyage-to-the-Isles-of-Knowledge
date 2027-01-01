@@ -309,6 +309,7 @@ function render(scroll=true){
   ui.src=route[3];ui.panel='points';
  }
  document.title=(c?c.name+' · ':'')+t(sections[page]||'练习')+' · '+t('知屿行舟');
+ if(changed){const live=document.getElementById('sr-status');if(live)live.textContent=document.title}
  main.className='wrap '+(page==='home'?'home':hubPage?'hub-shell':'inner');
  main.innerHTML=bootBanner()+
  (learning&&!c?empty('book','先添加一份学习资料','上传文件或从观澜添加示例课。',btn('import','上传资料','upload')):
@@ -379,7 +380,7 @@ document.addEventListener('click',e=>{
  if(offlineSnapshot&&OFFLINE_BLOCKED[action]){notify(offlineBlockReason(OFFLINE_BLOCKED[action]),6000);return}
  switch(action){
  case 'close':return closeModal();
- case 'skip-main':return main.focus?.({preventScroll:true});
+ case 'skip-main':main.focus?.();window.scrollTo?.(0,0);return;
  case 'retry-boot':return retryBoot();
  case 'guest-login':return leaveGuestMode();
  case 'group-nav':return navigate(d.group==='learn'?'learn':'review');

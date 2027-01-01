@@ -26,7 +26,7 @@
 .ag-field input{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:10px;font:inherit;font-size:16px;
  border:1px solid rgba(143,168,191,.32);background:rgba(7,19,32,.62);color:#e9f2f2}
 .ag-field input::placeholder{color:#5f7891}
-.ag-field input:focus{outline:none;border-color:#d9a05b;box-shadow:0 0 0 3px rgba(217,160,91,.16)}
+.ag-field input:focus{outline:none;border-color:#d9a05b;box-shadow:0 0 0 3px rgba(217,160,91,.34)}
 .ag-error{margin:2px 0 10px;min-height:1.2em;color:#e79a8c;font-size:13px;text-align:left}
 .ag-submit{width:100%;margin-top:4px;padding:12px;border:0;border-radius:12px;cursor:pointer;
  background:linear-gradient(135deg,#e2ba74,#c08c4c);color:#14202e;font:inherit;font-size:16px;font-weight:700;
