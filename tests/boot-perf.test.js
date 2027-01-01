@@ -31,21 +31,25 @@ const exists = n => fs.existsSync(path.join(__dirname, '../public', n));
 test('index.html：启动脚本全部 defer，路由专属样式与重脚本不在首屏下发', () => {
   const html = pub('index.html');
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-  assert.ok(scripts.length >= 12 && scripts.length <= 20, '启动脚本数量异常: ' + scripts.length);
+  assert.ok(scripts.length >= 11 && scripts.length <= 20, '启动脚本数量异常: ' + scripts.length);
   assert.equal((html.match(/<script /g) || []).length, scripts.length, '只允许外链脚本，不允许内联阻塞脚本');
   const blocking = [...html.matchAll(/<script (?![^>]*\bdefer\b)[^>]*src="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(blocking, [], '以下启动脚本缺少 defer：' + blocking.join(', '));
-  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js', 'focus.js', 'outbox.js', 'generate.js']) {
+  for (const gone of ['debate.js', 'boost.js', 'sea.js', 'constellation.js', 'route.js', 'compass.js', 'folio.js', 'tutor.js', 'imports.js', 'weekly.js', 'connections.js', 'transfer.js', 'prism.js', 'focus.js', 'outbox.js', 'generate.js', 'practice.js']) {
     assert.ok(!scripts.includes(gone), gone + ' 应改为按需加载，不应出现在首屏脚本里');
   }
   assert.ok(scripts.includes('ai-client.js'), 'ai-client.js 必须随首屏（练习/导入/错题/行海共用其 AI 导出）');
   for (const s of scripts) assert.ok(exists(s), 'index.html 引用了不存在的脚本 ' + s);
-  for (const css of ['debate.css', 'sea.css', 'constellation.css', 'tide.css', 'route.css', 'compass.css', 'folio.css', 'imports.css', 'prism.css', 'boost.css']) {
+  for (const css of ['debate.css', 'sea.css', 'constellation.css', 'tide.css', 'route.css', 'compass.css', 'folio.css', 'imports.css', 'prism.css', 'boost.css', 'quiz.css']) {
     assert.ok(!html.includes('href="' + css + '"'), css + ' 应改为按需加载，不应阻塞首屏渲染');
   }
   // 首屏第六轮：三项懒加载样式 + generate.js 不再占首屏请求
-  assert.equal([...html.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"/g)].length, 7, '首屏样式只留 7 份（含 theme-bridge）');
+  assert.equal([...html.matchAll(/<link rel="stylesheet"[^>]*href="([^"]+)"/g)].length, 6, '首屏样式只留 6 份（含 theme-bridge）');
   assert.ok(!scripts.includes('generate.js'), 'generate.js 随课程/行海/图志路由加载');
+  // 首屏第七轮：practice.js + quiz.css 移出首屏，非练习路由入口经 withQuizLoad 先补 practice 组
+  assert.ok(!scripts.includes('practice.js'), 'practice.js 随练习/错题/行海组按需加载');
+  assert.ok(!html.includes('href="quiz.css"'), 'quiz.css 随 practice/study 组按需加载');
+  assert.match(pub('core.js'), /function withQuizLoad\(/, 'withQuizLoad 懒加载壳必须存在');
   // 首屏第五轮：专注模式整组（focus.css 78KB + focus.js 81KB）移出关键路径，按 focus 组懒加载。
   assert.doesNotMatch(html, /href="focus\.css"|src="focus\.js"/, 'focus.css 与 focus.js 不再随首屏下发');
   // 顺序不变量：核心 → AI 基础 → 工作区 → 路由资源 → 应用
@@ -54,13 +58,26 @@ test('index.html：启动脚本全部 defer，路由专属样式与重脚本不�
     assert.ok(at(s) > -1, '首屏缺少 ' + s);
   }
   assert.ok(at('core.js') < at('ai-client.js') && at('ai-client.js') < at('workspace.js'));
-  assert.ok(at('core.js') < at('ai-client.js') && at('ai-client.js') < at('practice.js'), 'practice/sea 运行时依赖 ai-client 导出');
+  assert.ok(at('core.js') < at('ai-client.js'), 'AI 基础依赖 core 导出');
   assert.ok(at('workspace.js') < at('route-assets.js') && at('route-assets.js') < at('app.js'));
+});
+
+test('首屏第七轮：practice 懒加载守卫与入口接线（可重入复位）', () => {
+  const app = pub('app.js');
+  assert.match(app, /if\(typeof timer!=='undefined'\)clearInterval\(timer\);/, 'practice.js 未加载时 render 不得裸引用 timer');
+  assert.match(app, /if\(parts\[0\]==='study'&&\(typeof practice==='undefined'\|\|!practice\|\|practice\.c\.id!==parts\[1\]\)\)return 'course';/, '无效或刷新后的 study 路由先映射 course 以加载课程样式与 generate.js');
+  assert.match(app, /case 'study':return withQuizLoad\(el,\(\)=>launchStudy\(c,d\.mode,p\)\);/);
+  assert.match(app, /case 'study-type':return withQuizLoad\(el,\(\)=>launchTypeStudy\(c,d\.type\)\);/);
+  assert.match(app, /case 'sea-study':return withQuizLoad\(el,studyPath\);/);
+  assert.doesNotMatch(app, /withStudyLoad\(el,\(\)=>launchStudy/, '所有开始练习入口都要先补 practice 组');
+  assert.doesNotMatch(pub('atlas.js'), /withStudyLoad\(el,\(\)=>launchStudy/, '图志入口先补 practice 组');
+  assert.match(pub('focus.js'), /withQuizLoad\(testBtn, \(\) => launchStudy/, '专注模式测验先补 practice 组');
+  assert.match(pub('workbook.js'), /case 'card':return withQuizLoad\(target,\(\)=>launchStudy/, '错题闪卡先补 practice 组');
 });
 
 test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之后，SW 预缓存齐全且滚号 v23', () => {
   const ra = pub('route-assets.js');
-  assert.match(ra, /sea:\{css:\['sea\.css','constellation\.css'\],js:\['generate\.js','connections\.js','sea\.js','constellation\.js'\]\}/, '海图依赖 SeaGraph 随行海组加载（含生成面板脚本）');
+  assert.match(ra, /sea:\{css:\['sea\.css','constellation\.css'\],js:\['generate\.js','practice\.js','connections\.js','sea\.js','constellation\.js'\]\}/, '海图依赖 SeaGraph 随行海组加载（含生成面板与练习脚本）');
   for (const page of ['debate', 'lobby', 'game']) {
     assert.match(ra, new RegExp(page + ":\\{css:\\['debate\\.css','boost\\.css'\\],js:\\['debate\\.js','boost\\.js'\\]\\}"),
       page + ' 组应含 debate.css、boost.css、debate.js、boost.js');
@@ -76,14 +93,17 @@ test('route-assets：路由/按需分组齐全，法庭组 boost 在 debate 之�
   assert.match(ra, /imports:\{css:\['imports\.css'\],js:\['imports\.js'\]\}/, '导入/建课/校对组带 imports.css 与 imports.js 按需加载');
   assert.match(ra, /focus:\{css:\['focus\.css'\],js:\['focus\.js'\]\}/, '专注模式样式与脚本整组按需加载');
   assert.match(ra, /outbox:\{css:\[\],js:\['outbox\.js'\]\}/, '离线写队列 outbox 按需加载');
-  assert.match(ra, /study:\{css:\['compass\.css','folio\.css'\],js:\['compass\.js','folio\.js','practice-templates\.js','practice-room\.js'\],shadowCss:/, '练习室组带 compass/folio 的 JS 与 CSS');
+  assert.match(ra, /practice:\{css:\['quiz\.css'\],js:\['practice\.js'\]\}/, 'practice 按需组带 quiz.css 与 practice.js');
+  assert.match(ra, /study:\{css:\['quiz\.css','compass\.css','folio\.css'\],js:\['practice\.js','compass\.js','folio\.js','practice-templates\.js','practice-room\.js'\],shadowCss:/, '练习室组带 practice/compass/folio 的 JS 与 CSS');
+  assert.match(ra, /wrong:\{css:\['workbook\.css','zhujuan\.css'\],js:\['practice\.js','workbook\.js','zhujuan\.js'\]\}/, '错题组带 practice.js');
+  assert.match(ra, /practice:'lang\/en\.study\.js'/, 'practice 组语言表复用 en.study.js');
   const cssList = [...ra.matchAll(/'([\w.-]+\.css)'/g)].map(m => m[1]);
   const jsList = [...ra.matchAll(/'([\w.-]+\.js)'/g)].map(m => m[1]);
   for (const f of [...cssList, ...jsList]) assert.ok(exists(f), 'GROUPS 引用了不存在的资源 ' + f);
   const sw = pub('sw.js');
-  assert.match(sw, /const CACHE = 'zhiyu-static-v38';/);
-  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'focus.js'", "'generate.js'",
-    "'sea.css'", "'constellation.css'", "'debate.css'", "'imports.css'", "'prism.css'", "'boost.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'"]) {
+  assert.match(sw, /const CACHE = 'zhiyu-static-v39';/);
+  for (const f of ["'ai-client.js'", "'sea.js'", "'constellation.js'", "'debate.js'", "'boost.js'", "'tutor.js'", "'route.js'", "'compass.js'", "'folio.js'", "'imports.js'", "'weekly.js'", "'connections.js'", "'transfer.js'", "'prism.js'", "'outbox.js'", "'focus.js'", "'generate.js'", "'practice.js'",
+    "'sea.css'", "'constellation.css'", "'debate.css'", "'imports.css'", "'prism.css'", "'boost.css'", "'route.css'", "'compass.css'", "'folio.css'", "'tide.css'", "'focus.css'", "'quiz.css'"]) {
     assert.ok(sw.includes(f), 'sw.js 预缓存缺少懒加载资源 ' + f);
   }
 });

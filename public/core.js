@@ -286,6 +286,27 @@ function withStudyLoad(el,job,text=t('正在准备题目…')){
  el.disabled=true;el.textContent=text;
  return Promise.resolve().then(job).finally(()=>{if(el.isConnected){el.disabled=false;el.innerHTML=label}});
 }
+// 首屏第七轮：practice.js/quiz.css 已转懒加载；凡从非练习路由点「开始/复习/测验」的入口都先
+// 经此壳补齐 practice 组再执行作业（练习组内/行海/错题组已带 practice.js，HTTP 缓存瞬时命中）。
+let practiceLazyPromise=null;
+function withQuizLoad(el,job,text=t('正在准备题目…')){
+ return withStudyLoad(el,async()=>{
+  if(typeof launchStudy!=='function'){
+   if(typeof ensureRouteAssets!=='function'){
+    notify(t('题目模块暂时无法加载，请检查网络后重试。'),5000);return;
+   }
+   if(!practiceLazyPromise){
+    practiceLazyPromise=ensureRouteAssets('practice').catch(err=>{practiceLazyPromise=null;throw err});
+   }
+   try{await practiceLazyPromise}
+   catch(err){notify(t('题目模块暂时无法加载，请检查网络后重试。'),5000);return;}
+   if(typeof launchStudy!=='function'){
+    practiceLazyPromise=null;notify(t('题目模块暂时无法加载，请检查网络后重试。'),5000);return;
+   }
+  }
+  return job();
+ },text);
+}
 // 跨课全扫（棱镜/搜索/航线卡）入口：并行（限 4）补齐全部缺文本的资料，onProgress(已完成,总数)。
 async function ensureAllText(onProgress){
  const queue=[];

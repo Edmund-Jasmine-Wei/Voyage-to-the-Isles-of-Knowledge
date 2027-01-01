@@ -4,18 +4,19 @@
 (function(){
  const GROUPS={
   plan:{css:['qingdeng.css'],js:['qingdeng.js']},
-  wrong:{css:['workbook.css','zhujuan.css'],js:['workbook.js','zhujuan.js']},
+  wrong:{css:['workbook.css','zhujuan.css'],js:['practice.js','workbook.js','zhujuan.js']},
   shelf:{css:['tidepost.css'],js:['tidepost.js']},
   pack:{css:['tidepost.css'],js:['tidepost.js']},
   inbox:{css:['tidepost.css'],js:['tidepost-pages.js']},
   catalog:{css:['tidepost.css'],js:['tidepost-pages.js']},
   atlas:{css:[],js:['generate.js','ae-kit.js','atlas.js'],shadowCss:['atlas.css']},
   darkroom:{css:[],js:['ae-kit.js','darkroom.js'],shadowCss:['darkroom.css']},
-  study:{css:['compass.css','folio.css'],js:['compass.js','folio.js','practice-templates.js','practice-room.js'],shadowCss:['practice-mix.css','practice-mock.css','practice-wrong.css']},
+  practice:{css:['quiz.css'],js:['practice.js']},
+  study:{css:['quiz.css','compass.css','folio.css'],js:['practice.js','compass.js','folio.js','practice-templates.js','practice-room.js'],shadowCss:['practice-mix.css','practice-mock.css','practice-wrong.css']},
   methods:{css:['methods.css'],js:['methods.js']},
   // 首屏减重：行海与法庭/大厅（含 AI 增强补丁）只在对应路由按需加载；
   // 航线卡与学习助手抽屉分别在首次点开时按需加载（AI 基础函数已拆到首屏 ai-client.js）。
-  sea:{css:['sea.css','constellation.css'],js:['generate.js','connections.js','sea.js','constellation.js']},
+  sea:{css:['sea.css','constellation.css'],js:['generate.js','practice.js','connections.js','sea.js','constellation.js']},
   // 课程页（#course/<id>）的页头与课程卡样式全在 sea.css（study-title / course-title / course-progress / modes）；
   // 行海样式改路由懒加载时漏挂本组，课程页失去样式（英文 390 封面与标题元信息重叠）。
   course:{css:['sea.css'],js:['generate.js']},
@@ -37,7 +38,7 @@
  };
  // i18n-foundation D3：语言包组表独立于 GROUPS（features/weekly 的号钉只认 GROUPS 行，语言表旁路不并入）。
  // 内页批起词表按组注入：core 恒载（首屏常驻脚本），其余组随页面/懒加载对话框按需追加（zh 态零请求）。
- const LANG_GROUPS={core:'lang/en.core.js',plan:'lang/en.plan.js',wrong:'lang/en.wrong.js',shelf:'lang/en.shelf.js',pack:'lang/en.shelf.js',inbox:'lang/en.catalog.js',catalog:'lang/en.catalog.js',atlas:'lang/en.atlas.js',darkroom:'lang/en.darkroom.js',sea:'lang/en.sea.js',methods:'lang/en.methods.js',study:'lang/en.study.js',learn:'lang/en.hub.js',review:'lang/en.hub.js',weekly:'lang/en.weekly.js',transfer:'lang/en.transfer.js',tutor:'lang/en.tutor.js',route:'lang/en.route.js',prism:'lang/en.route.js',focus:'lang/en.focus.js',outbox:'lang/en.outbox.js'};
+ const LANG_GROUPS={core:'lang/en.core.js',plan:'lang/en.plan.js',wrong:'lang/en.wrong.js',shelf:'lang/en.shelf.js',pack:'lang/en.shelf.js',inbox:'lang/en.catalog.js',catalog:'lang/en.catalog.js',atlas:'lang/en.atlas.js',darkroom:'lang/en.darkroom.js',sea:'lang/en.sea.js',methods:'lang/en.methods.js',study:'lang/en.study.js',practice:'lang/en.study.js',learn:'lang/en.hub.js',review:'lang/en.hub.js',weekly:'lang/en.weekly.js',transfer:'lang/en.transfer.js',tutor:'lang/en.tutor.js',route:'lang/en.route.js',prism:'lang/en.route.js',focus:'lang/en.focus.js',outbox:'lang/en.outbox.js'};
  const cssCache=new Map(),jsCache=new Map(),shadowCssCache=new Map(),shadowCssText=new Map();
  // 语言预载：仅 en 态发起请求——中文态这里一步不进（spec「切回中文零成本」=页面态零注入零执行；
  // 词表在 sw.js PRECACHE 的装机期预取是「断网切英」的既定代价，中文页面从不执行它）。

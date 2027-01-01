@@ -287,7 +287,7 @@ const symbols=[
   }
   if(item.busy)return;
   switch(wb){
-   case 'card':return withStudyLoad(target,()=>launchStudy(item.c,'flash',item.p,[item.p]));
+   case 'card':return withQuizLoad(target,()=>launchStudy(item.c,'flash',item.p,[item.p]));
    case 'pick':return pickOption(+i);
    case 'flip':item.s.flipped=true;renderDesk();$('#wb [data-wb=knew]').focus({preventScroll:true});return;
    case 'submit':case 'skip':case 'knew':case 'forgot':return judge(wb);

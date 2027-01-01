@@ -913,6 +913,7 @@ registerLang('en',{
   '这份资料的正文尚未缓存，联网打开一次即可离线使用。':'The text of this material is not cached yet. Open it once while online to use it offline.',
   '本考点的题目尚未缓存，联网打开一次即可离线使用。':'The questions for this review point are not cached yet. Open it once while online to use it offline.',
   '正在准备题目…':'Preparing questions…',
+  '题目模块暂时无法加载，请检查网络后重试。':'The quiz module could not load. Check your connection and try again.',
   '本轮最长连对 {n} 题':'Longest correct streak this round: {n} questions',
   '当前未连接服务，无法下载离线内容。':'Not connected to the service right now; offline content cannot be downloaded.',
   '游客模式不写离线缓存，请登录后使用。':'Guest mode does not write the offline cache. Sign in to use it.',

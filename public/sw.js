@@ -6,8 +6,8 @@
       改走 network-first，避免「新壳 + 旧缓存脚本」混搭；新 SW 激活后自带新桶、标志归零。
    —— 未列入 PRECACHE 的同源 GET 仍 network-first（成功顺手影子缓存、断网回退缓存）。
    /api/* 一律不碰——数据永远走实时服务，缓存它等于造假；离线数据快照在 IndexedDB zhiyu-offline（core.js）。
-   缓存名随发版滚动（v3→…→v38：首屏第六轮——generate.js 与 imports/prism/boost 样式转路由懒加载），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
-const CACHE = 'zhiyu-static-v38';
+   缓存名随发版滚动（v3→…→v39：首屏第七轮——practice.js 与 quiz.css 转路由/按需懒加载），activate 清旧桶；滚动纪律见 deploy.md 发布七步。 */
+const CACHE = 'zhiyu-static-v39';
 
 // 安装期预缓存全清单：入口 + 首屏全部 CSS/JS + 登录页 + manifest + 壳图标，
 // 以及 route-assets.js GROUPS 的全部按需组（js/css/shadowCss）与 auth.js/auth.css。

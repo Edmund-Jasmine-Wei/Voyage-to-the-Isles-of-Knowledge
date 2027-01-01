@@ -2,7 +2,11 @@
 // Page-specific bundles can fail separately from the local service. Keep this apart
 // from bootError so a missing script does not claim the database is broken.
 let assetBootError='';
-function hashPageName(){return (location.hash.slice(1)||'home').split('/')[0]}
+function hashPageName(){
+ const parts=(location.hash.slice(1)||'home').split('/');
+ if(parts[0]==='study'&&(typeof practice==='undefined'||!practice||practice.c.id!==parts[1]))return 'course';
+ return parts[0];
+}
 async function ensureHashAssets(){
  if(typeof ensureRouteAssets==='function')await ensureRouteAssets(hashPageName());
 }
@@ -285,7 +289,7 @@ function startGuestMode(){
 }
 function render(scroll=true){
  const prior=route;
- clearInterval(timer);closeModal();route=(location.hash.slice(1)||'home').split('/');
+ if(typeof timer!=='undefined')clearInterval(timer);closeModal();route=(location.hash.slice(1)||'home').split('/');
  if(route[0]!=='study')practice=null;
  if(route[0]!=='debate'&&typeof debate!=='undefined')debate=null;
  if(route[0]==='study'&&(!practice||practice.c.id!==route[1]))route[0]='course';
@@ -402,7 +406,7 @@ document.addEventListener('click',e=>{
  case 'all-files':ui.allFiles=!ui.allFiles;el.closest('section').outerHTML=recentSources();return;
  case 'open-sea':return navigate('sea/'+c.id);
  case 'outline-sea':return openOutline();
- case 'sea-study':return withStudyLoad(el,studyPath);
+ case 'sea-study':return withQuizLoad(el,studyPath);
  case 'more-modes':return moreModes(c);
  case 'preview-sample':return turnGallery(+d.i);
  case 'sample-next':return turnGallery(ui.sample+1);
@@ -518,8 +522,8 @@ document.addEventListener('click',e=>{
   .then(()=>ensureImportsLazy(),err=>{notify((err&&err.message)||t('校对内容加载失败，请稍后重试。'),5000);return false})
   .then(ok=>{if(ok)return editPoint(c,p)}),t('正在准备校对内容…'));
  case 'ai':return openTutorLazy(c,p);
- case 'study':return withStudyLoad(el,()=>launchStudy(c,d.mode,p));
- case 'study-type':return withStudyLoad(el,()=>launchTypeStudy(c,d.type));
+ case 'study':return withQuizLoad(el,()=>launchStudy(c,d.mode,p));
+ case 'study-type':return withQuizLoad(el,()=>launchTypeStudy(c,d.type));
  case 'exit':case 'retry':case 'answer':case 'flip':case 'knew':case 'forgot':case 'next':case 'skip':case 'submit':case 'variant':return quizAction(action,d);
  case 'download-offline':return withStudyLoad(el,()=>downloadCourseOffline(c),t('正在下载离线内容…'));
  case 'backup':return openTransferLazy('backup',el);

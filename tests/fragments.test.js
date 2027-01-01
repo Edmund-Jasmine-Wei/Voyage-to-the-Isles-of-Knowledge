@@ -1078,6 +1078,28 @@ test('withStudyLoad：装载期禁用按钮挂“正在准备题目…”，结�
   assert.equal(run('el2.disabled'), true, '按钮已随页面销毁就不动它');
 });
 
+test('withQuizLoad：未加载练习时先补 practice 组再执行；加载失败提示并原地停留', async () => {
+  const run = fragmentsApp();
+  run(`notify=m=>{globalThis.__notes=(globalThis.__notes||[]).concat(m)};
+    globalThis.el={disabled:false,textContent:"",innerHTML:"开始复习",isConnected:true};
+    globalThis.__calls=[];
+    ensureRouteAssets=page=>{__calls.push(page);launchStudy=()=>{__calls.push("launch");return "ok"};return Promise.resolve(true)};`);
+  const out = await run('withQuizLoad(el,()=>launchStudy())');
+  assert.equal(out, 'ok');
+  assert.equal(run('JSON.stringify(__calls)'), JSON.stringify(['practice', 'launch']), '先加载 practice 组，再执行作业');
+  assert.equal(run('el.disabled'), false, '结束后按钮复原');
+
+  const fail = fragmentsApp();
+  fail(`notify=m=>{globalThis.__notes=(globalThis.__notes||[]).concat(m)};
+    globalThis.el={disabled:false,textContent:"",innerHTML:"开始复习",isConnected:true};
+    globalThis.__ran=false;ensureRouteAssets=()=>Promise.reject(new Error('net'));`);
+  const bad = await fail('withQuizLoad(el,()=>{__ran=true;return "bad"})');
+  assert.equal(bad, undefined);
+  assert.equal(fail('__ran'), false, '练习模块加载失败不执行组卷');
+  assert.ok(fail('__notes.some(m=>/题目模块暂时无法加载/.test(m))'), '中文提示加载失败');
+  assert.equal(fail('el.disabled'), false, '失败后按钮复原');
+});
+
 test('接线：study 缓存件与消费点前置各就各位', () => {
   const root = path.join(__dirname, '..', 'public');
   const core = fs.readFileSync(path.join(root, 'core.js'), 'utf8');
@@ -1091,7 +1113,7 @@ test('接线：study 缓存件与消费点前置各就各位', () => {
   assert.match(practice, /async function launchStudy\(/);
   assert.match(practice, /async function launchTypeStudy\(/);
   assert.match(practice, /await loadStudy\(c,pt\)/, '组卷循环逐点装载');
-  assert.match(app, /case 'study':return withStudyLoad\(el,\(\)=>launchStudy\(c,d\.mode,p\)\);/);
+  assert.match(app, /case 'study':return withQuizLoad\(el,\(\)=>launchStudy\(c,d\.mode,p\)\);/);
   assert.match(app, /case 'edit-point':return p&&withStudyLoad\(/, '校对入口先装载');
   assert.match(sea, /async function studyPath\(\)[\s\S]{0,200}await launchStudy\(c,'mix',null,pts\)/);
   // offline-mode 组 3：校对写通道从 apiSend 换成 apiWrite（在线直发、离线入队），弃缓存纪律不变——按新通道修正断言。

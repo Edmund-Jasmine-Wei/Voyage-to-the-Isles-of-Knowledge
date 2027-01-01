@@ -180,5 +180,5 @@ test('学习助手今日课业落库：写入按钮走 /schedule 接口并同步
 });
 
 test('sw 滚号 v20（静态资源改动后断网壳同步刷新）', () => {
-  assert.match(pub('sw.js'), /const CACHE = 'zhiyu-static-v38'/);
+  assert.match(pub('sw.js'), /const CACHE = 'zhiyu-static-v39'/);
 });

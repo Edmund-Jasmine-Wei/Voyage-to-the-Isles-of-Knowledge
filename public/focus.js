@@ -1264,7 +1264,9 @@
       const chapters = fxChapters(course);
       const chapter = chapters[Number(testBtn.dataset.fxChapterTest)] || chapters[fxUi.atlasIndex];
       if (!course || !chapter || !chapter.points.length) return;
-      if (typeof withStudyLoad === 'function') {
+      if (typeof withQuizLoad === 'function') {
+        withQuizLoad(testBtn, () => launchStudy(course, 'single', null, chapter.points));
+      } else if (typeof withStudyLoad === 'function') {
         withStudyLoad(testBtn, () => launchStudy(course, 'single', null, chapter.points));
       } else {
         launchStudy(course, 'single', null, chapter.points);
