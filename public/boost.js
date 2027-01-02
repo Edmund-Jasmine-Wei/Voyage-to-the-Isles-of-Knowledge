@@ -3,6 +3,7 @@
    纪律：只发当前回合的引文与主张（服务端再校验长度）；结果永远是候选，可一键换回本地模板；
    后端 POST /api/threads/{id}/boost：未配置 503、限流 429、不合规 {fallback:true}，
    任一失败 3 秒内静默回退本地模板并提示一次，本局不再重试；成功次数记入判决书"借模型 n 次"。 */
+function boostDisclaimer(){return t('AI 改写可能出错，请对照原文核查。')}
 const BOOST_KEY='zhiyu.debate.boost';
 function boostPref(){return localStorage.getItem(BOOST_KEY)==='1'}
 function boostSet(v){localStorage.setItem(BOOST_KEY,v?'1':'0')}
@@ -12,7 +13,7 @@ renderDebate=function(){
  _renderB();
  const root=document.querySelector('#kraken');
  if(!root||!debate)return;
- const bar=root.querySelector('.db-bar');
+ const bar=root.querySelector('.db-boost-slot');
  if(bar&&!bar.querySelector('.db-boost')){
   const on=debate.boostOn,live=typeof ai!=='undefined'&&ai&&ai.ai;
   bar.insertAdjacentHTML('beforeend',
@@ -20,18 +21,17 @@ renderDebate=function(){
  }
  if(debate.phase==='ask'&&debate.boostOn&&!debate.boostGaveUp){
   const i=debate.i,r=debate.rounds[i],b=debate.roundBoost[i];
-  if(b&&b.question){
-   const q=root.querySelector('.db-q'),ta=root.querySelector('.db-taunt');
-   if(q){q.textContent=b.question;q.insertAdjacentHTML('afterend','');
-    if(!root.querySelector('.db-boostback'))q.insertAdjacentHTML('beforebegin',
-     `<button type="button" class="db-boostback" data-do="db-boost-back">模型改写 · 换回本地题面</button><span class="muted db-boostnote">${h(t('AI 改写可能出错，请对照原文核查。'))}</span>`)}
-   if(ta)ta.textContent=`利维坦 · ${b.taunt||''}`;
-  }else if(!b){
-   debate.roundBoost[i]={pending:true};
+  if(!b){
+   const trial=debate,request={pending:true};
+   trial.roundBoost[i]=request;
    boostAsk(r).then(x=>{
-    if(!debate||debate.i!==i)return;
-    debate.roundBoost[i]=x||{none:true};
-    if(x&&x.question)debate.boosts+=1;
+    if(debate!==trial || trial.roundBoost[i]!==request)return;
+    if(!trial.boostOn||trial.phase!=='ask'||trial.i!==i){
+     delete trial.roundBoost[i];
+     return;
+    }
+    trial.roundBoost[i]=x||{none:true};
+    if(x&&x.question)trial.boosts+=1;
     renderDebate();
    });
   }
@@ -64,15 +64,16 @@ if(typeof document!=='undefined'){
    if(debate.boostOn&&debate.boostGaveUp){debate.boostGaveUp=false;debate.roundBoost={}}
    renderDebate();
   }else if(a==='db-boost-back'){
-   delete debate.roundBoost[debate.i];debate.boostOn=false;boostSet(false);
+   delete debate.roundBoost[dbCurIdx()];debate.boostOn=false;boostSet(false);
    notify('已换回本地模板题面。');renderDebate();
   }
  },true);
 }
 const _boostAsk=boostAsk;
 boostAsk=function(r){
+ const trial=debate;
  return _boostAsk(r).then(x=>{
-  if(!x&&debate&&!debate.boostGaveUp&&debate.boostOn){
+  if(!x&&debate&&debate===trial&&debate.phase==='ask'&&dbCur()===r&&!debate.boostGaveUp&&debate.boostOn){
    debate.boostGaveUp=true;
    notify('AI 增强暂不可用，已用本地卷宗。',4000);
   }

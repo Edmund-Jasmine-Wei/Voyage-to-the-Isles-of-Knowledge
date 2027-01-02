@@ -49,6 +49,8 @@ const PRECACHE = [
   // 壳页面经 CSS/JS 直接引用的四张图（coast=首页英雄区背景、voyage=焦点卡背景、atlas-map=星图地图、court-bg=海难法庭实景背景）：
   // 首访即断网时若不预缓存，壳能开但明显破相（对抗验收 FE-7）。
   'assets/coast.webp', 'assets/voyage.webp', 'assets/atlas-map.webp', 'assets/court-bg.webp', 'assets/coast-960.webp', 'assets/coast-1440.webp',
+  'assets/court-stance.webp', 'assets/court-pensive.webp', 'assets/court-proof.webp',
+  'assets/court-smile.webp', 'assets/court-leviathan.webp',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png',
   'assets/icons/icon-maskable-192.png', 'assets/icons/icon-maskable-512.png',
 ];

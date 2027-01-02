@@ -167,6 +167,11 @@ registerLang('en',{
   '先点一下句子里任意处，再双击即可拾取。':'Click anywhere in a sentence first, then double-click to pick it up.',
   '还没有子弹——先把碎片串进线索，你才有弹药上膛。':'No ammunition yet — string fragments into a thread first.', // [ glossary ]
   '说清了就好——下次答辩见。':'Glad it made sense — see you at the next defence.',
+  '正在留档，请稍候。':'Saving the record. Please wait.',
+  '最多写 600 字，请先精简答辩。':'Shorten your answer to 600 characters before inserting more text.',
+  '已进入补答环节。':'Time to answer your deferred questions.',
+  '已保留草稿，本庭最后再答。':'Draft kept. You can finish this answer at the end of the hearing.',
+  '已使用徽章，本问免答，不扣心血贝。':'Badge used. You skipped this question without losing a shell.',
   '空稿不受理：这一轮要由你自己说出来。':'An empty draft does not count — say it in your own words this round.',
   '线索不存在。':'This thread no longer exists.',           // [ glossary 线索 ]
   '线索已删除。':'Thread deleted.',                         // [ glossary 线索 ]

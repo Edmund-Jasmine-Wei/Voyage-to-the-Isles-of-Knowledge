@@ -1,10 +1,6 @@
 'use strict';
-/* 法庭论辩（样稿 35）：以资料之名质疑你的主张。
-   规则：作答必须自己说（空稿不受理）；提示本地抽取、用过记档；
-   命中只作核对参考，"说清了/卡住了"由人自评；怪 HP=回合数，玩家 3 枚心血贝。
-   视觉血统 = design-preview/…/35-法庭论辩.html：夜航深色令牌、Georgia+宋体展示字、
-   金色只给行动/当前/印章；利维坦矢量、弦月、孤帆、满幅夜海均为纯氛围装饰。 */
-let debate = null, debateTimer, dbAnimT = null, dbGuide = null;
+/* 海难法庭 · 双席答辩。使用实际线索与碎片组织质询，留档仍使用原有轮次协议。 */
+let debate = null, debateTimer, dbGuide = null;
 // 关键规则触屏可见（honest-polish D4）：三套血条的一次性图例。
 // 抑制键法抄 atlas.js 的 atlasMakeLitGate，代码独立放本文件；纯展示、可关闭、静态文本无动效（reduced-motion 天然无碍）。
 // 收尾 } 顶格，供 tests/honesty.test.js 以 fnSlice 沙箱取用运行同一实现。
@@ -36,33 +32,25 @@ function dbGuideGate(){
  });
 }
 function dbGuideLegend(){
- return `<div class="db-guide" role="note"><span class="db-guide-txt"><b>三条计数怎么读：</b>利维坦的触手＝还没被你说清的问；你胸前三枚心血贝＝容错，一题卡住碎一枚；弹匣＝你已串进线索的碎片。</span><button type="button" class="db-guide-x" data-do="db-guide-close" aria-label="关闭图例">知道了</button></div>`;
+ return `<div class="db-guide" role="note"><span class="db-guide-txt"><b>第一次开庭？</b>翻看证据、用自己的话答辩，再对照原文自评。卡住一问会碎一枚心血贝。</span><button type="button" class="db-guide-x" data-do="db-guide-close" aria-label="关闭图例">知道了</button></div>`;
 }
-const DB_STOP = '的是了在有和与对为只具有等其这那于以及并且但则都就很更最之也叫被将';
-const DB_TAUNTS = {
-  找证据: '你只是背下来了，没说清为什么。',
-  条件: '别把话说死——它就没有例外？',
-  串讲: '讲不明白，就是还没想明白。',
-  反例: '你的主张，我一句话就能推翻。',
-};
-const DB_OUTLINE = {
-  胜: '「四罪尽折，本案成立。下一次，网会更密。」',
-  险胜: '「这次，你说清了为什么。但血贝上的裂，你自己看得见。」',
-  休庭待考: '「还没到说服我的程度——海不替人记犹豫。卷宗留下，择日再审。」',
-};
+let dbTokenizer;
 function dbKeywords(text) {
-  // 二元组关键词：标点/外文切段，含虚词（的/是/了…）的组直接丢弃；重复出现的词优先。
+  // Only highlight whole words from the evidence. Joining overlapping pairs
+  // would turn a boundary such as “组长|接收” into a spurious hint “长接”.
   const counts = new Map();
-  for (const run of text.split(/[^\u4e00-\u9fa5]+/)) {
-    for (let i = 0; i + 1 < run.length; i++) {
-      const g = run.slice(i, i + 2);
-      if (DB_STOP.includes(g[0]) || DB_STOP.includes(g[1])) continue;
-      counts.set(g, (counts.get(g) || 0) + 1);
-    }
+  const tokens = text.slice(0, 12000);
+  if (!dbTokenizer && typeof Intl !== 'undefined' && Intl.Segmenter) {
+    dbTokenizer = new Intl.Segmenter('zh', { granularity:'word' });
   }
-  const entries = [...counts.entries()];
-  const ranked = [...entries.filter(x => x[1] > 1).sort((a, b) => b[1] - a[1]), ...entries.filter(x => x[1] === 1)];
-  return ranked.slice(0, 4).map(x => x[0]);
+  const words = dbTokenizer ? dbTokenizer.segment(tokens) : tokens.matchAll(/[A-Za-z][\w-]+|[\u3400-\u9fff]{2,6}/g);
+  for (const word of words) {
+    const k = word.segment ?? word[0];
+    if (k.length < 2 || k.length > 14 || !/^[A-Za-z\u3400-\u9fff][\w\u3400-\u9fff-]+$/.test(k)) continue;
+    if (/^(?:如果|例如|其中|称为|是指|包括|因此|需要|或者|通过|根据|以及|可以|我们|一个|一种|进行|没有|就是|发生|只有|其他|不能|the|an|of|to|and|is|are|for|in|on|by|this|that|with)$/i.test(k)) continue;
+    counts.set(k, (counts.get(k) || 0) + 1);
+  }
+  return [...counts].sort((a,b)=>b[1]-a[1] || b[0].length-a[0].length).slice(0,4).map(x=>x[0]);
 }
 function dbRounds(t) {
   const claim = t.claim || t.title;
@@ -76,7 +64,7 @@ function dbRounds(t) {
       q: kind === '找证据' ? `原文里哪一句支持「${claim}」？请用自己的话复述那句的意思。`
         : kind === '条件' ? `「${brief}」有没有适用条件或例外？说出来。`
         : '用两三句话，把这条线索讲给没学过这门课的同学。',
-      keywords: kind === '串讲' ? dbKeywords(claim + ms.map(x => x.f.quote).join('')) : dbKeywords(m.f.quote),
+      keywords: kind === '串讲' ? dbKeywords([claim, ...ms.map(x=>x.f.quote)].join('\n')) : dbKeywords(m.f.quote),
     });
   });
   rounds.push({
@@ -87,10 +75,11 @@ function dbRounds(t) {
   return rounds;
 }
 function dbInit(t) {
-  const rounds = dbRounds(t);
+  const rounds = dbRounds(t), evidence = threadMembers(t);
   dbGuide = dbGuideGate(); // 每开一局重置图例门（首局放一次，之后设备级抑制键挡住）
   return { tid: t.id, rounds, i: 0, pHp: 3, mHp: rounds.length, hints: 0, log: [],
-    ammo: threadMembers(t).length, badge: true,
+    evidence, badge: true, focus: false, browsing: false, doc: null,
+    drafts: [], cites: [], notes: [], hinted: [], saving: false, saved: false,
     deferred: [], di: 0, reviewDefer: false,
     start: Date.now(), phase: 'ask', shownHint: false, answer: '', checked: null };
 }
@@ -98,7 +87,7 @@ function dbInit(t) {
 function dbCanFight(t) { return t && threadMembers(t).length > 0; }
 function dbThread() { return threadById(debate ? debate.tid : ''); }
 function dbElapsed() {
-  const s = Math.floor((Date.now() - debate.start) / 1000);
+  const s = Math.floor(((debate.ended || Date.now()) - debate.start) / 1000);
   return [Math.floor(s / 60), s % 60].map(n => String(n).padStart(2, '0')).join(':');
 }
 // 当前正在进行的回合对象（待补庭阶段指向被暂缓的那一问，其余指向 d.i）。
@@ -160,126 +149,79 @@ function dbEmph(text, kws) {
   });
   return out;
 }
-/* ---- 样稿 35 矢量库：利维坦 / 触手 / 心血贝 / 弦月 / 孤帆 / 小图标 ---- */
+// The illustration is decorative. All claims, prompts and sources use the live thread.
+const DB_ICONS = {
+  gavel: '<path d="m7.1 5.2 3.1-3.1 9 9-3.1 3.1zM5.5 6.8l6.3-6.3m2.7 15.3 6.3-6.3M10 8.1 2.5 15.6a1.55 1.55 0 1 0 2.2 2.2l7.5-7.5M11 21.5h11m-10-1V19h9v1.5"/>',
+  book: '<path d="M12 6C9 3.6 5.7 3.4 2 4.5v14C6.2 17.2 9.7 18.2 12 20c2.3-1.8 5.8-2.8 10-1.5v-14C18.3 3.4 15 3.6 12 6Zm0 0v14"/>',
+  folder: '<path d="M21.5 9V7a1 1 0 0 0-1-1h-8L10 3.8H3.5A1.5 1.5 0 0 0 2 5.3V18a1.5 1.5 0 0 0 1.5 1.5h16a1 1 0 0 0 1-1l2-8.5a1 1 0 0 0-1-1h-15a1.5 1.5 0 0 0-1.5 1.2L3 19"/>',
+  feather: '<path d="M2 22 16 8M6 18c-1-5.5 2-10.5 6-13 2-1.3 6.2-2.5 10-3-.1 3-.6 5.5-1.8 8l-5.2 1.6 3.5.7c-2.9 4.1-6.2 5.4-12.5 5.7Z"/>',
+  bulb: '<path d="M9.5 17C9 13.5 5.8 13.2 5.8 8.9a6.2 6.2 0 0 1 12.4 0c0 4.3-3.2 4.6-3.7 8.1zM10 20.5h4M12 17v-5m-2-2 2 2 2-2"/>',
+  pause: '<path d="M5 3.5h14M5 20.5h14M7 3.5v3c0 3 5 5.5 5 5.5s5-2.5 5-5.5v-3M7 20v-3c0-2.5 5-5 5-5s5 2.5 5 5v3M9.5 7h5"/>',
+  help: '<circle cx="12" cy="12" r="9.3"/><path d="M9 9a3 3 0 1 1 4.5 2.6c-1.4.9-1.5 1.4-1.5 2M12 17h.01" stroke-width="2"/>',
+  more: '<path d="M4 12h.1M12 12h.1M20 12h.1" stroke-width="3.3"/>',
+  prev: '<path d="m14.5 5-7 7 7 7"/>',
+  next: '<path d="m9 5 7 7-7 7"/>',
+  redo: '<path d="M3 4v6h6M3 10a9 9 0 1 1 .7 6"/>',
+  badge: '<path d="M12 2 20 5V11Q20 17.6 12 22 4 17.6 4 11V5zM8.5 11.5l2.5 2.6 4.8-5"/>',
+  note: '<path d="m4 16-1 5 5-1L21 7l-4-4L4 16Zm10-10 4 4m-7 11h10"/>',
+  done: '<path stroke-width="2.4" d="m4.8 12 4.9 5 9.5-10"/>',
+  close: '<path d="m5 5 14 14M19 5 5 19"/>',
+  save: '<path d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/>',
+  pin: '<path d="M14.5 6.5 7 14a2.1 2.1 0 0 0 3 3l8.5-8.5A3.9 3.9 0 0 0 13 3L3.7 12.3a5.7 5.7 0 0 0 8 8L21 11"/>',
+  expand: '<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
+  reduce: '<path d="M9 3v6H3m18 0h-6V3m0 18v-6h6M3 15h6v6"/>',
+  log: '<path d="M9 4h11v16H5V4h4M3 8h4m-4 4h4m-4 4h4M11 9h5m-5 4h5"/>',
+  turn: '<path d="m5 9 7 7 7-7"/>'
+};
+function dbIcon(name) {
+  return `<svg class="db-ic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">${DB_ICONS[name]}</svg>`;
+}
+function dbShell(i){
+return `<svg class="db-shell ${i>=debate.pHp?'gone':''}" viewBox="0 0 36 34" aria-hidden="true">
+<path fill="currentColor" stroke="var(--shell-edge)" stroke-width="1.2" d="M18 2c2-1 4 .5 5 2 3-1 6 1 6 4 3-.1 5 2 5 5 3 5-3 9-9 14l1 3a1 1 0 0 1-1 1H11a1 1 0 0 1-1-1l1-3C5 22-1 18 2 13c0-3 2-5 5-5 0-3 3-5 6-4 .8-1.5 3-3 5-2Z"/>
+<path fill="none" d="m5 12 9 13M8 8l7.5 17M13 4l4 21m.9 0V3m13 9-9 13M28 8l-7.5 17M23 4l-4 21M10 28q8-3 16 0" stroke="var(--shell-edge)" stroke-width="1.25" stroke-linecap="round"/>
+<path d="M5 10q0-2 3-1m2-2q0-2 3-1m3-2.5 2-.5m4 2q3-1 3 1" stroke="#fff" stroke-width="1.2" opacity=".75" fill="none"/></svg>`}
+
 function dbDefs() {
-  return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-   <linearGradient id="dbLeviG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16283f"/><stop offset="1" stop-color="#0a1424"/></linearGradient>
-   <symbol id="db-tent" viewBox="0 0 16 22">
-    <path d="M8 21 C2.6 17.4 2.4 10 7 6.4 C10.6 3.8 13.8 6.6 12.7 9.6 C11.9 11.9 8.7 11.6 9.3 9" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-    <circle cx="4.4" cy="13.6" r="1" fill="currentColor"/><circle cx="6" cy="9.4" r=".85" fill="currentColor"/><circle cx="10.4" cy="5.7" r=".8" fill="currentColor"/>
-   </symbol>
-   <symbol id="db-shell" viewBox="0 0 24 24">
-    <path d="M12 21 C5 18 2.5 12 4.5 7.5 Q5 5 6.6 5.6 Q7.2 3.6 9 4.4 Q10.4 2.6 12 3.6 Q13.6 2.6 15 4.4 Q16.8 3.6 17.4 5.6 Q19 5 19.5 7.5 C21.5 12 19 18 12 21 Z" fill="currentColor" fill-opacity=".14" stroke="currentColor" stroke-width="1.4"/>
-    <path d="M12 21 L5.4 9.4 M12 21 L8.4 5.7 M12 21 L12 4.3 M12 21 L15.6 5.7 M12 21 L18.6 9.4" stroke="currentColor" stroke-width="1" opacity=".65"/>
-   </symbol>
-   <symbol id="db-shell-broken" viewBox="0 0 24 24">
-    <path d="M12 21 C5 18 2.5 12 4.5 7.5 Q5 5 6.6 5.6 Q7.2 3.6 9 4.4 L11 8 L9.6 12.5 L11.5 17 Z" fill="#d9766a" fill-opacity=".10" stroke="#8fa4bd" stroke-width="1.3"/>
-    <path d="M12 3.6 Q13.6 2.6 15 4.4 Q16.8 3.6 17.4 5.6 Q19 5 19.5 7.5 C21.5 12 19 18 12 21 L11.5 17 L13.4 12.8 L11.8 8.4 L13.2 5.2 Z" fill="#d9766a" fill-opacity=".16" stroke="#d9766a" stroke-width="1.3" transform="translate(1.6 -.6) rotate(7 15 12)"/>
-    <path d="M12 3.4 L10.7 8.2 L12.9 12.6 L11.2 17.4" stroke="#d9766a" stroke-width="1.1" fill="none" opacity=".9"/>
-    <circle cx="6.2" cy="19.4" r=".9" fill="#8fa4bd" opacity=".8"/><circle cx="18.8" cy="20" r=".7" fill="#d9766a" opacity=".8"/><circle cx="8.6" cy="21.4" r=".55" fill="#8fa4bd" opacity=".6"/>
-   </symbol>
-   <symbol id="db-levi" viewBox="0 0 56 46">
-    <path d="M6 44 C2 36 5 26 13 24 C10 17 15 10 22 11 C20 5 27 2 32 6 C38 3 45 8 43 15 C50 17 52 27 47 33 C52 37 52 41 50 44 Z" fill="url(#dbLeviG)" stroke="#3d5570" stroke-width="1"/>
-    <path d="M10 30 C4 27 3 19 8 16 C11.5 14 14.5 16.5 13.5 19.5 C12.6 22 9 21.6 9.6 19" fill="none" stroke="#16283f" stroke-width="3.4" stroke-linecap="round"/>
-    <path d="M46 28 C52 26 54 19 49 15.5 C46 13.5 43 15.5 44 18.3 C44.8 20.6 48 20.4 47.4 18" fill="none" stroke="#16283f" stroke-width="3.4" stroke-linecap="round"/>
-    <ellipse cx="28" cy="27" rx="10.5" ry="6.4" fill="#0b1728" stroke="#5f7fa3" stroke-width="1.2"/>
-    <circle cx="28" cy="27" r="4.1" fill="#c8e4ff"/><circle cx="28" cy="27" r="4.1" fill="none" stroke="#7fa8cf" stroke-width=".8" class="db-eye-ring"/>
-    <rect x="27.1" y="22.6" width="1.9" height="8.8" rx=".95" fill="#061020"/>
-    <circle cx="26.2" cy="25.4" r="1" fill="#eef8ff" opacity=".9"/>
-    <circle cx="17" cy="38" r=".8" fill="#7fd3ff" opacity=".55"/><circle cx="38" cy="39" r=".9" fill="#7fd3ff" opacity=".5"/><circle cx="24" cy="16" r=".7" fill="#7fd3ff" opacity=".45"/>
-   </symbol>
-   <symbol id="db-boat" viewBox="0 0 90 82">
-    <path d="M44 6 L44 45 L20 45 Q31 26 44 6 Z" fill="#060e1c" stroke="#c8e4ff" stroke-opacity=".26"/>
-    <path d="M48 14 L48 45 L70 45 Q58 31 48 14 Z" fill="#060e1c" stroke="#c8e4ff" stroke-opacity=".2"/>
-    <path d="M44 4 L44 45" stroke="#0a1526" stroke-width="1.6"/>
-    <path d="M14 47 L76 47 L64 58 Q45 63 26 58 Z" fill="#060e1c" stroke="#c8e4ff" stroke-opacity=".24"/>
-    <path d="M22 63 Q45 68 68 63" stroke="#c8e4ff" stroke-opacity=".2" fill="none"/>
-    <path d="M28 68 Q45 72 62 68" stroke="#9fc8e8" stroke-opacity=".16" fill="none"/>
-    <path d="M34 74 Q45 77 56 74" stroke="#9fc8e8" stroke-opacity=".1" fill="none"/>
-   </symbol>
-   <symbol id="db-moon" viewBox="0 0 60 60">
-    <circle cx="30" cy="30" r="24" fill="#bcdcf5" opacity=".07"/>
-    <circle cx="30" cy="30" r="16" fill="#16283f" stroke="#a6bdda" stroke-opacity=".62"/>
-    <path d="M30 14 A16 16 0 0 1 30 46 A12.5 16 0 0 0 30 14 Z" fill="#cfe6ff" opacity=".2"/>
-    <circle cx="24" cy="25" r="3" fill="#101f34"/><circle cx="35" cy="34" r="2" fill="#101f34"/><circle cx="33" cy="22" r="1.4" fill="#101f34"/>
-    <circle cx="30" cy="30" r="20" fill="none" stroke="#c8e4ff" stroke-opacity=".22"/>
-   </symbol>
-   <symbol id="db-ic-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 7 L8 11.2 M8 4.8 L8 5.9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
-   <symbol id="db-ic-hook" viewBox="0 0 16 16"><path d="M8 2.6 C5 2.6 3.6 4.6 4.2 6.8 C4.7 8.6 7.2 8.9 7.7 7.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><path d="M8 2.6 L8 13.4 M6.2 13.4 L9.8 13.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-   <symbol id="db-ic-fire" viewBox="0 0 16 16"><path d="M8 1.8 C10.4 4.6 12.6 6.4 12.6 9 A4.6 4.6 0 0 1 3.4 9 C3.4 6.9 5 5.6 5.6 3.6 C6.4 4.9 6.6 6 6 7.2 C7.4 6.4 8.2 4 8 1.8 Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
-   <symbol id="db-ic-anchor" viewBox="0 0 16 16"><circle cx="8" cy="3" r="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 4.8 L8 13.6 M4.5 11.6 C3 13.6 4.6 14.4 6 13.9 C7.4 13.4 8 12.4 8 11.2 M11.5 11.6 C13 13.6 11.4 14.4 10 13.9 C8.6 13.4 8 12.4 8 11.2 M5.4 6.6 L10.6 6.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
-   <symbol id="db-ic-book" viewBox="0 0 16 16"><path d="M8 3.4 C6.6 2.2 4.4 2 2.4 2.6 L2.4 12.8 C4.4 12.2 6.6 12.4 8 13.6 C9.4 12.4 11.6 12.2 13.6 12.8 L13.6 2.6 C11.6 2 9.4 2.2 8 3.4 Z M8 3.4 L8 13.6" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/></symbol>
-   <symbol id="db-ic-replay" viewBox="0 0 16 16"><path d="M13.4 8 A5.4 5.4 0 1 1 8 2.6 C10.2 2.6 12 3.9 12.8 5.7 M12.8 2.9 L12.8 5.8 L9.9 5.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-   <symbol id="db-ic-shield" viewBox="0 0 16 16"><path d="M8 1.8 L13.4 4 V8 C13.4 11.4 10.6 13.6 8 14.6 C5.4 13.6 2.6 11.4 2.6 8 V4 Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"/><path d="M8 4.6 L9.4 7.2 L12 7.6 L10 9.6 L10.5 12.2 L8 11 L5.5 12.2 L6 9.6 L4 7.6 L6.6 7.2 Z" fill="currentColor" opacity=".8"/></symbol>
-   <!-- 铜版画锚点（摘样稿 46 levi-art）：天平悬于利维坦之首上的金线剪影，只作徽记不动版式 -->
-   <symbol id="db-crest" viewBox="0 0 64 64">
-    <g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round">
-     <circle cx="32" cy="9" r="4.2"/>
-     <path d="M32 13.2 V20 M12 22 Q32 16.4 52 22 M12 22 L7.6 29.6 M12 22 L16.4 29.6 M52 22 L47.6 29.6 M52 22 L56.4 29.6" stroke-width="1.1"/>
-     <path d="M7.6 29.6 Q12 34 16.4 29.6 M47.6 29.6 Q52 34 56.4 29.6" stroke-width="1.1"/>
-    </g>
-    <path d="M32 27 C21 27 13.4 34.6 12.8 44.4 C12.4 51.6 16 57.4 21 60.8 C25.2 63.4 28.8 64 32 64 C35.2 64 38.8 63.4 43 60.8 C48 57.4 51.6 51.6 51.2 44.4 C50.6 34.6 43 27 32 27 Z" fill="none" stroke="currentColor" stroke-width="1.6"/>
-    <g fill="none" stroke="currentColor" stroke-width="1.1" opacity=".9">
-     <path d="M18 46 Q24.4 40.4 30.6 45.4 Q24.6 51.2 18 46 Z"/><path d="M33.4 45.4 Q39.6 40.4 46 46 Q39.4 51.2 33.4 45.4 Z"/>
-    </g>
-    <g fill="currentColor"><ellipse cx="24.2" cy="45.9" rx="1.5" ry="3.1"/><ellipse cx="39.8" cy="45.9" rx="1.5" ry="3.1"/></g>
-   </symbol>
+  return `<svg aria-hidden="true" width="0" height="0" style="position:absolute"><defs>
+   <symbol id="db-crest" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+<path d="M15 17Q32 24 49 17M11 19q3-6 8-3c7 4 9-3 13-2 4-1 6 6 13 2q5-3 8 3M32 8v39M14 19 5 35h18Zm36 0-9 16h18Z" stroke-width="1.8"/>
+<path d="M4 35h20q-2 7-10 7T4 35m56 0H40q2 7 10 7t10-7M32 3l-4 8 4 2 4-2zM15 47q10 6 17-6 7 12 17 6L32 57z" fill="currentColor"/>
+<path d="M29 25h6M29 28h6m-11 9 8 5 8-5-8 13zM13 51q7 0 11 4t8 5q4 0 8-5t11-4M2 26V16l11-8M62 26V16L51 8" stroke-width="1.25"/></symbol>
   </defs></svg>`;
 }
-/* 利维坦巨像（样稿 open-stage 矢量）：核对态压近 looming，命中瞬间 shaken + 裂纹 */
-function dbKraken() {
-  const d = debate;
-  const cls = ['db-kraken'];
-  if (d.phase === 'review') cls.push('looming');
-  const lost = d.rounds.length - d.mHp;
-  const gone = Math.min(4, Math.round(lost / d.rounds.length * 4));
-  const arms = [1, 2, 3, 4].map(n => `db-t${n}${n > 4 - gone ? ' gone' : ''}`).join(' ');
-  return `<svg class="${cls.join(' ')} ${arms}" viewBox="0 0 220 176" role="img" aria-label="利维坦从海面升起，独眼，触手环列，余 ${d.mHp} 条触手">
-   <path class="db-t db-t1" d="M30 106 C10 96 8 70 26 60 C38 53 50 62 46 72 C43 80 32 78 34 70" fill="none" stroke="url(#dbLeviG)" stroke-width="11" stroke-linecap="round"/>
-   <path class="db-t db-t4" d="M192 104 C212 96 214 72 198 60 C186 51 173 60 177 70 C180 78 191 77 189 69" fill="none" stroke="url(#dbLeviG)" stroke-width="11" stroke-linecap="round"/>
-   <path class="db-t db-t2" d="M56 66 C44 46 52 26 72 24 C86 23 92 34 85 42 C79 49 69 44 73 36" fill="none" stroke="url(#dbLeviG)" stroke-width="9" stroke-linecap="round"/>
-   <path class="db-t db-t3" d="M166 64 C178 46 172 24 152 22 C138 21 132 32 139 40 C145 47 155 43 151 35" fill="none" stroke="url(#dbLeviG)" stroke-width="9" stroke-linecap="round"/>
-   <circle cx="55" cy="48" r="2" fill="#7fd3ff" opacity=".5"/><circle cx="169" cy="47" r="2.2" fill="#7fd3ff" opacity=".45"/><circle cx="92" cy="34" r="1.6" fill="#7fd3ff" opacity=".4"/><circle cx="133" cy="32" r="1.6" fill="#7fd3ff" opacity=".4"/>
-   <path d="M40 176 C34 138 44 112 66 100 C60 78 74 60 96 60 C104 48 128 48 136 60 C158 60 172 78 166 100 C188 112 198 138 192 176 Z" fill="url(#dbLeviG)" stroke="#4b6a8a" stroke-width="1.4"/>
-   <path d="M78 130 Q82 138 78 146 M92 150 Q96 157 92 164 M146 132 Q142 140 146 148 M132 152 Q128 158 132 166" stroke="#2a4159" stroke-width="2" fill="none" opacity=".8"/>
-   <ellipse cx="116" cy="112" rx="30" ry="17" fill="#0b1728" stroke="#7fa8cf" stroke-width="1.6"/>
-   <path d="M86 112 C98 99 134 99 146 112 C134 125 98 125 86 112 Z" fill="none" stroke="#c8e4ff" stroke-width="1" opacity=".35"/>
-   <circle class="db-eye" cx="116" cy="112" r="10.5" fill="#c8e4ff"/>
-   <circle cx="116" cy="112" r="10.5" fill="none" stroke="#5f8db3" stroke-width="1.4"/>
-   <rect x="114.4" y="101" width="3.2" height="22" rx="1.6" fill="#061020"/>
-   <circle cx="110.5" cy="107.5" r="2.4" fill="#eef8ff" opacity=".95"/>
-   <path d="M98 86 Q116 78 134 86" fill="none" stroke="#5f7fa3" stroke-width="2" stroke-linecap="round" opacity=".7"/>
-   <g class="db-cracks" aria-hidden="true">
-    <path d="M96 74 L104 92 L94 108 L104 128 L98 146" fill="none" stroke="#c8e4ff" stroke-width="1.4" stroke-linecap="round"/>
-    <path d="M140 80 L132 96 L142 112 L136 128" fill="none" stroke="#c8e4ff" stroke-width="1.2" stroke-linecap="round"/>
-   </g>
-  </svg>`;
+function dbCrest() {
+  return '<svg class="db-crest" viewBox="0 0 64 64" aria-hidden="true"><use href="#db-crest"/></svg>';
+}
+
+const DB_NUMS = ['一', '二', '三', '四'];
+const DB_CUES = {
+  找证据: ['你的主张，', '原文里有依据吗？', '请用自己的话说明，证据和结论之间有什么联系。', '这句话能支持我的主张，因为……', '先复述证据的意思，再把它和你的主张连起来。', '说清这条证据为什么有用了吗？'],
+  条件: ['换个条件，', '结论还成立吗？', '指出这句话成立的前提，或说一个例外。', '这句话成立的前提是……', '说出一个成立的前提，再想想去掉它会怎样。', '适用条件讲清了吗？'],
+  串讲: ['没学过这门课，', '也能听懂吗？', '把证据串成两三句话，讲给第一次听到这个概念的同学。', '换成日常的例子来说……', '从一个具体例子讲起，说明前后两条证据是什么关系。', '这几条证据之间的关系讲清了吗？'],
+  反例: ['这条主张，', '经得起反例吗？', '试着找一个限制或反例。资料里找不到，可以明确说出证据的边界。', '如果换成这种情况……', '说明什么情况下主张需要修改。没找到反例时，说清你查过哪些证据。', '你说明主张的边界了吗？']
+};
+function dbShort(s, n = 21) {
+  const chars = Array.from(String(s || '').replace(/\s+/g, ' ').trim());
+  return chars.length > n ? chars.slice(0, n).join('') + '…' : chars.join('');
 }
 function dbBar(t) {
-  const d = debate, n = d.rounds.length;
-  const tents = d.rounds.map((_, k) => `<svg class="tent${k < d.mHp ? '' : ' gone'}" viewBox="0 0 16 22" aria-hidden="true"><use href="#db-tent"/></svg>`).join('');
-  const shells = [0, 1, 2].map(k => `<span class="db-shellslot${k < d.pHp ? '' : ' broken'}">
-    <svg class="g-ok" viewBox="0 0 24 24" aria-hidden="true"><use href="#db-shell"/></svg>
-    <svg class="g-br" viewBox="0 0 24 24" aria-hidden="true"><use href="#db-shell-broken"/></svg></span>`).join('');
+  const d = debate;
   return `<header class="db-bar">
-   <div class="db-acc">
-    <span class="db-face"><svg viewBox="0 0 56 46" role="img" aria-label="海怪检察官利维坦"><use href="#db-levi"/></svg><svg class="db-crest" viewBox="0 0 64 64" aria-hidden="true"><use href="#db-crest"/></svg></span>
-    <span class="db-who"><b>利维坦</b><small>本案检察官</small></span>
-    <span class="db-tents" role="img" aria-label="利维坦余血 ${d.mHp}/${n}，触手数即回合数">${tents}<span class="db-hnum">${d.mHp}/${n}</span></span>
-   </div>
-   <div class="db-claim">
-    <small>本案主张 · 罪名</small>
-    <h1 class="db-title">${h(t.claim || t.title)}</h1>
-    <p class="db-cmeta"><span class="db-ammo" title="子弹来自你串进线索的碎片">弹匣 ×${d.ammo}</span><i>·</i><span class="db-caseno">${h(caseNoText(caseNo(t)))}</span><i>·</i>${h(dbCourse(t) || t.title)}<i>·</i>本地卷宗</p>
-   </div>
-   <div class="db-hearts" role="img" aria-label="你的心血贝 ${d.pHp}/3，卡住一题碎一枚">${shells}<span class="db-hcount">×${d.pHp}</span></div>
+   <button type="button" class="db-brand" data-do="db-log" title="${h(caseNoText(caseNo(t)))} · ${h(dbCourse(t) || t.title)}" aria-label="海难法庭，查看本案笔录">${dbCrest()}<b>海难法庭</b></button>
+   ${dbFlow()}
+   <nav class="db-tools" aria-label="庭审工具">
+    <span class="db-lives" role="img" aria-label="还剩 ${d.pHp} 枚心血贝" title="卡住一问会碎一枚心血贝">${[0,1,2].map(dbShell).join('')}</span>
+    <button type="button" data-do="db-log" aria-label="庭审笔录" title="庭审笔录">${dbIcon('log')}<span>庭审笔录</span></button>
+    <button type="button" data-do="db-help" aria-label="庭审规则" title="庭审规则 · ${dbNetworkText()}">${dbIcon('help')}</button>
+    <button type="button" data-do="db-exit" aria-label="退出庭审" title="退出庭审">${dbIcon('close')}</button>
+   </nav>
   </header>`;
 }
-// 流程条（样稿 46 .steps / design §3）：把 dbRounds 全回合渲染为程序节点，纯展示不改状态机。
-// 三态：已过（盖 ✓/免/✕ + 借/缓 小标）、当前（亮）、未到（灰）。暂缓未回面的节点挂「缓」。
+
 function dbFlow() {
   const d = debate;
-  return `<div class="db-flow" role="list" aria-label="听证流程">${d.rounds.map((r, k) => {
+  return `<div class="db-flow" role="group" aria-label="听证流程" title="ROUND ${String(d.phase==='verdict'?d.rounds.length:dbCurIdx()+1).padStart(2,'0')} / ${String(d.rounds.length).padStart(2,'0')}">${d.rounds.map((r, k) => {
     const mk = d.log.find(x => x.idx === k && x.deferred);
     const done = d.log.find(x => x.idx === k && x.deferDone);
     const first = d.log.find(x => x.idx === k && !x.deferred && !x.deferDone);
@@ -293,93 +235,151 @@ function dbFlow() {
     else if (isCur) { cls = 'on'; mark = String(k + 1); }
     const tags = (fin && fin.hint ? '<em title="本问借过提示">借</em>' : '')
       + (mk ? '<em title="暂缓，稍后答">缓</em>' : '');
-    return `<span class="db-fnode ${cls}" role="listitem" aria-label="${h(r.kind)}：${cls === 'done' ? '已过' : cls === 'on' ? '进行中' : cls === 'hold' ? '待补' : '未开始'}"><i>${mark}</i>${h(r.kind)}${tags}</span>`;
+    return `<button type="button" data-do="db-step" data-i="${k}" ${fin && !fin.ok ? 'data-miss' : ''} ${isCur ? 'aria-current="step"' : ''}><span class="db-fnode ${cls}" aria-label="${h(r.kind)}：${cls === 'done' ? '已过' : cls === 'on' ? '进行中' : cls === 'hold' ? '待补' : '未开始'}"><i>${mark}</i>${h(r.kind)}${tags}</span></button>`;
   }).join('<s aria-hidden="true"></s>')}</div>`;
 }
-function dbAsk(defMode) {
-  const d = debate, r = defMode ? dbCur() : d.rounds[d.i];
-  const src = r.frag ? `出处 · ${fragmentPlace(r.frag.f)}` : '出处 · 本案主张（卷宗首页）';
-  return `<section class="db-stage">
-   ${defMode ? `<div class="db-defbanner"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-hook"/></svg>待补庭 · 这一问此前暂缓过——现在回到它面前。本问不再可缓，最后仍要回到这一问。</div>` : ''}
-   <div class="db-say from-l"><span class="db-whorow">${defMode ? '利维坦 · 候问席重询' : '利维坦 · 质询'}</span><p>${h(DB_TAUNTS[r.kind])}</p></div>
-   <div class="db-qcard">
-    <div class="db-qmeta"><span class="db-qtype hot">${defMode ? '待补 · ' : ''}${h(r.kind)}题</span><span class="db-qlocal"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>题面 · 本地模板</span></div>
-    <p class="db-q">${h(r.q).replace(/「([^」]{2,60})」/g, '<span class="db-mk">「$1」</span>')}</p>
-    <p class="db-qask">用自己的话复述<b>那句的意思</b>，不是背原话。<span class="db-qsrc">${h(src)}</span></p>
+
+function dbBoosted(i) {
+  const d = debate;
+  return d.boostOn && d.roundBoost?.[i]?.question ? d.roundBoost[i] : null;
+}
+function dbLead(t, r, cue) {
+  const claim = String(t.claim || t.title || '').replace(/\s+/g,' ').trim().replace(/[。！.!?？]+$/,'');
+  // Use short statements verbatim as the challenge. Long claims remain
+  // accessible in the case file and never expand the heading over the image.
+  if (r.kind==='找证据' && claim && !/[?？]/.test(claim)) {
+    const parts = claim.split(/[，,；;]/).map(p=>p.trim());
+    if (parts.length===2 && parts.every(p=>p.length>1 && p.length<=13)) {
+      return [parts[0]+'，',parts[1]+'？','原文里哪一句能支持这个结论？'];
+    }
+    if (claim.length<=12) return [claim+'？','证据在哪一句？','请从证据夹里找出这条主张的依据。'];
+  }
+  const subject = r.kind==='条件' ? r.frag.f.quote : t.claim || t.title;
+  return [cue[0],cue[1],`「${dbShort(subject,45)}」`];
+}
+function dbQuestion(t) {
+  const d = debate, r = dbCur(), idx = dbCurIdx(), cue = DB_CUES[r.kind];
+  const boost = dbBoosted(idx);
+  const [first, second, explanation] = dbLead(t, r, cue);
+  const title = boost ? h(boost.question) : `<span>${h(first)}</span><span>${h(second)}</span>`;
+  const context = boost ? boost.taunt || '' : explanation;
+  return `<section class="db-duel">
+    <div class="db-lineup"><span class="db-adversary" aria-hidden="true"></span>
+     <div class="db-pro-name">利维坦<small>检察官</small></div>
+     <span class="db-call">第${DB_NUMS[idx]}问${d.phase==='defer' || d.reviewDefer ? ' · 待补庭' : ''}</span>
+    </div>
+    <h1 class="db-q${boost ? ' db-model-q' : ''}" tabindex="-1">${title}</h1>
+    <p class="db-context">${h(context)}${!boost && context.endsWith('…」') ? ` <button type="button" class="db-read" data-do="db-step" data-i="${idx}">展开</button>` : ''}</p>
+    ${boost ? `<div class="db-model-info"><button type="button" class="db-boostback" data-do="db-boost-back">模型改写 · 换回本地题面</button><small>${h(boostDisclaimer())}</small></div>` : `<p class="db-task">${cue[2]}</p>`}
+   </section>`;
+}
+function dbEvidenceName(m) {
+  return dbShort(m.why || m.f.quote, 22);
+}
+function dbEvidence() {
+  const d = debate, ms = d.evidence, idx = dbCurIdx(), review = d.phase==='review';
+  const pos = d.doc, m = ms[pos], cited = d.cites[idx] === pos;
+  const paper = m ? `<div class="db-page-heading">
+    <button type="button" class="db-back-evidence" data-do="db-sources">${dbIcon('prev')}证据夹</button>
+    <div class="db-turnsheet">
+     <button type="button" aria-label="上一条证据" data-do="db-prev" ${ms.length===1?'disabled':''}>${dbIcon('prev')}</button>
+     <span>${pos+1} / ${ms.length}</span>
+     <button type="button" aria-label="下一条证据" data-do="db-next" ${ms.length===1?'disabled':''}>${dbIcon('next')}</button>
+    </div></div>
+    <div class="db-paper-text" tabindex="0">
+     <small>${h(fragmentPlace(m.f))}</small>
+     <p>${dbEmph(m.f.quote,d.checked || [])}</p>
+     ${m.why ? `<small>线索说明　${h(m.why)}</small>` : ''}
+     ${m.f.note ? `<small>原有笔记　${h(m.f.note)}</small>` : ''}
+     ${d.notes[pos] ? `<button type="button" class="db-annotated" data-do="db-memo">本庭批注　${h(d.notes[pos])}</button>` : ''}
+    </div>
+    <div class="db-paper-actions">
+     <button type="button" data-do="db-memo">${dbIcon('note')}${d.notes[pos]?'改批注':'写批注'}</button>
+     ${review ? `<button type="button" data-do="db-case">查阅卷宗${dbIcon('next')}</button>` :
+     `<button type="button" class="db-cite-now" data-do="db-cite" data-i="${pos}">${dbIcon(cited?'done':'pin')}${cited?'已引用，取消':'引用到答辩'}</button>`}
+    </div>` :
+   `<div class="db-page-heading"><h3>证据夹</h3><button type="button" class="db-readall" data-do="db-case">全部 ${ms.length} 条${dbIcon('next')}</button></div>
+    <div class="db-source-list">${ms.map((item,i)=>`<button type="button" class="db-entry" data-do="db-doc" data-i="${i}" title="${h(item.f.quote)}">
+     <em>${h(item.role || '摘录')}</em><b>${h(dbEvidenceName(item))}</b>${dbIcon(d.cites[idx]===i?'pin':d.notes[i]?'note':'next')}</button>`).join('') || '<p>还没有可引用的原文。</p>'}</div>`;
+  return `<button type="button" class="db-fold-btn" data-do="db-folder" aria-controls="db-folder" aria-expanded="${d.browsing}">${dbIcon('folder')}<b>证据夹</b><span>${ms.length} 条原文</span>${dbIcon('turn')}</button>
+    <aside class="db-leaves" id="db-folder" aria-label="证据夹">${paper}</aside>`;
+}
+function dbCitation() {
+  const d = debate, i = d.cites[dbCurIdx()], m = d.evidence[i];
+  return !m ? '' : `<div class="db-attached-line">
+   <button type="button" class="db-note-link" data-do="db-doc" data-i="${i}">${dbIcon('pin')}引用 · ${h(dbEvidenceName(m))}</button>
+   ${d.phase==='review'?'':`<button type="button" class="db-remove-ref" data-do="db-cite" data-i="${i}" aria-label="取消引用">${dbIcon('close')}</button>`}
+   </div>`;
+}
+
+function dbHint() {
+  if (!debate.shownHint) return '';
+  const keys = dbCur().keywords, model = dbBoosted(dbCurIdx())?.keywords || [];
+  const chips = (list, cls) => list.map(k=>`<button type="button" class="db-chip${cls}" data-do="db-insert" data-k="${h(k)}">${h(k)}</button>`).join('');
+  return `<div class="db-hintchips" role="group" aria-label="关键词提示">
+    ${keys.length ? '<span class="db-clab">本地</span>'+chips(keys,'') : ''}
+    ${model.length ? '<span class="db-clab">模型</span>'+chips(model,' model') : ''}
+    ${!keys.length && !model.length ? '没有可提取的关键词，请翻看证据夹。' : ''}
+    <small>本问已记提示</small></div>`;
+}
+function dbZoom() {
+  const on = debate.focus;
+  return `<button type="button" class="db-zoom-write" data-do="db-focus" aria-pressed="${on}" aria-label="${on ? '退出专注' : '专注作答'}">${dbIcon(on?'reduce':'expand')}${on?'退出专注':'专注'}</button>`;
+}
+function dbAsk(t) {
+  const d = debate, def = d.phase==='defer';
+  const course = dbCourse(t);
+  return `<section class="db-defence" aria-label="我的答辩">
+   <div class="db-write-label"><b>${dbIcon('feather')}我的答辩</b>
+    <span title="${h(t.title)}">${h(dbShort(t.title,13))}${course?' · '+h(dbShort(course,14)):''}</span>${dbZoom()}</div>
+   ${dbHint()}${dbCitation()}
+   <div class="db-field">
+    <textarea id="db-answer" rows="${d.focus?7:3}" maxlength="600" placeholder="${DB_CUES[dbCur().kind][3]}" aria-label="我的答辩" aria-describedby="db-count">${h(d.answer)}</textarea>
+    <span id="db-count">${d.answer.length} / 600</span>
    </div>
-   <div class="db-plead">
-    <div class="db-lab"><b>用你自己的话说</b><small>两三行即可 · 说人话，不说条文</small></div>
-    <textarea id="db-answer" rows="4" maxlength="600" placeholder="在此写下你的辩护……空稿不受理——这一轮必须你来说。" aria-label="你的辩护">${h(d.answer)}</textarea>
-    <div class="db-hintrow">
-     ${d.shownHint
-       ? `<button type="button" class="db-hintbtn" data-do="db-hintclose" aria-expanded="true"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-hook"/></svg>收起提示</button>`
-       : `<button type="button" class="db-hintbtn" data-do="db-hint" aria-expanded="false"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-hook"/></svg>请求提示（记入档案）</button>`}
-     ${d.hints ? `<span class="db-usedtag">借助提示 ×${d.hints} · 已记档</span>` : ''}
-     <span class="db-hintnote">提示词＝从你的碎片本地抽取的关键词，只给词，不给句</span>
-    </div>
-    ${d.shownHint ? `<div class="db-hintchips open" role="group" aria-label="关键词提示"><span class="db-clab">本地</span>${r.keywords.map(k => `<button type="button" class="db-chip" data-do="db-insert" data-k="${h(k)}">${h(k)}</button>`).join('')}${(((typeof debate !== 'undefined' && debate.roundBoost) || {})[debate.i] || {}).keywords && debate.roundBoost[debate.i].keywords.length ? `<span class="db-clab">模型</span>${debate.roundBoost[debate.i].keywords.map(k => `<button type="button" class="db-chip model" data-do="db-insert" data-k="${h(k)}">${h(k)}</button>`).join('')}` : ''}</div>` : ''}
-    <div class="db-qbtns">
-     <button type="button" class="db-fire" data-do="db-submit"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-fire"/></svg>提交反驳 ▸</button>
-     ${defMode ? `<span class="db-defnote" title="待补庭不再提供暂缓"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>本问不可再缓</span>`
-       : `<button type="button" class="db-deferbtn" data-do="db-defer" title="不计败、不掉血——但庭末必须回到这一问"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>暂缓，稍后答</button>`}
-     <button type="button" class="db-skipbtn" data-do="db-skip">不知道，看证据</button>
-     ${defMode ? '' : d.badge ? `<button type="button" class="db-badgebtn" data-do="db-badge" title="跳过当前质询，全场只有一次"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-shield"/></svg>出示律师徽章 · 跳过一次<span class="db-badge-note">仅一次</span></button>` : `<span class="db-badgebtn gone"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-shield"/></svg>徽章已动用</span>`}
-     <p class="db-rulehint"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-info"/></svg>${defMode ? '待补庭中作答照既有规则计自评与血量。' : '提交后进入核对态：命中情况只作参考，最终由你自评「说清了 / 卡住了」。'}</p>
-    </div>
+   <div class="db-a-act"><div class="db-a-aids">
+    <button type="button" class="db-soft" data-do="${d.shownHint?'db-hintclose':'db-hint'}" title="查看关键词，使用提示会记入笔录" aria-expanded="${d.shownHint}">${dbIcon('bulb')}${d.shownHint?'收起提示':'提示'}</button>
+    ${def?'<span class="db-defnote">本问不可再缓</span>':`<button type="button" class="db-soft" data-do="db-defer" title="保留草稿，庭末回来补答">${dbIcon('pause')}稍后答</button>`}
+    <details class="db-more">
+     <summary class="db-soft">${dbIcon('more')}更多</summary>
+     <div class="db-menu">
+      <button type="button" data-do="db-skip">${dbIcon('book')}不知道，看证据</button>
+      ${def?'':d.badge?`<button type="button" data-do="db-badge">${dbIcon('badge')}出示徽章 · 本庭可免答一次</button>`:'<small>徽章已使用</small>'}
+      <span class="db-boost-slot"></span>
+      <button type="button" data-do="db-exit">${dbIcon('close')}退出庭审</button>
+     </div>
+    </details>
+   </div>
+   <button type="button" class="db-primary" data-do="db-submit">${dbIcon('gavel')}提交答辩</button>
    </div>
   </section>`;
 }
 function dbReview() {
-  const d = debate, r = dbCur(), c = d.checked || [];
-  const hitsN = c.filter(x => x.hit).length;
-  const bullets = c.filter(x => x.hit).slice(0, 4).map(x => x.k);
-  const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const roleTxt = r.frag ? r.frag.role || '碎片' : '主张';
-  const quoteTxt = r.frag ? r.frag.f.quote
-    : `本案主张：「${dbThread().claim || dbThread().title}」——资料里若找不到反例，直说也是证词。`;
-  const srcTxt = r.frag ? fragmentPlace(r.frag.f) : '本地卷宗 · 卷首';
-  const flight = bullets.length ? `<div class="db-flight${reduce ? '' : ' go'}">
-   <svg class="db-flight-arc" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M7 88 C26 79 40 58 52 40 C62 25 71 13 80 7" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/></svg>
-   ${bullets.map(k => `<span class="db-bullet">${h(k)}</span>`).join('')}
-  </div>` : '';
-  return `<section class="db-stage db-vstage">
-   ${dbKraken()}
-   <div class="db-slab">
-    <p class="db-slab-who">利维坦 · 论断（靶）</p>
-    <p class="db-slab-say">${h(DB_TAUNTS[r.kind])}</p>
-    <svg class="db-slabcrack" viewBox="0 0 46 34" aria-hidden="true"><path d="M23 0 L18 12 L27 18 L20 34" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>
+  const d = debate, r = dbCur(), c = d.checked || [], cue = DB_CUES[r.kind];
+  const match = c.filter(k=>k.hit);
+  return `<section class="db-review" aria-label="核对答辩">
+   <div class="db-review-title"><b>${dbIcon('feather')}我的答辩</b>
+    ${d.focus?dbZoom():''}
+    <button type="button" class="db-edit" data-do="db-rewrite">${dbIcon('note')}${d.skipping?'补写答辩':'改一下'}</button>
    </div>
-   ${flight}
-   <div class="db-vgrid">
-    <div class="db-panel">
-     <div class="db-pk"><b>我的回答</b><span class="db-ptag">◆ 金色＝命中的参考词 · 只作核对，不替你判断</span></div>
-     <p class="db-myans">${dbMark(d.answer, c)}</p>
-     <div class="db-refstrip">
-      <div class="db-rk"><b>核对参考</b><small>命中 ${hitsN} · 未命中 ${c.length - hitsN} — 只作参考，不作判分</small></div>
-      <div class="db-refchips">${c.map(x => `<span class="db-rf ${x.hit ? 'hit' : 'miss'}">${h(x.k)}</span>`).join('') || '<span class="dim">本题没有参考词</span>'}</div>
-      <p class="db-vnote"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-info"/></svg>机器不开口判分。这一轮算不算说清，由你亲口定夺。</p>
-     </div>
-     <div class="db-qbtns">
-      <button type="button" class="db-fire" data-do="db-ok"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-fire"/></svg>说清了 — 折它一触</button>
-      <button type="button" class="db-bad" data-do="db-stuck"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-hook"/></svg>卡住了 · 碎我一贝</button>
-     </div>
-    </div>
-    <div class="db-quotes">
-     <div class="db-qquote">
-      <div class="db-qtop"><span class="db-role ccl">${h(roleTxt)}</span><span class="db-qsrc2">${h(srcTxt)}</span></div>
-      <p>「${dbEmph(quoteTxt, c)}」</p>
-     </div>
-     ${r.frag ? `<div class="db-qquote">
-      <div class="db-qtop"><span class="db-role">主张</span><span class="db-qsrc2">本地卷宗 · 卷首</span></div>
-      <p>「${h(dbThread().claim || dbThread().title)}」——你说你懂。</p>
-     </div>` : ''}
+   <div class="db-reply" tabindex="0">${d.skipping?'还没写下答辩。':dbMark(d.answer,c)}</div>
+   ${dbCitation()}
+   <div class="db-standard">
+    <div class="db-review-title"><b>${dbIcon('book')}参考思路</b></div>
+    <p>${cue[4]}</p>
+    ${c.length?`<div class="db-flight">${c.map(x=>`<span class="${x.hit?'hit':''}">${h(x.k)}</span>`).join('')}
+    ${match.length?'<button type="button" data-do="db-replay">再看重合词</button>':''}</div>`:''}
+   </div>
+   <div class="db-ruling">
+    <div class="db-self"><strong>${cue[5]}</strong><small>${c.length?'高亮仅表示用词相同。':''}本问由你自评。</small></div>
+    <div class="db-judge-actions">
+     <button type="button" class="db-secondary" data-do="db-stuck">卡住了</button>
+     ${d.skipping?`<button type="button" class="db-primary" data-do="db-rewrite">${dbIcon('feather')}试着答一次</button>`:`<button type="button" class="db-primary" data-do="db-ok">${dbIcon('done')}说清了</button>`}
     </div>
    </div>
   </section>`;
 }
-/* ---- 胜诉余晖（样稿 46 屏 C / design §5）：首次 vs 本次，只引你说过的话 ----
-   判词表只允许事实措辞，禁一切评价形容词与数字评级：
-   首次缺该 kind 本次立住 → 新立一环；首次没立本次立了 → 说清了；两边都立 → 两度说清；其余 → 仍在拉锯。 */
+
 function dbJudge(p, c) {
   if (!p) return c && c.ok ? '新立一环' : '仍在拉锯';
   if (c && c.ok) return p.ok ? '两度说清' : '说清了';
@@ -410,213 +410,321 @@ function dbAfterglow(t, finals) {
    }).join('')}
   </div>`;
 }
+function dbResultLabel(x) {
+  return x.ok ? '说清了' : x.skipped ? '徽章豁免' : x.unresolved ? '待补答' : '卡住了';
+}
+function dbOutcome() {
+  return debate.mHp === 0 ? (debate.pHp === 3 ? '胜' : '险胜') : '休庭待考';
+}
 function dbVerdict() {
-  const d = debate, t = dbThread();
-  const finals = dbFinals();
-  const ok = finals.filter(x => x.ok).length;
-  const outcome = d.mHp === 0 && d.pHp === 3 ? '胜' : d.mHp === 0 ? '险胜' : '休庭待考';
-  const rows = finals.map((x, i) => `<div class="db-lrow"><span class="db-lno">${String(i + 1).padStart(2, '0')}</span>
-    <span class="db-lkind">${h(x.kind)}</span>${x.wasDeferred ? '<span class="db-ldef" title="暂缓，稍后答">缓</span>' : ''}<span class="db-lres ${x.ok ? 'w' : x.skipped ? 'b' : 'l'}">${x.ok ? '说清了' : x.skipped ? '徽章豁免' : '卡住了'}</span>${x.hint ? '<span class="db-hstamp" role="img" aria-label="本问借助过提示">借</span>' : ''}
-    <span class="dim">命中 ${x.hits}/${x.total || 0}</span></div>`).join('');
-  const pend = finals.filter(x => x.wasDeferred && !x.ok);
-  return `<section class="db-stage db-deedstage">
-   <article class="db-deed${outcome === '休庭待考' ? ' bruise' : ''}">
-    <span class="db-dedge" aria-hidden="true"></span>
-    <div class="db-dhead">
-     <span class="db-dcrest" aria-hidden="true"><svg viewBox="0 0 64 64"><use href="#db-crest"/></svg></span>
-     <h3>判 决 书</h3>
-     <span class="db-dno">卷号 ${h(caseNoText(caseNo(t)))} · 答辩记录 · ${dbElapsed()}</span>
+  const d = debate, t = dbThread(), finals = dbFinals(), outcome = dbOutcome();
+  const ok = finals.filter(x=>x.ok).length;
+  const rows = finals.map(x=>`<button type="button" class="db-lrow" data-do="db-step" data-i="${x.idx}">
+    <span class="db-lno">第${DB_NUMS[x.idx]}问</span><b>${h(x.kind)}</b>
+    ${x.wasDeferred?'<span class="db-ldef" title="暂缓，稍后答">缓</span>':''}
+    ${x.hint?'<span class="db-hstamp" role="img" aria-label="本问借助过提示">借</span>':''}
+    <span class="db-lres ${x.ok?'w':x.skipped?'b':'l'}">${dbResultLabel(x)}</span>${dbIcon('next')}
+   </button>`).join('');
+  const pend = finals.filter(x=>x.wasDeferred&&!x.ok), prior = dbAfterglow(t,finals);
+  const advice = !d.badge && finals.every(x=>x.ok||x.skipped) ? '还有一问用了豁免。下次试着自己把它讲完。'
+    : ok===d.rounds.length ? '每一问你都说清了。下次合上笔记，试着讲给同学听。'
+    : '点开下面的记录，看看还有哪些证据需要补充。';
+  return `<article class="db-deed">
+    <div class="db-dhead"><span class="db-dcrest">${dbCrest()}</span><h1 tabindex="-1">判决书</h1>
+     <span class="db-seal">${outcome==='胜'?'胜诉':outcome}</span>
     </div>
-    <p class="db-dclaim">${h((t.claim || t.title).replace(/[。．.]+$/, ''))}。</p>
-    <div class="db-dstats">
-     <div><b>${finals.length}</b><span>回合数</span></div>
-     <div><b>${ok}<small> / ${finals.length - ok}</small></b><span>说清 / 卡住</span></div>
-     <div><b>${d.mHp}</b><span>怪物余血</span></div>
-     <div><b>${d.pHp}</b><span>余心血贝</span></div>
-     <div><b>${d.hints}</b><span>借助提示</span></div>
-     <div><b>${d.boosts || 0}</b><span>借模型</span></div>
-     <div><b class="${d.badge ? '' : 'used'}">${d.badge ? '未用' : '×1'}</b><span>律师徽章</span></div>
-    </div>
-    ${dbAfterglow(t, finals)}
-    <p class="db-dline"><span class="db-dwho">利维坦 · 退庭词</span>${outcome === '休庭待考' ? '<b class="outc l">' + outcome + '</b>' : '<b class="outc w">' + outcome + '</b>'} ${DB_OUTLINE[outcome]}</p>
-    ${outcome === '休庭待考' ? '<p class="db-mercy">没说服它，不丢人——庭记录下了你说的每一句。回去把缺口带里的"缺反例"补上，再开庭。</p>' : ''}
+    <div class="db-dclaim"><b>${h(t.title)}</b><strong>说清了 ${ok} / ${d.rounds.length} 问</strong></div>
+    <p class="db-dline">${advice}</p>
     <div class="db-drows">${rows}</div>
-    ${pend.length ? `<div class="db-pends"><span class="db-dwho">待 补</span>${pend.map(x => `<div class="db-pendrow"><b>${h(x.kind)}</b><span>庭末仍未说清——下次开庭先回到它。</span></div>`).join('')}</div>` : ''}
-    <p class="db-dtrue"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-info"/></svg>本案没有机器判分：每一轮的「说清了 / 卡住了」都出自你口；关键词命中仅作核对参考。</p>
-    ${finals.some(x => x.kind === '反例' && !x.ok) ? `<div class="db-acts"><button type="button" class="db-openq" data-do="db-openq"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-hook"/></svg>把这条记进"还没想明白的"</button></div>` : ''}
-    <div class="db-acts db-final">
-     <button type="button" class="db-fire" data-do="db-save"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-book"/></svg>把判决书存进线索 · 留档</button>
-     <button type="button" class="db-dbtn" data-do="db-again"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>再辩一场</button>
-     <button type="button" class="db-dbtn" data-do="db-quit"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-anchor"/></svg>回线索</button>
+    ${pend.length?`<p class="db-pends">${pend.map(x=>h(x.kind)).join('、')}　庭末仍未说清——下次开庭先回到它。</p>`:''}
+    <details class="db-record">
+     <summary>卷号 ${h(caseNoText(caseNo(t)))} · 答辩记录 · ${dbElapsed()}</summary>
+     <p>${h(t.claim || t.title)}</p>
+     <p>余心血贝 ${d.pHp} · 借助提示 ${d.hints} 问 · 借模型 ${d.boosts||0} 次 · 律师徽章${d.badge?'未用':'已用'}</p>
+     <p>本案没有机器判分：每一轮的「说清了 / 卡住了」都出自你口，关键词命中仅作核对参考。</p>
+    </details>
+    ${prior?`<details class="db-record"><summary>对照第一次答辩</summary>${prior}</details>`:''}
+    ${finals.some(x=>x.kind==='反例' && !x.ok && !x.skipped) ? `<button type="button" class="db-openq" data-do="db-openq" ${d.openSaved?'disabled':''}>${d.openSaved?'已记入 ✓':'把反例记进「还没想明白的」'}</button>`:''}
+    <div class="db-final">
+     <button type="button" class="db-save${d.saved?' saved':''}" data-do="db-save" title="把判决书存进线索" ${d.saved||d.saving?'disabled':''}>${dbIcon('save')}${d.saved?'已留档 ✓':d.saving?'留档中…':'保存判决书'}</button>
+     <button type="button" class="db-return" data-do="db-exit">回线索</button>
+     <button type="button" class="db-primary" data-do="db-again">${dbIcon('redo')}再开一庭</button>
     </div>
-   </article>
-  </section>`;
+   </article>`;
 }
 function debateView() {
   const t = dbThread();
   if (!t) return empty('flag', '线索不存在', '它可能已被删除。');
-  const d = debate;
-  const i = Math.min(d.i, d.rounds.length - 1);
-  const rnd = `ROUND ${String(Math.min(d.i + 1, d.rounds.length)).padStart(2, '0')} / ${String(d.rounds.length).padStart(2, '0')}`;
-  const label = d.phase === 'verdict' ? `${rnd} · 审结 · 判决书已出`
-    : d.phase === 'defer' ? `${rnd} · 待补庭 ${Math.min(d.di + 1, d.deferred.length)}/${d.deferred.length} · ${h(dbCur().kind)}题`
-    : d.phase === 'review' ? `${rnd} · ${h(dbCur().kind)}题 · 核对中${(d.checked || []).filter(x => x.hit).length ? ` · 证据弹 ×${Math.min(4, d.checked.filter(x => x.hit).length)}` : ''}`
-    : `${rnd} · ${h(d.rounds[i].kind)}题`;
-  // 样稿 s6：判决态海面回到深蓝（败诉的瘀红由判决书 .bruise 承担），瘀红只留在对局中。
-  const bruised = d.pHp < 3 && d.phase !== 'verdict';
-  return `<div class="db-court${bruised ? ' dmg' : ''}" id="kraken">
-   ${dbDefs()}
-   <div class="db-dust" aria-hidden="true"><i></i><i></i><i></i></div>
-   ${dbGuide && dbGuide.show() ? dbGuideLegend() : ''}
-   ${dbBar(t)}
-   ${dbFlow()}
-   <div class="db-roundline">
-    <span class="db-rl-l"><span class="db-round">${label}</span><span class="db-sep">·</span><small>题面与判定全在本地，未联网</small></span>
-    <span class="db-rl-r">
-     ${d.phase === 'review' ? `<button type="button" class="db-quietbtn" data-do="db-replay"><svg viewBox="0 0 16 16" aria-hidden="true"><use href="#db-ic-replay"/></svg>重播证据弹</button>` : ''}
-     <span class="db-clock" id="db-clock">${dbElapsed()}</span>
-     <span class="db-filetag">本地卷宗</span>
-     <button type="button" class="db-quit" data-do="db-quit">◀ 退出挑战</button>
-    </span>
-   </div>
-   <div class="db-sea" aria-hidden="true"></div>
-   <svg class="db-boat" viewBox="0 0 90 82" aria-hidden="true"><use href="#db-boat"/></svg>
-   <svg class="db-moon" viewBox="0 0 60 60" aria-hidden="true"><use href="#db-moon"/></svg>
-   <div class="db-main">
-    ${d.phase === 'verdict' ? dbVerdict() : d.phase === 'review' ? dbReview() : d.phase === 'defer' ? dbAsk(true) : dbAsk()}
-   </div>
-  </div>`;
+  const d = debate, end = d.phase==='verdict', review = d.phase==='review';
+  const pose = end ? (d.mHp===0?'smile':'pensive') : review || d.phase==='defer' ? 'pensive'
+    : dbCur().kind==='串讲' ? 'proof' : dbCur().kind==='条件' ? 'pensive' : 'stance';
+  return `<div class="db-court db-hearing${d.pHp<3&&!end?' dmg':''}${review?' db-checking':''}${d.focus&&!end?' db-silent':''}" id="kraken">
+    ${dbDefs()}
+    ${dbGuide && dbGuide.show() ? dbGuideLegend() : ''}
+    ${dbBar(t)}
+    <div class="db-scene">
+     <div class="db-backdrop ${pose}" aria-hidden="true"></div>
+     <div class="db-deck">
+      ${end?dbVerdict():`${dbQuestion(t)}
+      <div class="db-binding${d.browsing?' db-browsing':''}">
+        ${dbEvidence()}
+        ${review?dbReview():dbAsk(t)}
+      </div>`}
+     </div>
+    </div>
+   </div>`;
 }
 function renderDebate() {
   main.innerHTML = debateView();
-  const clock = $('#db-clock');
   clearInterval(debateTimer);
-  if (clock && debate && debate.phase !== 'verdict') {
+  if (debate && debate.phase !== 'verdict') {
     debateTimer = setInterval(() => {
-      const el = $('#db-clock');
-      if (!el || !debate) return clearInterval(debateTimer);
-      el.textContent = dbElapsed();
+      if (!debate || !$('#kraken')) return clearInterval(debateTimer);
+      const clock = $('#db-clock');
+      if (clock) clock.textContent = dbElapsed();
     }, 1000);
   }
   const box = $('#db-answer');
-  if (box) box.focus({ preventScroll: true });
+  if (box && (debate.phase==='ask'||debate.phase==='defer')) {
+    box.value = debate.answer;
+    if (typeof window!=='undefined' && window.matchMedia?.('(pointer:fine)').matches) box.focus({preventScroll:true});
+  }
+}
+
+// Reuse the application's native dialog and focus trap, including Escape.
+function dbDialog(title, html) {
+  pop(title, `<div class="db-dialog-body">${html}</div>`, 'db-dialog');
+}
+function dbJournal() {
+  const d = debate, t = dbThread(), finals = dbFinals();
+  const rows = d.rounds.map((r,i)=>{
+    const item = finals.find(x=>x.idx===i);
+    const mark = d.phase!=='verdict' && i===dbCurIdx() ? '当前' : item ? dbResultLabel(item) : d.drafts[i] ? '有草稿' : '未答';
+    return `<button type="button" class="db-ledger" data-do="db-step" data-i="${i}">
+     第${DB_NUMS[i]}问　${h(r.kind)}<b>${mark}</b>${dbIcon('next')}</button>`;
+  }).join('');
+  dbDialog('庭审笔录',`<div class="db-brief">
+    <small>${h(caseNoText(caseNo(t)))} · ${h(dbCourse(t))} · <time id="db-clock">${dbElapsed()}</time></small>
+    <h3>${h(t.title)}</h3>${t.claim?`<p>${h(t.claim)}</p>`:''}
+    </div><p>已说清 ${finals.filter(x=>x.ok).length} 问，剩余 ${d.pHp} 枚心血贝。${d.badge?'律师徽章可用一次。':'律师徽章已用。'}</p>
+    ${rows}<div class="db-dialog-actions"><button type="button" data-do="db-case">${dbIcon('folder')}查阅卷宗</button>
+    <button type="button" class="db-primary" data-do="db-close">${d.phase==='verdict'?'返回判决书':'继续庭审'}</button></div>`);
+}
+function dbReadStep(i) {
+  const d = debate, r = d.rounds[i];
+  if (!r) return;
+  const fin = dbFinals().find(x=>x.idx===i);
+  const current = d.phase!=='verdict' && i===dbCurIdx();
+  const canPick = d.phase==='ask'&&!current&&!fin;
+  const answer = d.drafts[i] || fin?.text || '';
+  const m = d.evidence[d.cites[i]];
+  const prompt = dbBoosted(i)?.question || r.q;
+  dbDialog(`第${DB_NUMS[i]}问　${r.kind}`,`<div class="db-brief"><small>${current?'当前':fin?dbResultLabel(fin):'未答'}</small>
+    <h3>${h(prompt)}</h3><p>${h(r.kind==='条件'?r.frag.f.quote:dbThread().claim||dbThread().title)}</p></div>
+    ${answer?`<div class="db-backlog"><b>${fin&&!fin.unresolved?'我的答辩':'已保留草稿'}</b><p>${h(answer)}</p></div>`:''}
+    ${m?`<div class="db-backlog"><b>引用 · ${h(fragmentPlace(m.f))}</b><p>${h(m.f.quote)}</p></div>`:''}
+    ${fin&&!fin.unresolved?`<p>命中 ${fin.hits} / ${fin.total} 个参考词${fin.hint?' · 使用过提示':''}</p>`:''}
+    <div class="db-dialog-actions"><button type="button" data-do="db-log">${dbIcon('log')}庭审笔录</button>
+    ${canPick?`<button type="button" class="db-primary" data-do="db-pick" data-i="${i}">先答这问</button>`:'<button type="button" class="db-primary" data-do="db-close">返回</button>'}</div>`);
+}
+function dbCase() {
+  const d = debate, t = dbThread();
+  dbDialog('原始卷宗',`<div class="db-brief"><small>${h(caseNoText(caseNo(t)))} · ${h(dbCourse(t))}</small>
+    <h3>${h(t.title)}</h3><p>${h(t.claim)}</p></div>
+    ${d.evidence.map((m,i)=>`<div class="db-backlog"><b>${h(m.role||'摘录')} · ${h(fragmentPlace(m.f))}</b>
+      <p>${h(m.f.quote)}</p>${m.why?`<small>${h(m.why)}</small>`:''}
+      ${d.notes[i]?`<p>本庭批注　${h(d.notes[i])}</p>`:''}
+      ${d.phase==='verdict'?'':`<button type="button" class="db-paper-open" data-do="db-doc" data-i="${i}">在证据夹打开${dbIcon('next')}</button>`}</div>`).join('')}
+    <div class="db-dialog-actions"><button type="button" data-do="db-log">庭审笔录</button><button type="button" class="db-primary" data-do="db-close">返回</button></div>`);
+}
+function dbRules() {
+  dbDialog('庭审规则',`<div class="db-brief"><h3>从证据出发，试着讲明白</h3>
+    <p>这场有 ${debate.rounds.length} 问，来自你串进线索的 ${debate.evidence.length} 条原文。点击顶部的步骤可以查看题目或换一问先答。</p></div>
+    <p>提交后对照原文自评。说清一问就记一问，卡住一问碎一枚心血贝，三枚用完即休庭。</p>
+    <p>稍后答会保留草稿，庭末再补一次。徽章每场只能免答一次。点开提示会记入本问笔录。</p>
+    <p>草稿、批注和引用标记只保留到本次答辩结束。判决书手动留档，每问保存前 180 字。</p>
+    <p>${dbNetworkText()}。${debate.boostOn?'增强仅使用当前质询的主张与引文。':''}</p>
+    <div class="db-dialog-actions"><button type="button" class="db-primary" data-do="db-close">知道了</button></div>`);
+}
+function dbNetworkText() {
+  return debate.boostOn || debate.boosts ? '已使用或启用 AI 增强，判定仍由你自评' : '题面与判定全在本地，未联网';
+}
+function dbConfirm(again) {
+  const d = debate;
+  if (d.saving) { notify('正在留档，请稍候。'); return; }
+  if (d.saved || (!d.log.length && !d.answer && !d.drafts.some(Boolean) && !d.notes.some(Boolean))) {
+    dbAction(again?'db-reset':'db-quit'); return;
+  }
+  const verdict = d.phase==='verdict';
+  dbDialog(again?'再开一庭？':'退出庭审？',`<p>${verdict?'本次判决书还没有存进线索。':'离开后，本场的答辩、草稿和临时批注会清空。'}</p>
+    <div class="db-dialog-actions"><button type="button" data-do="${again?'db-reset':'db-quit'}">${again?'重新开始':'退出庭审'}</button>
+    <button type="button" class="db-primary" data-do="db-close">${verdict?'返回判决书':'继续庭审'}</button></div>`);
+}
+
+function dbShowRound() {
+  const d = debate;
+  d.skipping = false; d.checked = null; d.shownHint = false;
+  d.browsing = false; d.reviewDefer = false; d.doc = null;
+  d.answer = d.phase==='verdict'?'':d.drafts[dbCurIdx()] || '';
+  if (d.phase==='verdict') { d.ended = Date.now(); d.focus = false; }
+  renderDebate();
+  if (typeof window!=='undefined') window.scrollTo?.(0,0);
+}
+// Index the current round independently of display order. A jump leaves the
+// old question open, and only an explicit deferral moves it to the final pass.
+function dbAdvance() {
+  const d = debate;
+  const next = d.rounds.findIndex((_,i)=>!d.log.some(x=>x.idx===i));
+  if (d.pHp<=0 || d.mHp<=0) d.phase = 'verdict';
+  else if (next>=0) { d.i = next; d.phase = 'ask'; }
+  else {
+    d.i = d.rounds.length;
+    d.di = d.deferred.findIndex(i=>!d.log.some(x=>x.idx===i && x.deferDone));
+    d.phase = d.di<0?'verdict':'defer';
+  }
+  dbShowRound();
+}
+function dbDraft(text) {
+  const d = debate;
+  d.drafts[dbCurIdx()] = d.answer = text.slice(0,600);
+  const count = $('#db-count');
+  if (count) count.textContent = d.answer.length+' / 600';
 }
 function dbAction(a, el) {
   const d = debate;
-  if (!d || dbAnimT) return;
+  if (!d || !a.startsWith('db-')) return;
+  const idx = dbCurIdx(), r = dbCur(), n = Number(el?.dataset?.i);
+  const asking = d.phase==='ask'||d.phase==='defer';
+  if (asking && $('#db-answer')) dbDraft($('#db-answer').value);
   if (a === 'db-guide-close') { if (dbGuide) dbGuide.dismiss(); renderDebate(); return; }
-  const r = dbCur();
-  if (a === 'db-quit') { clearInterval(debateTimer); debate = null; navigate('threads'); return; }
-  if (a === 'db-hint') { d.shownHint = true; d.hints += 1; renderDebate(); return; }
-  if (a === 'db-hintclose') { d.shownHint = false; renderDebate(); return; }
-  // 暂缓（design §4）：不扣任何 HP、不进 review；记 {kind, ok:null, deferred:1} 入 log，庭末待补庭回面。
-  if (a === 'db-defer') {
-    if (d.phase !== 'ask') return;
-    d.log.push({ kind: r.kind, ok: null, deferred: 1, text: '', hits: 0, total: r.keywords.length, hint: !!d.shownHint, idx: d.i });
-    d.deferred.push(d.i);
-    d.shownHint = false; d.answer = ''; d.checked = null;
-    if (d.i + 1 >= d.rounds.length) { d.i = d.rounds.length; d.di = 0; d.phase = 'defer'; renderDebate(); return; }
-    d.i += 1; d.phase = 'ask';
-    renderDebate();
-    notify('已记「本问暂缓」——不计败，庭末仍要回到这一问。');
+  if (a === 'db-log') return dbJournal();
+  if (a === 'db-step') return dbReadStep(n);
+  if (a === 'db-case') return dbCase();
+  if (a === 'db-help') return dbRules();
+  if (a === 'db-memo' && d.evidence[d.doc]) {
+    dbDialog('证据批注',`<div class="db-brief"><p>${h(d.evidence[d.doc].f.quote)}</p></div>
+     <label>本庭临时批注<textarea id="db-annotation" maxlength="400" rows="5" placeholder="这句原文能支持什么？">${h(d.notes[d.doc]||'')}</textarea></label>
+     <small>只在本次庭审中显示，原始笔记不会改变。</small>
+     <div class="db-dialog-actions"><button type="button" data-do="db-close">取消</button><button type="button" class="db-primary" data-do="db-annotate">保存批注</button></div>`);
     return;
   }
-  if (a === 'db-insert') {
+  if (a === 'db-annotate' && d.evidence[d.doc]) d.notes[d.doc] = $('#db-annotation').value.trim();
+  if (el?.closest?.('.db-dialog')) closeModal();
+  if (a === 'db-close') return;
+  if (a === 'db-exit' || a === 'db-again') return dbConfirm(a==='db-again');
+  if (a === 'db-quit') { clearInterval(debateTimer); debate = null; navigate('threads'); return; }
+  if (a === 'db-reset') { debate = dbInit(dbThread()); dbShowRound(); return; }
+  if (a === 'db-pick' && d.phase==='ask' && d.rounds[n] && !d.log.some(x=>x.idx===n)) {
+    d.i = n; dbShowRound(); return;
+  }
+  if (a === 'db-focus') {
+    d.focus = !d.focus;
+    renderDebate();
+    if (asking) $('#db-answer')?.focus();
+    return;
+  }
+  if (['db-doc','db-next','db-prev','db-sources','db-folder','db-cite','db-annotate'].includes(a)) {
+    const len = d.evidence.length;
+    if (!len) return;
+    if (a==='db-folder') d.browsing = !d.browsing;
+    if (a==='db-sources') d.doc = null;
+    if (a==='db-doc' && d.evidence[n]) { d.doc = n; d.browsing = true; }
+    if (a==='db-next'||a==='db-prev') d.doc = (d.doc+(a==='db-next'?1:-1)+len)%len;
+    if (a==='db-cite' && asking && d.evidence[n]) {
+      d.cites[idx] = d.cites[idx]===n?null:n;
+      d.browsing = false;
+    }
+    renderDebate();
+    if (a==='db-next'||a==='db-prev'||a==='db-annotate') {
+      const action = a==='db-annotate'?'db-memo':a;
+      $('#kraken [data-do="'+action+'"]')?.focus({preventScroll:true});
+    } else if (a==='db-cite') $('#db-answer')?.focus();
+    else if (d.browsing) $('#db-folder')?.scrollIntoView?.({block:'nearest'});
+    return;
+  }
+  if (a === 'db-hint' && asking) {
+    d.shownHint = true;
+    if (!d.hinted[idx]) { d.hinted[idx] = true; d.hints += 1; }
+    renderDebate(); return;
+  }
+  if (a === 'db-hintclose') { d.shownHint = false; renderDebate(); return; }
+  if (a === 'db-insert' && asking) {
     const box = $('#db-answer');
-    d.answer = (box.value ? box.value + ' ' : '') + `【${el.dataset.k}】`;
+    const add = (box.value?' ':'')+'【'+el.dataset.k+'】';
+    if (box.value.length+add.length>600) { notify('最多写 600 字，请先精简答辩。'); return; }
+    dbDraft(box.value+add);
     box.value = d.answer; box.focus(); return;
   }
-  if (a === 'db-submit' || a === 'db-skip') {
-    const box = $('#db-answer');
-    const text = (box ? box.value : '').trim();
-    if (a === 'db-submit' && !text) {
-      box.classList.remove('refused');
-      void box.offsetWidth;
-      box.classList.add('refused');
-      box.focus();
-      if (typeof setTimeout === 'function') setTimeout(() => box.classList.remove('refused'), 1200);
-      notify('空稿不受理：这一轮要由你自己说出来。');
-      return;
-    }
-    d.answer = a === 'db-skip' ? (text || '（未辩，选择看证据）') : text;
-    d.checked = dbHits(r, d.answer);
-    d.reviewDefer = d.phase === 'defer';
-    d.phase = 'review';
-    renderDebate();
+  if (a === 'db-defer' && d.phase==='ask') {
+    d.log.push({kind:r.kind, ok:null, deferred:1, text:'', hits:0, total:r.keywords.length, hint:!!d.hinted[idx], idx});
+    d.deferred.push(idx);
+    dbAdvance();
+    notify(d.phase==='defer'?'已进入补答环节。':'已保留草稿，本庭最后再答。');
     return;
   }
-  if (a === 'db-ok' || a === 'db-stuck') {
-    const ok = a === 'db-ok';
-    const idx = dbCurIdx();
-    const entry = { kind: r.kind, ok, hits: d.checked.filter(x => x.hit).length, total: d.checked.length, hint: d.shownHint,
-      text: String(d.answer || '').slice(0, 180), idx };
+  if (a === 'db-badge' && d.phase==='ask' && d.badge) {
+    d.badge = false;
+    d.log.push({kind:r.kind, ok:false, skipped:true, hits:0, total:r.keywords.length, hint:!!d.hinted[idx], text:'', idx});
+    dbAdvance(); notify('已使用徽章，本问免答，不扣心血贝。'); return;
+  }
+  if ((a==='db-submit'||a==='db-skip') && asking) {
+    const box = $('#db-answer'), text = d.answer.trim();
+    if (a==='db-submit' && !text) {
+      box.classList.add('refused'); box.focus();
+      notify('空稿不受理：这一轮要由你自己说出来。'); return;
+    }
+    d.skipping = !text;
+    d.answer = text;
+    d.checked = dbHits(r, text);
+    d.reviewDefer = d.phase==='defer';
+    d.phase = 'review';
+    d.doc = d.cites[idx] ?? Math.max(0, d.evidence.findIndex(m=>m.id===r.frag?.id));
+    d.browsing = false;
+    renderDebate();
+    $('#kraken .db-review')?.scrollIntoView?.({block:'nearest'});
+    return;
+  }
+  if (a === 'db-rewrite' && d.phase==='review') {
+    d.phase = d.reviewDefer?'defer':'ask';
+    d.reviewDefer = false;
+    d.answer = d.drafts[idx] || ''; d.skipping = false; d.checked = null;
+    d.browsing = false;
+    renderDebate(); $('#db-answer')?.focus(); return;
+  }
+  if ((a==='db-ok'||a==='db-stuck') && d.phase==='review') {
+    const ok = a==='db-ok';
+    if (ok && d.skipping) return;
+    const entry = {kind:r.kind, ok, hits:d.checked.filter(x=>x.hit).length, total:d.checked.length,
+      hint:!!d.hinted[idx], text:d.answer.slice(0,180), idx};
     if (d.reviewDefer) entry.deferDone = 1;
     d.log.push(entry);
     if (ok) d.mHp -= 1; else d.pHp -= 1;
-    const krakenEl = document.querySelector('.db-kraken');
-    const courtEl = document.querySelector('.db-court');
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    if (krakenEl && !reduce) {
-      krakenEl.classList.add(ok ? 'shaken' : 'gloat');
-      if (courtEl && !ok) courtEl.classList.add('dmg');
-    }
-    const finish = () => {
-      dbAnimT = null;
-      const wasDefer = d.reviewDefer;
-      d.shownHint = false; d.answer = ''; d.checked = null; d.reviewDefer = false;
-      if (wasDefer) {
-        d.di += 1;
-        d.phase = (d.di >= d.deferred.length || d.pHp <= 0 || d.mHp <= 0) ? 'verdict' : 'defer';
-        renderDebate(); return;
-      }
-      const bled = d.mHp <= 0 || d.pHp <= 0;
-      if (!bled) d.i += 1;
-      if (!bled && d.i >= d.rounds.length && d.deferred.length) { d.di = 0; d.phase = 'defer'; renderDebate(); return; }
-      if (bled || d.i >= d.rounds.length) { d.phase = 'verdict'; renderDebate(); return; }
-      d.phase = 'ask';
-      renderDebate();
-    };
-    if (krakenEl && !reduce && typeof setTimeout === 'function') {
-      dbAnimT = setTimeout(finish, 480);
-    } else finish();
-    return;
+    dbAdvance(); return;
   }
-  if (a === 'db-badge') {
-    if (!d.badge) return;
-    d.badge = false;
-    d.log.push({ kind: r.kind, ok: false, skipped: true, hits: 0, total: r.keywords.length, hint: false, text: '', idx: d.i });
-    notify('律师徽章生效——这一回合免答，双方都不掉血。徽章只有一枚。');
-    if (d.i + 1 >= d.rounds.length) {
-      d.i = d.rounds.length;
-      if (d.deferred.length) { d.di = 0; d.phase = 'defer'; } else d.phase = 'verdict';
-      renderDebate(); return;
-    }
-    d.i += 1; d.phase = 'ask'; d.shownHint = false; d.answer = ''; d.checked = null;
-    renderDebate();
-    return;
-  }
+
   if (a === 'db-replay') {
     const f = document.querySelector('.db-flight');
     if (f) { f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); }
     return;
   }
-  if (a === 'db-again') { debate = dbInit(dbThread()); renderDebate(); return; }
   if (a === 'db-openq') {
     const t = dbThread();
+    if (d.openSaved || el.disabled) return;
+    el.disabled = true;
     const open = [...(t.open || []), '利维坦的质询我还没答上：' + r.q];
     // 离线走队列（D4 threads PATCH）：带 base 护栏，409 交"待处理"清单裁决。
     return apiWrite('PATCH', '/api/threads/' + t.id, offlineSnapshot && t.updated != null ? { open, base: { updated: t.updated } } : { open }, () => ({ ...t, open, updated: Date.now() }))
       .then(saved => {
         state.threads = (state.threads || []).map(x => x.id === saved.id ? saved : x);
-        el.disabled = true; el.textContent = '已记入 ✓';
-      }).catch(e => notify(e.message || '记录失败。', 5000));
+        d.openSaved = true; el.textContent = '已记入 ✓';
+      }).catch(e => { el.disabled = false; notify(e.message || '记录失败。', 5000); });
   }
   if (a === 'db-save') {
-    if (el && el.disabled) return; // 对抗评审 FE-1：在途即拒——入口同步 disable 之后的二次点击不再发 POST
+    if (d.saved || d.saving || el?.disabled || d.phase!=='verdict') return; // 对抗评审 FE-1：在途即拒——入口同步 disable 之后的二次点击不再发 POST
     const t = dbThread();
     const finals = dbFinals();
     const ok = finals.filter(x => x.ok).length;
-    const outcome = d.mHp === 0 && d.pHp === 3 ? '胜' : d.mHp === 0 ? '险胜' : '休庭待考';
+    const outcome = dbOutcome();
     // 本次作答原话随 rounds 上行（text ≤180 本地截断；后端组随后补服务端截断，双保险）。
     const rounds = finals.map(x => ({ kind: x.kind, ok: !!x.ok, hits: x.hits, total: x.total, hint: !!x.hint, text: String(x.text || '').slice(0, 180) }));
     // 判决前快照：胜诉/闭环两个键若已在服务端投影里（含老账户静默回填的历史第一次），
@@ -626,6 +734,7 @@ function dbAction(a, el) {
     // 对抗评审 FE-1：按钮在整个 async 链（POST + 回取 GET）完成前同步锁死并改文案——
     // 此前留档中仍可点，双击会并发两次 POST，第二条裸判决句还会覆盖第一条合并里程碑句
     // （notify 单 toast 替换语义、抑制键已消费=本机永远见不到那次加冕）。失败路径恢复按钮。
+    d.saving = true;
     const label0 = el ? el.textContent : '';
     if (el) { el.disabled = true; el.textContent = '留档中…'; }
     // 法庭留档离线入队（D4 debates POST）：判决书先按本地战况记进线索，联网补传后对账以服务端为准。
@@ -651,8 +760,10 @@ function dbAction(a, el) {
         else if (close) msTail = ' · 这是你第一条走通的线索';
       }
       notify(`判决书已存进「${t.title}」· ${outcome} · 说清 ${ok}/${finals.length}${msTail}`, msTail ? 6000 : 3000);
-      if (el) { el.textContent = '已留档 ✓'; el.disabled = true; }
+      d.saved = true; d.saving = false;
+      if (el) { el.textContent = '已留档 ✓'; el.classList?.add('saved'); el.disabled = true; }
     }).catch(e => {
+      d.saving = false;
       if (el) { el.disabled = false; el.textContent = label0; } // 留档失败把按钮还给用户
       notify(e.message || '留档失败。', 5000);
     });
@@ -660,19 +771,28 @@ function dbAction(a, el) {
 }
 if (typeof document !== 'undefined') {
   document.addEventListener('click', e => {
+    if (!debate) return;
+    const menu = $('#kraken .db-more[open]');
+    if (menu && !menu.contains(e.target)) menu.open = false;
     const el = e.target.closest('[data-do]');
-    if (!el || !el.closest('#kraken') || !debate) return;
+    if (!el || !el.dataset.do.startsWith('db-') || el.disabled || !el.closest('#kraken, .db-dialog')) return;
     e.preventDefault();
     dbAction(el.dataset.do, el);
   });
   document.addEventListener('input', e => {
-    if (e.target.id === 'db-answer') {
-      debate.answer = e.target.value;
+    if (debate && e.target.id==='db-answer') {
+      dbDraft(e.target.value);
       e.target.classList.remove('refused');
     }
   });
+  document.addEventListener('keydown', e => {
+    if (!debate || e.key!=='Escape' || e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    const menu = $('#kraken .db-more[open]');
+    if (menu) { menu.open = false; menu.querySelector('summary').focus(); }
+    else if (debate.focus) dbAction('db-focus');
+  });
 }
-/* 海难法庭 · 入口页：满幅夜海 + 浮出的利维坦 + 卷宗牌，对齐样稿 35 的场面。 */
+
 function lbDefs() {
   return `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
    <linearGradient id="leviG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16283f"/><stop offset="1" stop-color="#0a1424"/></linearGradient>
@@ -710,8 +830,8 @@ function lobbyView() {
      <span class="lb-no">卷宗 · ${h(caseNoText(caseNo(t)))}</span>
      <div class="lb-body">
       <h3>${h(t.title)}</h3>
-      <p class="lb-claim">${h(t.claim || '还没写下主张——先回线索页补一句，子弹才有针对性。')}</p>
-      <div class="lb-gauge" aria-label="弹匣 ${ammo} 发">${Array.from({ length: Math.min(ammo, 8) }, () => '<i></i>').join('') || '<i class="empty"></i>'}<span>弹匣 ×${ammo}</span></div>
+      <p class="lb-claim">${h(t.claim || '还没有写下主张，将用线索标题进行答辩。')}</p>
+      <div class="lb-gauge" aria-label="证据 ${ammo} 条">${Array.from({ length: Math.min(ammo, 8) }, () => '<i></i>').join('') || '<i class="empty"></i>'}<span>证据 ${ammo} 条</span></div>
      </div>
      <div class="lb-side">
       ${last ? `<span class="lb-stamp ${last.outcome === '休庭待考' ? 'lose' : ''}">${h(last.outcome)}</span>` : '<span class="lb-untried">从未开庭</span>'}
@@ -735,12 +855,12 @@ function lobbyView() {
    </header>
    <div class="lb-main-wrap">
     <div class="lb-hero">
-     <h2>沉船之上，<em>只剩你的嘴替你辩护。</em></h2>
-     <p>你的每一次「串成线索」，都是装进弹匣的一颗子弹。<b>线索越厚，利维坦越难把你问倒。</b></p>
-     <span class="lb-count">在册战线 ${ts.length} 条 · 有弹药 ${armed} 条</span>
+     <h2>挑一条主张，<em>为它辩护。</em></h2>
+     <p>从自己的资料里选一条线索，<b>找证据、辨条件，试着说服检察官利维坦。</b></p>
+     <span class="lb-count">线索 ${ts.length} 条 · 可开庭 ${armed} 条</span>
     </div>
     ${cards || `<div class="lb-none"><p>${(typeof guestLocked==='function'&&guestLocked())?'登录后，港口才会为你亮起。':'港口空着——还没有线索。'}</p><p class="dim">${(typeof guestLocked==='function'&&guestLocked())?'拾取碎片、串成线索、登堂辩护都要先有自己的空间。注册后即可开庭。':'先去资料里拾取碎片，把它们串成一条线，法庭随时为你亮灯。'}</p>${(typeof guestLocked==='function'&&guestLocked())?'<button type="button" class="lb-open" data-do="guest-login">登录 / 注册 ▸</button>':'<a class="lb-open" href="#threads">去串线索 ▸</a>'}</div>`}
-    ${ts.length && !armed ? '<p class="lb-hint">所有弹匣都是空的——点开任意一条卷宗，把碎片串进来才能开庭。</p>' : ''}
+    ${ts.length && !armed ? '<p class="lb-hint">在线索中加入一条资料摘录，就可以开庭。</p>' : ''}
    </div>
   </div>`;
 }
