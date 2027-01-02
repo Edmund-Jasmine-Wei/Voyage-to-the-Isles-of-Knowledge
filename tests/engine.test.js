@@ -205,3 +205,104 @@ test('limit is applied after ranking, retaining high-priority material at the en
   assert.equal(cards.length, 200);
   assert.equal(cards[0].sourceId, '重点');
 });
+
+test('exam cover, score lines and proctor instructions never compete with answered questions', () => {
+  const input = source('往年试卷', 'exam', [
+    '东海大学 2026—2027 学年第一学期期末考试试卷（A卷）', '考试科目：管理学原理', '命题教师：王老师',
+    '适用专业：工商管理', '考试地点：南教学楼 301', '电子邮箱：demo@example.edu',
+    '课件下载：https://example.edu/a?key=42', '一、单项选择题（每小题2分，共20分）',
+    '注意事项：请将正确答案填写在答题卡上。', '本试卷共 8 页，满分 100 分。',
+    '1. 栈的基本特性是（ ）。', 'A. 先进先出', 'B. 后进先出', '答案：B',
+    '2. 管理幅度是指直接向主管汇报的下属人数。', '仅供学习交流，未经许可不得转载。',
+    '关注公众号获取更多复习资料', '温馨提示：本页为模拟试题，请勿外传', '版权所有，侵权必究。'
+  ].join('\r\n'));
+  const cards = run(input);
+  assert.deepEqual(cards.map(c => c.key), ['后进先出', '管理幅度']);
+  assert.deepEqual(cards[0].choices, ['先进先出', '后进先出']);
+});
+
+test('layout debris, contact cards, TOC rows and bibliography do not create practice material', () => {
+  const input = source('课件', 'slides',
+    ['教 学 目 标：掌握本章节相关知识。', '主讲教师：李老师', '学院：信息工程学院',
+      '课程代码：CS-023', '联系电话 010-12345678', '课程QQ群：12345678', '考核比例：平时成绩占30%',
+      '上课时间：周三下午三点', '教材版本：第三版', '目 录', '概念与原理的应用 …………… 13',
+      '知识的本质与起源 .......... 24', 'Page 3 of 22', '扫描下方二维码获取完整讲义', '感谢大家的聆听！'].join('\n'),
+    ['| 授课教师 | 李老师 |', '| 邮箱 | example@university.edu |', '下载地址：https://example.com/download?id=299',
+      '【参考文献】', '[1] 张三. 高等数学基础[M]. 北京：高等教育出版社，2021.',
+      '资料来源：百度文库', 'Copyright © 2025 College of Science', '本课件仅供内部教学使用，请勿转载。'].join('\n'));
+  assert.deepEqual(run(input), []);
+});
+
+test('exclude orphaned option/answer and scoring rows even outside a labelled exam', () => {
+  assert.deepEqual(run(source('摘录', 'notes', [
+    '二、多项选择题（本大题共5小题，每小题3分，共15分）', '得分：________ 评卷人：________',
+    '1. 下列叙述中正确的是（ ）', 'A. 线性表一定是顺序存储', 'B. 栈和队列都是线性表',
+    '请在密封线内填写姓名、班级和学号。', '参考答案：1.A 2.B 3.C 4.D',
+    '每小题只有一个正确答案，多选、错选或不选均不得分。', '考试结束后，请将试卷和答题卡一并交回。'
+  ].join('\n'))), []);
+});
+
+test('metadata is a boundary, not part of the neighbouring citation or a reason to lose real facts', () => {
+  const cards = run(source('讲义', 'notes', [
+    '课程负责人：', '数据结构是带有特定关系的数据元素的集合。',
+    '电子邮箱是用于收发电子邮件的地址。', 'IP 地址是互联网协议中的地址标识。',
+    '什么是考试效应？ 答：提取练习能增强记忆。',
+    '班级管理是组织协调班级活动的过程。', '课件下载：https://example.edu/slide',
+    '电子邮件（email）', '第一章 力学', '牛顿第二定律：F = ma'
+  ].join('\n')));
+  assert.deepEqual(new Set(cards.map(c=>c.key)), new Set(['数据结构', '电子邮箱', 'IP 地址', '提取练习能增强记忆', '班级管理', 'email', 'ma']));
+  assert.ok(cards.every(c => !/课程负责人|课件下载/.test(c.quote)));
+});
+
+test('only unstructured recurring page furniture is removed, repeated definitions remain', () => {
+  const first = '海风教育  学无止境 勇攀高峰';
+  const last = '学而不厌  诲人不倦  与君共勉';
+  const fact = '牛顿第一定律是惯性定律。';
+  const cards = run(source('复习提纲', 'notes', first+'\n'+fact+'\n'+last, first+'\n'+fact+'\n动量是质量与速度的乘积。\n'+last));
+  assert.deepEqual(cards.map(c => c.key), ['牛顿第一定律', '动量']);
+});
+
+test('exam instructions, isolated answer lists, slide covers and watermarks are not study content', () => {
+  const docs = source('期末', 'exam',
+    ['海城大学 信息工程学院', '2025-2026学年度第二学期', '微观经济学（上）期末复习资料',
+      '2026年12月31日 星期四', '任课老师 李老师', '课程性质：专业基础课', '考场号：A101',
+      '总评成绩=平时成绩×30%+期末成绩×70%', '上课地点 2号楼201室', '课后作业：完成教材第18页第1-5题。',
+      '获取更多资料，请联系老师。', '本作品版权归原作者所有', '由扫描全能王扫描', '页脚：第1页，共2页'].join('\n'),
+    ['考试时间为120分钟，卷面分值为100分。', '考生注意：', '考试时须携带校园卡和学生证。',
+      '二、判断题（正确的打√，错误的打×）', '（共10小题，每小题2分，满分20分）',
+      '每个小题有四个选项，其中只有一项符合题意。','选出一个正确答案，将字母填入括号内。',
+      '请根据所给材料回答下列问题。', '下列说法正确的是（ ）。', 'A. 使用顺序存储', 'B. 随意存取',
+      '参考答案：1.B 2.A 3.D', '说明：本答案仅供参考。','本题得分：根据答案酌情给分。',
+      '命题人签字：任课老师','考试结束，请将试卷交给监考老师。'].join('\n'));
+  assert.deepEqual(run(docs), []);
+});
+
+test('preserve an actual exam item with a score prefix, a fact after a footer, and subjects with metadata words', () => {
+  const cards = run(source('专题', 'exam', [
+    '一、单项选择题（每题3分）',
+    '1.（3分）下列哪一项属于可变成本？', 'A. 固定租金', 'B. 原材料费用', '参考答案：B',
+    '命题人：某某。机会成本是放弃的最佳替代方案的价值。',
+    '考试效应是提取练习促进记忆的现象。', '著作权是作者对作品享有的权利。',
+    '电话（telephone）', 'student 学生', 'email 电子邮件', '计算机网络是由多台计算机互联形成的系统。',
+    '1. 根据题意计算总成绩。 答：略。'
+  ].join('\n')));
+  assert.deepEqual(new Set(cards.map(c=>c.key)),
+    new Set(['原材料费用','机会成本','考试效应','著作权','telephone','student','email','计算机网络']));
+  assert.ok(cards.every(c=>!c.quote.includes('命题人')));
+});
+
+test('unchecking a term removes generated distractors without editing authored question options', () => {
+  const ctx = {};
+  vm.runInNewContext(fs.readFileSync(require.resolve('../public/imports.js'), 'utf8'), ctx);
+  const cards = run(source('笔记', 'notes', [
+    '边际成本是增加一单位产量所引起的成本增量。', '固定成本是短期内不随产量变化的成本。',
+    '沉没成本是已经产生且无法收回的成本。', '机会成本是被放弃的最佳替代方案的价值。',
+    '哪项成本已经无法收回？ A. 固定成本 B. 沉没成本 答案：B'
+  ].join('\n')));
+  const keep = new Set(cards.map((c,i)=>c.key==='固定成本'?-1:i));
+  const result = ctx.reviewedCards(cards,keep);
+  assert.equal(result.length, 4);
+  assert.deepEqual(result[0].choices, ['固定成本','沉没成本']);
+  assert.ok(result.slice(1).every(c=>!c.choices.includes('固定成本') && c.choices.includes(c.key)));
+  assert.equal(ctx.reviewedCards(cards,new Set()).length, 0);
+});
