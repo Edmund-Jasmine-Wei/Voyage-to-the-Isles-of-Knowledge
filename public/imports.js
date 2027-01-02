@@ -61,6 +61,17 @@ function courseSettings(c){
 }
 function inferType(name){return /重点|范围|考纲|提纲/.test(name)?'focus':/真题|试题|试卷|习题/.test(name)?'exam':/\.pptx|课件|教材/i.test(name)?'slides':'notes'}
 
+// A deselected auto-generated term must not return as another question's
+// distractor. Leave original exam options (quoted in full) exactly as written.
+function reviewedCards(cards,included){
+ const blocked=new Set(cards.filter((_,i)=>!included.has(i)).map(p=>p.key));
+ return cards.filter((_,i)=>included.has(i)).map(p=>{
+  if(!p.choices.some(c=>blocked.has(c))||p.choices.every(c=>p.body.includes(c)))return p;
+  const choices=p.choices.filter(c=>c===p.key||!blocked.has(c));
+  return {...p,choices:choices.length>=2?choices:[]};
+ });
+}
+
 function importDialog(asText=false,c){
  pop(c?t('添加资料'):t('导入复习资料'),`<form class="stack" id="importForm" novalidate>
   ${typeof guestLocked==='function'&&guestLocked()?`<div class="note" role="note">${h(t('导入会把资料写进你的个人空间——游客模式下不可用。请先登录后再上传。'))}<button type="button" class="btn white small" data-do="guest-login">${h(t('登录 / 注册'))}</button></div>`:''}
@@ -87,13 +98,16 @@ function importDialog(asText=false,c){
     <label class="field">${h(t('导入到'))}<select id="target">${pick([['','新建课程'],...state.courses.map(x=>[x.id,x.name])],c?.id||'')}</select></label>
     <div id="newFields">${courseFields()}</div>
    </div>
+   <label class="review-check"><input type="checkbox" id="checkBeforeSave">${h(t('保存前核对题目'))}</label>
   </fieldset>
+  <section id="importReview" class="import-review" hidden></section>
   <div class="inline dim material-hint">${ico('lock',15)}<span>${h(t('在本机整理，每批最多 12 份资料、200 个考点。未提取出考点时保留原文，之后可选择 AI 生成。'))}</span></div>
   <div id="importProgress" hidden role="status"><div></div><progress max="100" value="0" aria-label="${h(t('导入进度'))}"></progress></div>
   <div role="alert" class="material-error" id="importError" tabindex="-1"></div>
   <div class="actions import-actions">
    <span id="importCount" class="dim" aria-live="polite"></span>
    ${btn('close','取消','','white')}
+   <button type="button" id="reviewBack" class="btn white" hidden>${h(t('返回调整'))}</button>
    <button type="button" id="openImported" class="btn white" hidden>${h(t('查看课程'))}</button>
    <button type="submit" class="btn primary" id="generate">${ico('layers',17)}${h(t('导入并提取考点'))}</button>
   </div>
@@ -102,6 +116,8 @@ function importDialog(asText=false,c){
  const notes=$('#notes'),textType=$('#textType'),target=$('#target'),name=$('#courseName');
  const error=$('#importError'),issues=$('#fileIssues'),generate=$('#generate'),open=$('#openImported');
  const progressBox=$('#importProgress'),list=$('#selectedFiles'),cancel=form.querySelector('[data-do="close"]');
+ const check=$('#checkBeforeSave'),reviewBox=$('#importReview'),back=$('#reviewBack'),excluded=new Set();
+ let review=null;
  const files=[], draftId=uid(), rejected=[];
  let pasted=null, destination='', busy=false, attempted=false, suggested='', needsRefresh=false;
  const entries=()=>pasted?[...files,pasted]:files;
@@ -136,12 +152,16 @@ function importDialog(asText=false,c){
   generate.disabled=busy||guest;
   if(guest&&!busy){generate.setAttribute('aria-disabled','true');generate.title=t('登录后使用');}
   if(!busy){
-   generate.innerHTML=ico('layers',17)+(needsRefresh?t('确认保存结果'):attempted&&queue.some(x=>x.error)?t('重试未完成'):t('导入并提取考点'));
+   generate.innerHTML=ico('layers',17)+(needsRefresh?t('确认保存结果'):attempted&&queue.some(x=>x.error)?t('重试未完成'):check.checked?t('提取并核对'):t('导入并提取考点'));
    generate.hidden=!!destination&&!queue.length&&!needsRefresh;
    open.hidden=!destination||needsRefresh;
    cancel.hidden=!open.hidden;
    target.disabled=!!destination;
-   controls.disabled=needsRefresh;
+   controls.disabled=needsRefresh||!!review;
+   if(review){
+    cancel.hidden=open.hidden=true;
+    syncReview();
+   }
   }
   issues.textContent=rejected.join('\n');
   list.innerHTML=all.map((row,i)=>{
@@ -201,13 +221,13 @@ function importDialog(asText=false,c){
  form.ondragover=e=>{
   if(!e.dataTransfer.types.includes('Files'))return;
   e.preventDefault();
-  if(!busy&&!asText&&!needsRefresh)drop.classList.add('over');
+  if(!busy&&!review&&!asText&&!needsRefresh)drop.classList.add('over');
  };
  form.ondragleave=e=>{if(!form.contains(e.relatedTarget))drop.classList.remove('over')};
  form.ondrop=e=>{
   if(!e.dataTransfer.files.length)return;
   e.preventDefault();drop.classList.remove('over');
-  if(!busy&&!needsRefresh){toggle(false);add(e.dataTransfer.files)}
+  if(!busy&&!review&&!needsRefresh){toggle(false);add(e.dataTransfer.files)}
  };
  notes.oninput=()=>{
   $('#textCount').textContent=t('{n} / 500,000 字',{n:notes.value.length.toLocaleString('zh-CN')});
@@ -226,6 +246,52 @@ function importDialog(asText=false,c){
  };
  destinationChanged();
  toggle(asText);
+
+ // Pause before the first write, using the current dialog and parsed pages.
+ // Cancelling here leaves both the course and its original documents untouched.
+ function showReview(batch){
+  review=batch;
+  const byId=new Map(batch.sources.map(s=>[s.id,s]));
+  reviewBox.innerHTML=`<div class="between">
+   <strong tabindex="-1">${h(t('核对要导入的题目'))}</strong>
+   <label class="review-check"><input type="checkbox" id="reviewAll" checked>${h(t('全选题目'))}</label>
+  </div>
+  <p class="dim">${h(t('取消勾选就不会生成对应考点和练习，资料原文仍会保留。'))}</p>
+  <div class="review-items">${batch.remaining.map((p,i)=>{
+   const s=byId.get(p.sourceId),where=[s.name,s.pages[p.page]?.label].filter(Boolean).join(' · ');
+   return `<div class="review-item">
+    <label><input type="checkbox" data-card="${i}" ${excluded.has(p.body)?'':'checked'}>
+     <span>${h(p.question)}<small>${h(where)}</small></span></label>
+    <details><summary>${h(t('查看原文'))}</summary><blockquote>${h(p.quote)}</blockquote></details>
+   </div>`;
+  }).join('')}</div>`;
+  reviewBox.hidden=back.hidden=false;
+  controls.hidden=form.querySelector('.material-hint').hidden=true;
+  reviewBox.onchange=e=>{
+   const all=$('#reviewAll');
+   if(e.target===all)for(const box of reviewBox.querySelectorAll('[data-card]'))box.checked=all.checked;
+   syncReview();
+  };
+  reviewBox.querySelector('strong').focus();
+ }
+ function syncReview(){
+  const boxes=[...reviewBox.querySelectorAll('[data-card]')];
+  const count=boxes.filter(b=>b.checked).length;
+  const all=$('#reviewAll');
+  all.checked=count===boxes.length;
+  all.indeterminate=count>0&&count<boxes.length;
+  $('#importCount').textContent=t('已选 {n} / {total} 题',{n:count,total:boxes.length});
+  generate.textContent=count?t('确认导入'):t('仅保存原文');
+ }
+ function hideReview(){
+  review=null;
+  reviewBox.onchange=null;
+  reviewBox.replaceChildren();
+  reviewBox.hidden=back.hidden=true;
+  controls.hidden=form.querySelector('.material-hint').hidden=false;
+ }
+ back.onclick=()=>{if(!busy){hideReview();updateList();check.focus()}};
+ check.onchange=updateList;
 
  function showProgress(label,percent){
   progressBox.hidden=false;
@@ -345,20 +411,34 @@ function importDialog(asText=false,c){
    const old=getCourse(target.value);
    if(target.value&&!old)throw Error(t('目标课程已变更，请重新选择。'));
    const queue=pending();
-   const sources=await readSources(queue,old?.name||fields?.name,old);
-   if(!form.isConnected)return;
-   showProgress(t('正在整理考点和练习'),58);
-   updateList();
-   await new Promise(r=>setTimeout(r,0));
-   let oldPoints=old?.points||[];
-   if(oldPoints.length&&oldPoints.every(p=>p.body===undefined)){
-    // 摘要态没有考点正文：整库全量只为这一步取一次（导入是低频动作），否则重复考点防线失效。
-    const full=await apiGet('/api/workspace');
-    oldPoints=(full.courses||[]).find(x=>x.id===old.id)?.points||[];
+   let sources,extracted,remaining;
+   if(review){
+    ({sources,extracted,remaining}=review);
+    const selected=new Set([...reviewBox.querySelectorAll('[data-card]:checked')].map(box=>+box.dataset.card));
+    remaining.forEach((p,i)=>{if(selected.has(i))excluded.delete(p.body);else excluded.add(p.body)});
+    remaining=reviewedCards(remaining,selected);
+    hideReview();
+   }else{
+    sources=await readSources(queue,old?.name||fields?.name,old);
+    if(!form.isConnected)return;
+    showProgress(t('正在整理考点和练习'),58);
+    updateList();
+    await new Promise(r=>setTimeout(r,0));
+    let oldPoints=old?.points||[];
+    if(oldPoints.length&&oldPoints.every(p=>p.body===undefined)){
+     // 摘要态需要补齐正文，避免把已有考点重复列入核对和保存。
+     const full=await apiGet('/api/workspace');
+     oldPoints=(full.courses||[]).find(x=>x.id===old.id)?.points||[];
+    }
+    if(!form.isConnected)return;
+    const existing=new Set(oldPoints.map(p=>p.body));
+    extracted=StudyEngine.extract(sources);
+    remaining=extracted.filter(p=>!existing.has(p.body));
+    if(check.checked&&remaining.length){
+     showReview({sources,extracted,remaining});
+     return;
+    }
    }
-   const existing=new Set(oldPoints.map(p=>p.body));
-   const extracted=StudyEngine.extract(sources);
-   const remaining=extracted.filter(p=>!existing.has(p.body));
    const groups=[];
    for(const source of sources){
     const row=queue.find(x=>x.id===source.id);
@@ -405,7 +485,7 @@ function importDialog(asText=false,c){
     visit();
     const rawCount=done.filter(r=>!r.added).length;
     const summary=total?t('新增 {n} 个考点。',{n:total}):'';
-    const deferred=rawCount?t('{n} 份暂未提取到新考点，已保留原文，可稍后选择 AI 生成。',{n:rawCount}):'';
+    const deferred=rawCount&&excluded.size?t('{n} 份仅保留原文。',{n:rawCount}):rawCount?t('{n} 份暂未提取到新考点，已保留原文，可稍后选择 AI 生成。',{n:rawCount}):'';
     notify(t('已保存 {n} 份资料。',{n:done.length})+summary+deferred+cap+warnings+(rejected.length?t('另有 {n} 份未添加。',{n:rejected.length}):''),6000);
    }
   }catch(err){

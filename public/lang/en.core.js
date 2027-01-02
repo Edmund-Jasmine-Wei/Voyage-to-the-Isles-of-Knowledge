@@ -457,6 +457,16 @@ registerLang('en',{
   '导入到':'Import into',
   '在本机整理，每批最多 12 份资料、200 个考点。未提取出考点时保留原文，之后可选择 AI 生成。':'Processed on this device — up to 12 materials and 200 review points per batch. If no review points are extracted, the source text is kept so you can generate them with AI later.', // [ glossary 资料+考点 ]
   '导入进度':'Import progress',
+  '保存前核对题目':'Review questions before saving',
+  '核对要导入的题目':'Review questions to import',
+  '取消勾选就不会生成对应考点和练习，资料原文仍会保留。':'Uncheck a question to skip its review point and practice. The original material will be kept.',
+  '全选题目':'Select all questions',
+  '返回调整':'Go back',
+  '提取并核对':'Extract and review',
+  '确认导入':'Confirm import',
+  '仅保存原文':'Save source only',
+  '已选 {n} / {total} 题':'{n} / {total} questions selected',
+  '{n} 份仅保留原文。':'Saved the source text only for {n} documents.',
   '导入并提取考点':'Import and extract review points', // [ glossary 考点 ]
   '继续添加文件':'Add more files',
   '待导入 {n} 份':'{n} to import',

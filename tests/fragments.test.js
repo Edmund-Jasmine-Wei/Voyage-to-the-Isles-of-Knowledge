@@ -508,6 +508,17 @@ test('摘要态重导入：考点正文去重前先取一次全量，防线不�
   assert.match(src, /new Set\(oldPoints\.map\(p=>p\.body\)\)/, '去重集合来自补齐后的正文');
 });
 
+test('导入前核对题目：核对开关/全选/返回调整在位，取消勾选不写考点且清理生成干扰项', () => {
+  const src = fs.readFileSync(require.resolve('../public/imports.js'), 'utf8');
+  assert.match(src, /id="checkBeforeSave">\$\{h\(t\('保存前核对题目'\)\)\}/, '导入表单有核对开关');
+  assert.match(src, /<section id="importReview" class="import-review" hidden><\/section>/, '核对区初始隐藏');
+  assert.match(src, /if\(check\.checked&&remaining\.length\)\{\s*showReview\(\{sources,extracted,remaining\}\);\s*return;/, '勾选后首次写入前先展示核对清单');
+  assert.match(src, /remaining=reviewedCards\(remaining,selected\)/, '确认导入按勾选结果过滤考点');
+  assert.match(src, /id="reviewAll" checked/, '核对区提供全选');
+  assert.match(src, /back\.onclick=\(\)=>\{if\(!busy\)\{hideReview\(\);updateList\(\);check\.focus\(\)\}\}/, '返回调整收起核对区且不保存');
+  assert.match(fs.readFileSync(require.resolve('../public/imports.css'), 'utf8'), /\.material-dialog \.import-review\s*\{/, '核对区样式随 imports.css 加载');
+});
+
 /* —— 登录门（account-system 组 2）：me 401 渲染登录页、默认模式直通、logout 回登录态 —— */
 // 沙箱按 index.html 的真实结构只预置骨架节点；其余 #id 选择器要等对应 HTML 被渲染后才命中，
 // 未渲染返回 null——这样 accountMode=false 时 core/workspace 走的分支与浏览器一致。

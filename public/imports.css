@@ -172,6 +172,25 @@
 .material-dialog .destination { padding-top: 14px; border-top: 1px solid var(--line); }
 .material-dialog .material-hint { align-items: flex-start; font-size: 12px; line-height: 1.75; gap: 7px; }
 .material-dialog .material-hint svg { flex: none; margin-top: 3px; }
+.material-dialog .review-check { display: inline-flex; align-items: center; justify-self: start; gap: 8px; min-height: 32px; font-size: 14px; cursor: pointer; }
+.material-dialog :is(.review-check,.review-item) input[type=checkbox] { width: 17px; height: 17px; padding: 0; margin: 0; flex: none; accent-color: var(--accent); cursor: pointer; }
+.material-dialog .import-review { min-width: 0; }
+.material-dialog .import-review .between { gap: 12px; flex-wrap: wrap; }
+.material-dialog .import-review p { margin: 6px 0 12px; font-size: 13px; line-height: 1.6; }
+.material-dialog .review-items { max-height: min(50dvh,520px); overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.material-dialog .review-item { position: relative; padding: 12px 14px; overflow-wrap: anywhere; line-height: 1.6; font-size: 14px; }
+.material-dialog .review-item + .review-item { border-top: 1px solid var(--line); }
+.material-dialog .review-item label { padding-right: 78px; display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.material-dialog .review-item input[type=checkbox] { margin-top: 3px; }
+.material-dialog .review-item input:not(:checked) + span { color: var(--muted); }
+.material-dialog .review-item small { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+.material-dialog .review-item details { border: 0; margin: 0 0 0 27px; }
+.material-dialog .review-item summary { position: absolute; right: 12px; top: 8px; padding: 8px 0; width: fit-content; gap: 5px; color: var(--accent); cursor: pointer; font-size: 13px; }
+.material-dialog .review-item summary:after { content: "⌄"; font-size: 14px; }
+.material-dialog .review-item details[open] summary:after { transform: rotate(180deg); }
+.material-dialog .review-item:has(input:not(:checked)) { background: var(--material-paper); }
+.material-dialog .review-item small { overflow-wrap: anywhere; }
+.material-dialog .review-item blockquote { margin: 6px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--material-paper); white-space: pre-wrap; }
 .material-dialog #importProgress { font-size: 13px; color: var(--accent); }
 .material-dialog progress {
   display: block;
