@@ -45,7 +45,8 @@ const m0 = /content="zhiyu-static-v(\d+)"/.exec(srcIndex);
 if (!m0) throw new Error('index.html 缺少 zhiyu-build 版本号');
 const BUILD = buildArg || `zhiyu-static-v${Number(m0[1]) + 1}`;
 
-// 1) CSS/JS：esbuild minify + 内容哈希
+// 1) CSS/JS：esbuild minify（先不落盘；引用重写后再按最终字节算哈希，避免 immutable 长缓存撞旧内容）
+const codeOut = {};
 for (const rel of codeFiles) {
   const ext = path.extname(rel).slice(1);
   const src = fs.readFileSync(path.join(SRC, rel), 'utf8');
@@ -56,17 +57,11 @@ for (const rel of codeFiles) {
     target: ext === 'js' ? 'es2020' : undefined,
     legalComments: 'none',
   });
-  const hash = crypto.createHash('sha1').update(res.code).digest('hex').slice(0, 8);
-  const dir = path.dirname(rel);
-  const base = path.basename(rel, '.' + ext);
-  const outRel = (dir === '.' ? '' : dir + '/') + `${base}.${hash}.${ext}`;
-  map[rel] = outRel;
-  report[rel] = { out: outRel, raw: Buffer.byteLength(src), min: Buffer.byteLength(res.code), gzip: zlib.gzipSync(res.code, { level: 9 }).length };
-  fs.mkdirSync(path.join(OUT, path.dirname(outRel)), { recursive: true });
-  fs.writeFileSync(path.join(OUT, outRel), res.code);
+  codeOut[rel] = res.code;
+  report[rel] = { raw: Buffer.byteLength(src), min: Buffer.byteLength(res.code), gzip: zlib.gzipSync(res.code, { level: 9 }).length };
 }
 
-// 2) 图片/图标：内容哈希（字节级，未压缩）
+// 2) 图片/图标：内容哈希（字节级，未压缩）——先入 map，供 CSS/JS 引用重写使用
 for (const rel of hashAssets) {
   const buf = fs.readFileSync(path.join(SRC, rel));
   const hash = crypto.createHash('sha1').update(buf).digest('hex').slice(0, 8);
@@ -82,10 +77,11 @@ for (const rel of hashAssets) {
 
 // 3) 引用重写：每键三种形态——引号裸名 'key' / "key"、绝对路径 "/key"（html 常见）、
 //    以及 CSS url("key") / url('key')（引号裸名已覆盖）。按长度倒序防子串误伤。
-const keys = Object.keys(map).sort((a, b) => b.length - a.length);
-function rewriteRefs(text) {
+const keys = [...codeFiles, ...hashAssets].sort((a, b) => b.length - a.length);
+function rewriteRefs(text, table) {
   for (const key of keys) {
-    const to = map[key];
+    const to = table[key];
+    if (!to) continue;
     text = text.split("'" + key + "'").join("'" + to + "'");
     text = text.split('"' + key + '"').join('"' + to + '"');
     text = text.split('"/' + key + '"').join('"/' + to + '"');
@@ -94,15 +90,38 @@ function rewriteRefs(text) {
   // esbuild 会剥掉 CSS 的 url('…') 引号：引号替换后再用词边界正则兜底一轮（仅限 assets 路径，防误伤）
   for (const key of keys) {
     if (!key.startsWith('assets/')) continue;
-    const to = map[key];
+    const to = table[key];
+    if (!to) continue;
     const esc = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     text = text.replace(new RegExp('(?<![\\w./-])' + esc + '(?![\\w.-])', 'g'), to);
   }
   return text;
 }
+// 代码文件可能引用彼此（route-assets.js 引用各页 CSS/JS、CSS 引用图片），按最终重写内容反复算名直到稳定。
+const assetMap = { ...map };
+let codeMap = {}, finalCode = {};
+for (let pass = 0; pass < 8; pass++) {
+  const table = { ...assetMap, ...codeMap };
+  const nextMap = {}, nextCode = {};
+  for (const rel of codeFiles) {
+    const text = rewriteRefs(codeOut[rel], table);
+    nextCode[rel] = text;
+    const ext = path.extname(rel).slice(1);
+    const hash = crypto.createHash('sha1').update(text).digest('hex').slice(0, 8);
+    const dir = path.dirname(rel);
+    const base = path.basename(rel, '.' + ext);
+    nextMap[rel] = (dir === '.' ? '' : dir + '/') + `${base}.${hash}.${ext}`;
+  }
+  const stable = codeFiles.every(rel => nextMap[rel] === codeMap[rel]);
+  codeMap = nextMap; finalCode = nextCode;
+  if (stable) break;
+}
+Object.assign(map, codeMap);
 for (const rel of codeFiles) {
-  const p = path.join(OUT, map[rel]);
-  fs.writeFileSync(p, rewriteRefs(fs.readFileSync(p, 'utf8')));
+  const outRel = map[rel];
+  report[rel].out = outRel;
+  fs.mkdirSync(path.join(OUT, path.dirname(outRel)), { recursive: true });
+  fs.writeFileSync(path.join(OUT, outRel), finalCode[rel]);
 }
 
 // 4) HTML 入口（原名保留）：index/404/admin/privacy —— 引用重写 + index 构建号
@@ -126,7 +145,7 @@ fs.writeFileSync(path.join(OUT, 'sw.js'), sw);
 
 // 6) manifest.webmanifest：icons 绝对路径重写（原名保留）
 let mf = fs.readFileSync(path.join(SRC, 'manifest.webmanifest'), 'utf8');
-mf = rewriteRefs(mf);
+mf = rewriteRefs(mf, map);
 fs.writeFileSync(path.join(OUT, 'manifest.webmanifest'), mf);
 
 // 7) 其余文件原样复制（KEEP_ASSETS 等）
@@ -140,6 +159,12 @@ for (const rel of files) {
 // 8) 引用完整性双向门禁：任一失败 → 非零退出，禁止部署
 const distFiles = new Set(walk(OUT));
 const problems = [];
+// 哈希文件名必须与落盘内容（引用重写后）逐字节一致，杜绝 immutable 长缓存下的同名异内容
+for (const rel of [...codeFiles, ...hashAssets]) {
+  const outRel = map[rel];
+  const hash = crypto.createHash('sha1').update(fs.readFileSync(path.join(OUT, outRel))).digest('hex').slice(0, 8);
+  if (!outRel.includes('.' + hash + '.')) problems.push(`${outRel}: 哈希名与产物内容不一致（应为 ${hash}）`);
+}
 const REF_RE = /['"(]((?:\/)?(?:assets\/|lang\/)?[\w./@-]+\.(?:js|css|webp|png|svg|ico|woff2?|webmanifest))['")]/g;
 for (const rel of walk(OUT)) {
   if (rel === 'build-manifest.json') continue;
